@@ -5,6 +5,34 @@ follows [Keep a Changelog](https://keepachangelog.com).
 
 ## [Unreleased]
 
+### Added
+
+- Your RomM server in Cartouche. Pair it from the settings with its address and a code (or the QR code): its consoles
+  show above yours, to add in one press, and each console's games still on the server stand as real boxes on a shelf
+  above its games (R1 + up). Download a game, three at a time, then put it in your games: the box opens as the real
+  one and its disc or cartridge drops into the row. Turn a box with the right stick, bring it close with R3 to read
+  it, choose several with X, filter the shelf. A failed download says why.
+- L2 and R2 go straight from one console's games to the next one's, without going back to the consoles: on
+  the games screen and on the shelf of your RomM server's games. They stand on each side of the console's logo, each
+  with the logo of the console it leads to, and the new console's games glide in with their pictures already there.
+- A console with no games yet says so on its games screen, and shows the way to your RomM server's games for it when
+  the server has some.
+
+### Changed
+
+- Choosing a game's label image: "My own image" now stands first, apart on the left, always in sight. When a game has
+  more images than the screen holds, the row says so: the card cut by the edge pales under an arrow you can tap, and
+  the title counts where you are ("3 / 12").
+
+### Fixed
+
+- A disc now shows the label of its own region: a European game no longer gets another country's disc that a source
+  filed as European.
+- With a country as your preferred region, a game of its zone shows that country's label when it exists: a European
+  game with France preferred gets its French label rather than the English one.
+- Labels Cartouche picked for you are checked once after the update; a region you chose or your own picture stays
+  as it is.
+
 ## [0.5.1] - 2026-11-20
 
 **Official console logos, and a clean new-games badge on 720p screens.**

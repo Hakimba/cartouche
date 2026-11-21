@@ -110,7 +110,8 @@ internal class ArtService(
     fun lookForArt(again: (List<Game>) -> Set<GameId> = { emptySet() }): Job = threads.scope.launch(threads.library) {
         val library = shown()
         if (library is Shown.Demo) return@launch
-        library.service.gamesWithArt().onSome { kept ->
+        val held = library.service.gamesWithArt()
+        held.onSome { kept ->
             store
                 .keepOnly(kept)
                 .onRight { deleted -> if (deleted > 0) trace("art") { "$deleted images of games no longer in the library deleted" } }
@@ -123,10 +124,13 @@ internal class ArtService(
         val reference = reference()
         // A child: the look is over once the scraper has its requests, but this thread is free at once.
         launch(threads.planning) {
+            // An unreadable library has no games to mark, and ScreenScraper closed none to look at: the next start marks them.
+            val usable = textures.usable
+            if (held.isSome() && usable) markEarlierOrder(games, since, reference, preferred)
             val asked = again(games)
             val wants = { game: GameId, version: Option<ArtVersion> -> game in asked || store.wants(game, version) }
             val plan =
-                ArtSources.requests(games, wants, { store.provisional(it).isSome() }, reference::artVersion) {
+                ArtSources.requests(games, wants, { usable && store.provisional(it).isSome() }, reference::artVersion) {
                     reference.sources(it, preferred)
                 }
             scraper.absent(plan.unfound)
@@ -137,15 +141,28 @@ internal class ArtService(
         if (!watchingNetwork.value) trace("art") { "the network is not watched: retries only follow their delay" }
     }
 
+    /**
+     * The stored labels the released order of images took otherwise (a scan where a texture now comes first, or not the
+     * preferred country's image), made provisional once.
+     */
+    private fun markEarlierOrder(games: List<Game>, since: Choices, reference: Reference, preferred: Option<PreferredRegion>) = store
+        .markEarlierOrder(games, since) { stored ->
+            val sources = { platform: PlatformId -> reference.sources(platform, preferred) }
+            ArtSources.earlierFirsts(stored, reference.catalog, preferred, sources, ::tried).mapValues { it.value.identity }
+        }.onRight { if (it > 0) trace("art") { "$it labels to look up again while ScreenScraper is open, their better images first" } }
+        .onLeft { trace("art") { "labels of the earlier order of images not marked, marked at the next start: ${it.message}" } }
+
     fun preferredRegionChanged(before: Option<PreferredRegion>, chosen: Option<PreferredRegion>) {
         if (chosen == before) return
         lookForArt { games ->
             ArtSources
-                .reordered(games, { sources(it, before) }, { sources(it, chosen) }) { candidate, version ->
-                    !store.isMissing(candidate, version)
-                }.also { trace("art") { "${it.size} labels to look up again in the preferred region's order" } }
+                .reordered(games, { sources(it, before) }, { sources(it, chosen) }, ::tried)
+                .also { trace("art") { "${it.size} labels to look up again in the preferred region's order" } }
         }
     }
+
+    /** An image a look tries: not one its source answered it has none of, in its sources' version. */
+    private fun tried(candidate: Candidate, version: Option<ArtVersion>): Boolean = !store.isMissing(candidate, version)
 
     /** A file's header may now tell a shell that moves its label's cut: those labels are cut anew. */
     fun recutAfterScan(before: List<Game>) {

@@ -19,6 +19,7 @@ import app.cartouche.core.regions.PreferredRegion
 import app.cartouche.core.regions.Regions
 import arrow.core.None
 import arrow.core.Option
+import arrow.core.Some
 import arrow.core.firstOrNone
 import arrow.core.getOrElse
 import arrow.core.getOrNone
@@ -56,7 +57,7 @@ public class ArtSources(
     public fun requestFor(game: Game): Option<ArtRequest> = if (game.label == LabelChoice.Own) {
         None
     } else {
-        (chosen(game) + ordered(game, bySerial.fold({ emptyList() }) { it.scansOf(game.serials) }))
+        (chosen(game) + ordered(game, serialScans(game)))
             .distinct()
             .toNonEmptyListOrNone()
             .map { ArtRequest(game.id, game.title, it, version, cutOf(game)) }
@@ -79,14 +80,32 @@ public class ArtSources(
         .map { ArtVariant(LabelRegion(Regions.same(it.region)), it) }
         .distinctBy { it.region to it.candidate.source }
 
-    private fun ordered(game: Game, serial: List<Candidate.Web>): List<Candidate> = order(
-        kind,
-        game.regions,
-        index.scansOf(game.title, game.regions),
-        game.redumpName.fold({ emptyList() }, textures::texturesOf),
-        serial,
-        preferred,
-    )
+    private fun ordered(game: Game, serial: List<Candidate.Web>): List<Candidate> =
+        order(game.regions, index.scansOf(game.title, game.regions), texturesOf(game), serial, preferred)
+
+    private fun texturesOf(game: Game): List<Candidate.Texture> = game.redumpName.fold({ emptyList() }, textures::texturesOf)
+
+    /** [game]'s first image [tried] (not a texture remembered missing in this version), if any. */
+    private fun first(game: Game, tried: (Candidate, Option<ArtVersion>) -> Boolean): Option<Candidate> =
+        requestFor(game).flatMap { request -> request.candidates.firstOrNone { tried(it, request.version) } }
+
+    /**
+     * The image the released order before [ORDER_TEXTURES_FIRST] tried first for [game], when it is not the one tried first
+     * now: a disc's scans came before its textures at each stage then, and a preferred country was never the game's own.
+     */
+    private fun earlierFirst(game: Game, tried: (Candidate, Option<ArtVersion>) -> Boolean): Option<Candidate> {
+        val scans = index.scansOf(game.title, game.regions)
+        val (first, second) =
+            when (kind) {
+                ArtKind.Disc -> scans to texturesOf(game)
+                is ArtKind.CartridgeFront -> texturesOf(game) to scans
+            }
+        return ranked(game.regions, first, second, serialScans(game), preferred, None)
+            .firstOrNone { tried(it, version) }
+            .filter { Some(it) != first(game, tried) }
+    }
+
+    private fun serialScans(game: Game): List<Candidate.Web> = bySerial.fold({ emptyList() }) { it.scansOf(game.serials) }
 
     private fun chosen(game: Game): List<Candidate> = when (val label = game.label) {
         LabelChoice.Automatic, LabelChoice.Own -> emptyList()
@@ -137,31 +156,38 @@ public class ArtSources(
          * The order a game of [regions] tries its images in. An image is of the game's
          * region when its region is one of the game's or the zone holding one of them
          * ([Regions.isOwn]: a French game's are France's and Europe's, not Germany's; a world
-         * release's the world's). A cartridge ([ArtKind.CartridgeFront]) takes ScreenScraper's
-         * [textures] of its region first (the label as printed), then LaunchBox's [scans] of its
-         * region, each closest first (France before Europe), then its [bySerial] scans, then every
-         * other image closest first ([Regions.closestTo]), a texture before a scan when equally close; a disc
-         * takes the scans of its region first, then the textures of its region, then its serial
-         * scans, then the rest, a scan before a texture. A game of no region has no image of its
-         * region: its serial scans, then the ranked list. With a [preferred] region, when
-         * the images hold no or several regions surely the game's ([Regions.rank] 0 or 1), the rest
-         * comes by [Regions.preferredFirst] before it is ranked.
+         * release's the world's). ScreenScraper's [textures] of its region come first, each closest
+         * first (France before Europe), then LaunchBox's [scans] of its region, then its [bySerial]
+         * scans, then every other image closest first ([Regions.closestTo]), a texture before a scan
+         * when equally close: a texture is the release's own image, while a scan is matched by title,
+         * under the region its extract states. A game of no region has no image of its region: its
+         * serial scans, then the ranked list. A [preferred] country inside a zone that is one of the
+         * game's regions ([Regions.preferredOwn]: France for a game of Europe) makes its images the
+         * game's own, first among them in each source (the French label before the European one).
+         * With a [preferred] region, when the images hold no or several regions surely the game's
+         * ([Regions.rank] 0 or 1), the rest comes by [Regions.preferredFirst] before it is ranked.
          */
         public fun order(
-            kind: ArtKind,
             regions: List<String>,
             scans: List<Candidate.Web>,
             textures: List<Candidate.Texture>,
             bySerial: List<Candidate.Web>,
             preferred: Option<PreferredRegion> = None,
+        ): List<Candidate> = ranked(regions, textures, scans, bySerial, preferred, preferred.filter { Regions.preferredOwn(regions, it) })
+
+        /** [order], [first]'s images before [second]'s at each stage, [country]'s images the game's own and first among them. */
+        private fun ranked(
+            regions: List<String>,
+            first: List<Candidate>,
+            second: List<Candidate>,
+            bySerial: List<Candidate.Web>,
+            preferred: Option<PreferredRegion>,
+            country: Option<PreferredRegion>,
         ): List<Candidate> {
-            val (first, second) =
-                when (kind) {
-                    ArtKind.Disc -> scans to textures
-                    is ArtKind.CartridgeFront -> textures to scans
-                }
-            val own = { candidate: Candidate -> Regions.isOwn(regions, candidate.region) }
-            val closest = compareBy<Candidate, String>(Regions.closestTo(regions)) { it.region }
+            val ofCountry = { candidate: Candidate -> country.isSome { Regions.same(candidate.region) == it.region } }
+            val own = { candidate: Candidate -> ofCountry(candidate) || Regions.isOwn(regions, candidate.region) }
+            val closest =
+                compareBy<Candidate> { !ofCountry(it) }.then(compareBy<Candidate, String>(Regions.closestTo(regions)) { it.region })
             val certain = (first + second).filter { Regions.rank(regions, it.region) <= 1 }.map { Regions.same(it.region) }.toSet()
             val rest =
                 preferred.filter { certain.size != 1 }.fold({ closest }) { region ->
@@ -172,11 +198,19 @@ public class ArtSources(
         }
 
         /**
+         * The number of the image order of the disc-region fix, where ScreenScraper's textures come first for a disc as
+         * for a cartridge and a preferred country inside the game's zone is its own ([order]); an install of before it
+         * took a disc's scans of its region before its textures of it, never a preferred country first, and its labels
+         * are marked once ([earlierFirsts]).
+         */
+        public const val ORDER_TEXTURES_FIRST: Int = 2
+
+        /**
          * Where to look for the art of [games] that still want it in their sources' version ([wants],
          * told what [versionOf] their platform's sources state), and of those whose label is
          * [provisional] while still automatic (a region the user chose or their own picture is never
          * asked again), in their order, each from its platform's [sources], asked for only for those
-         * games: when none wants art, as at most starts, no extract or table is indexed. The
+         * games: when none wants art and no label is provisional, as at most starts, no extract or table is indexed. The
          * automatic labels among them that no source can have art for are [ArtPlan.unfound].
          */
         public fun requests(
@@ -209,13 +243,30 @@ public class ArtSources(
             before: (PlatformId) -> ArtSources,
             after: (PlatformId) -> ArtSources,
             tried: (Candidate, Option<ArtVersion>) -> Boolean,
-        ): Set<GameId> {
-            fun first(sources: ArtSources, game: Game) =
-                sources.requestFor(game).flatMap { request -> request.candidates.firstOrNone { tried(it, request.version) } }
-            return games
-                .filter { it.label == LabelChoice.Automatic && first(before(it.platform), it) != first(after(it.platform), it) }
-                .mapTo(HashSet()) { it.id }
-        }
+        ): Set<GameId> = games
+            .filter { it.label == LabelChoice.Automatic && before(it.platform).first(it, tried) != after(it.platform).first(it, tried) }
+            .mapTo(HashSet()) { it.id }
+
+        /**
+         * The automatic labels of [games] whose first image [tried] in their platforms' [sources] is another than in the
+         * released order before [ORDER_TEXTURES_FIRST], each with the image an install of then tried first: the image its
+         * label may show. Only discs, as [catalog]'s profiles tell, have their tables read, and the games of the zone
+         * of a [preferred] country ([Regions.preferredOwn]), whose first image may change on a cartridge too; a label
+         * the user chose, or their own picture, is never one.
+         */
+        public fun earlierFirsts(
+            games: List<Game>,
+            catalog: Catalog,
+            preferred: Option<PreferredRegion>,
+            sources: (PlatformId) -> ArtSources,
+            tried: (Candidate, Option<ArtVersion>) -> Boolean,
+        ): Map<GameId, Candidate> = games
+            .filter { it.label == LabelChoice.Automatic }
+            .filter { game ->
+                preferred.isSome { Regions.preferredOwn(game.regions, it) } ||
+                    catalog.platform(game.platform).isSome { it.profile.art == Some(ArtKind.Disc) }
+            }.flatMap { game -> sources(game.platform).earlierFirst(game, tried).map { game.id to it }.toList() }
+            .toMap()
 
         /**
          * The automatic labels of [after]'s games cut otherwise now than when they were cut as [before]'s same games

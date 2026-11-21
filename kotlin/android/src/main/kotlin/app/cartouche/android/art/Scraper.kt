@@ -136,7 +136,8 @@ internal class Scraper(
         update(None) {
             if (run.isOver) began = TimeSource.Monotonic.markNow()
             store.retry(asked, since).onLeft { trace("art") { "${asked.size} labels not asked again: ${it.message}" } }
-            val missing = requests.filter { store.wants(it.game, it.version) }
+            // Games with no label yet first: a look asked again for many stored labels never holds back a new game's.
+            val missing = requests.filter { store.wants(it.game, it.version) }.sortedBy { store.stored(it.game).isSome() }
             trace("art") { "${missing.size} of ${requests.size} games to look for, ${asked.size} labels asked again among them" }
             run.with(missing).ahead(focused)
         }
@@ -145,18 +146,27 @@ internal class Scraper(
 
     /**
      * Remembers that no source has art for the [unfound] games, of their sources' version, and tells those without a
-     * label.
+     * label; a provisional label is kept and settled instead.
      */
     suspend fun absent(unfound: Map<GameId, Option<ArtVersion>>) {
+        // A provisional label keeps its picture once no source has any image for it, as when its walk runs out.
+        val (provisional, given) = unfound.entries.partition { store.provisional(it.key).isSome() }
+        provisional.forEach { (game, _) ->
+            store
+                .settle(
+                    game,
+                    store.asked(game),
+                ).onLeft { trace("art") { "${game.value}: label kept but not remembered so: ${it.message}" } }
+        }
         val told =
-            unfound.filter { (game, version) ->
+            given.filter { (game, version) ->
                 val stored =
                     store
                         .markAbsent(game, version, store.asked(game))
                         .onLeft { trace("art") { "${game.value}: not remembered as absent: ${it.message}" } }
                 stored.isRight { !it }
             }
-        if (told.isNotEmpty()) lock.withLock { changed(run, Some(AbsentArt(told.keys.toList()))) }
+        if (told.isNotEmpty()) lock.withLock { changed(run, Some(AbsentArt(told.map { it.key }))) }
     }
 
     /** Whether nothing is waiting or being looked for. */
@@ -275,7 +285,7 @@ internal class Scraper(
     ): Outcome = if (stopped) {
         Outcome.SetAside
     } else {
-        candidates.firstOrNone().fold({ if (skipped) Outcome.Skipped else Outcome.Absent }) { candidate ->
+        candidates.firstOrNone().fold({ ranOut(request.game, skipped) }) { candidate ->
             if (store.provisional(request.game) == Some(candidate.identity)) {
                 Outcome.Kept(skipped)
             } else {
@@ -287,6 +297,16 @@ internal class Scraper(
                 }
             }
         }
+    }
+
+    /**
+     * The walk over with no image found: a provisional label stays as it is, even once its own image is no longer among
+     * the sources' (a newer extract); any other is skipped for now or given up.
+     */
+    private fun ranOut(game: GameId, skipped: Boolean): Outcome = when {
+        store.provisional(game).isSome() -> Outcome.Kept(skipped)
+        skipped -> Outcome.Skipped
+        else -> Outcome.Absent
     }
 
     /**

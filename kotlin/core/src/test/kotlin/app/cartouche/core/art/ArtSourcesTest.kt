@@ -3,6 +3,7 @@ package app.cartouche.core.art
 
 import app.cartouche.core.Shipped
 import app.cartouche.core.library.ArtSource
+import app.cartouche.core.library.Game
 import app.cartouche.core.library.GameId
 import app.cartouche.core.library.LabelChoice
 import app.cartouche.core.library.LabelRegion
@@ -18,6 +19,7 @@ import app.cartouche.core.platforms.SerialScans
 import app.cartouche.core.platforms.definition
 import app.cartouche.core.platforms.mediumId
 import app.cartouche.core.regions.PreferredRegion
+import app.cartouche.core.regions.Regions
 import arrow.core.None
 import arrow.core.Option
 import arrow.core.Some
@@ -73,18 +75,152 @@ class ArtSourcesTest {
     private fun texture(number: Int, region: String) = texture(region, "t$number")
 
     @Test
-    fun `a disc is looked for as its region's scans, its region's textures, its serials' scans, then the rest, in the sources' version`() {
+    fun `a disc is looked for as its region's textures, its region's scans, its serials' scans, then the rest, in the sources' version`() {
         val request = sources(bySerial = bySerial, textures = table).requestFor(okage).shouldBeSome()
         request.title shouldBe "Okage"
         request.version shouldBe Some(ArtVersion("2026-09-28 2026-10-18"))
         names(request.candidates) shouldBe
-            listOf("na.png", "ss:58:1234:support-texture(us)", "SCUS-97129.jpg", "jp.png", "ss:58:1234:support-texture(jp)")
+            listOf("ss:58:1234:support-texture(us)", "na.png", "SCUS-97129.jpg", "ss:58:1234:support-texture(jp)", "jp.png")
     }
 
     @Test
     fun `a cartridge is looked for as its region's textures, then its region's scans, then the rest, a texture first when as close`() {
         val request = sources(kind = gba, textures = table).requestFor(okage).shouldBeSome()
         names(request.candidates) shouldBe listOf("ss:58:1234:support-texture(us)", "na.png", "ss:58:1234:support-texture(jp)", "jp.png")
+    }
+
+    /** Twilight Princess as LaunchBox lists it: its "Europe" disc is the American one; and as ScreenScraper's table does, by release. */
+    private val zeldaExtract =
+        ArtIndex.parse(extract(listOf(ExtractGame("Zelda", emptySet(), listOf("Europe=lb-eu.png", "North America=lb-na.png")))))
+
+    private fun zeldaTable(vararg rows: String) = TextureTable.parse("# 2026-10-18\n" + rows.joinToString("") { "$it\n" }, ps2)
+
+    private val zelda = game("Zelda").copy(regions = listOf("Europe"), redumpName = Some("Zelda (Europe)"))
+
+    @Test
+    fun `a European disc takes ScreenScraper's European texture of its release before LaunchBox's European scan of its title`() {
+        val both = sources(index = zeldaExtract, textures = zeldaTable("Zelda (Europe)\t4749\teu", "Zelda (USA)\t4749\tus"))
+        names(both.requestFor(zelda).shouldBeSome().candidates).first() shouldBe "ss:58:4749:support-texture(eu)"
+        // Its release with no European texture: LaunchBox's European scan, before any other region's texture.
+        val noEurope = sources(index = zeldaExtract, textures = zeldaTable("Zelda (Europe)\t4749\tus"))
+        names(noEurope.requestFor(zelda).shouldBeSome().candidates) shouldBe
+            listOf("lb-eu.png", "ss:58:4749:support-texture(us)", "lb-na.png")
+        // The American release takes its own texture, then its own scan.
+        val american = zelda.copy(regions = listOf("USA"), redumpName = Some("Zelda (USA)"))
+        names(both.requestFor(american).shouldBeSome().candidates).take(2) shouldBe listOf("ss:58:4749:support-texture(us)", "lb-na.png")
+        // A preferred Europe for a game of no region: the European texture before the European scan.
+        names(both.preferring(Some(PreferredRegion.EUROPE)).requestFor(zelda.copy(regions = emptyList())).shouldBeSome().candidates)
+            .take(2) shouldBe listOf("ss:58:4749:support-texture(eu)", "lb-eu.png")
+    }
+
+    /** A disc platform `ps2` and a cartridge platform `cartridge`, as their profiles name their art. */
+    private val discAndCartridge: Catalog by lazy {
+        val disc = """{"media": "dvd", "medium": {"default": "ps2_dvd"}, "minimumGameBytes": 1, "art": {"kind": "disc"}}"""
+        val front = """{"proportion": 1.74, "label": {"left": 0.147, "top": 0.218, "width": 0.706, "height": 0.628}}"""
+        val cartridge =
+            """{"media": "cartridge", "medium": {"default": "gba_cart"}, "minimumGameBytes": 1,
+            "art": {"kind": "cartridge_front", "fronts": {"gba_cart": $front}}}"""
+        Catalog.parse(
+            listOf(definition(platform = "ps2"), definition(platform = "cartridge", name = "cartridge.json")),
+            DefinitionSource("profiles.json", """{"ps2": $disc, "cartridge": $cartridge}"""),
+        )
+    }
+
+    private val any = { _: Candidate, _: Option<ArtVersion> -> true }
+
+    /** [earlierFirsts] of [games] on the `ps2` disc platform of [sources], by the image's file or identity. */
+    private fun earlier(sources: ArtSources, vararg games: Game, tried: (Candidate, Option<ArtVersion>) -> Boolean = any) =
+        ArtSources.earlierFirsts(games.toList(), discAndCartridge, None, { sources }, tried).mapValues { names(listOf(it.value)).single() }
+
+    @Test
+    fun `a preferred country inside the game's zone comes first among its own images, one outside it changes nothing`() {
+        fun first(game: Game, preferred: Option<PreferredRegion>, vararg rows: String) = names(
+            sources(
+                index = zeldaExtract,
+                textures = zeldaTable(*rows),
+            ).preferring(preferred).requestFor(game).shouldBeSome().candidates,
+        ).first()
+        val france = Some(PreferredRegion.FRANCE)
+        first(zelda, france, "Zelda (Europe)\t4754\teu fr") shouldBe "ss:58:4754:support-texture(fr)"
+        first(zelda, france, "Zelda (Europe)\t4754\teu") shouldBe "ss:58:4754:support-texture(eu)"
+        first(zelda, None, "Zelda (Europe)\t4754\teu fr") shouldBe "ss:58:4754:support-texture(eu)"
+        val american = zelda.copy(regions = listOf("USA"), redumpName = Some("Zelda (USA)"))
+        first(american, france, "Zelda (USA)\t4754\tus fr") shouldBe "ss:58:4754:support-texture(us)"
+        val german = zelda.copy(regions = listOf("Germany"), redumpName = Some("Zelda (Germany)"))
+        first(german, france, "Zelda (Germany)\t4754\teu fr de") shouldBe "ss:58:4754:support-texture(de)"
+        // The label chooser lists them in that order too.
+        sources(index = zeldaExtract, textures = zeldaTable("Zelda (Europe)\t4754\teu fr"))
+            .preferring(france)
+            .variantsOf(zelda) { true }
+            .first()
+            .region.name shouldBe "France"
+        // A French scan alone: it comes before the European scan, after the European texture.
+        val french = ArtIndex.parse(extract(listOf(ExtractGame("Zelda", emptySet(), listOf("Europe=lb-eu.png", "France=lb-fr.png")))))
+        names(
+            sources(
+                index = french,
+                textures = zeldaTable("Zelda (Europe)\t4754\teu"),
+            ).preferring(france).requestFor(zelda).shouldBeSome().candidates,
+        ) shouldBe
+            listOf("ss:58:4754:support-texture(eu)", "lb-fr.png", "lb-eu.png")
+    }
+
+    @Test
+    fun `a preferred country moves an install's marks, cartridges' too, against the released order`() {
+        val france = Some(PreferredRegion.FRANCE)
+        val table = zeldaTable("Zelda (Europe)\t4754\teu fr")
+        val onCartridge = zelda.copy(id = GameId("cartridge"), platform = PlatformId("cartridge"))
+        val disc = sources(index = zeldaExtract, textures = table).preferring(france)
+        val cartridge = sources(kind = gba, index = zeldaExtract, textures = table).preferring(france)
+        val platforms = { platform: PlatformId -> if (platform == onCartridge.platform) cartridge else disc }
+        // The released order took the European scan of the disc first, the European texture of the cartridge.
+        ArtSources
+            .earlierFirsts(listOf(zelda, onCartridge), discAndCartridge, france, platforms, any)
+            .mapValues { names(listOf(it.value)).single() } shouldBe
+            mapOf(zelda.id to "lb-eu.png", onCartridge.id to "ss:58:4754:support-texture(eu)")
+        // No preference, or a country outside the game's zone: the cartridge's order is the released one, its tables never read.
+        ArtSources.earlierFirsts(listOf(onCartridge), discAndCartridge, None, { error("read") }, any) shouldBe emptyMap()
+        val american = onCartridge.copy(regions = listOf("USA"), redumpName = Some("Zelda (USA)"))
+        ArtSources.earlierFirsts(listOf(american), discAndCartridge, france, { error("read") }, any) shouldBe emptyMap()
+    }
+
+    @Test
+    fun `an install of the earlier order has only the automatic disc labels whose first image now differs, with the image it took`() {
+        val disc = sources(index = zeldaExtract, textures = zeldaTable("Zelda (Europe)\t4749\teu"))
+        val cartridge = sources(kind = gba, index = zeldaExtract, textures = zeldaTable("Zelda (Europe)\t4749\teu"))
+        val onCartridge = zelda.copy(id = GameId("cartridge"), platform = PlatformId("cartridge"))
+        val games =
+            listOf(
+                zelda,
+                zelda.copy(id = GameId("no texture"), redumpName = None),
+                onCartridge,
+                zelda.copy(id = GameId("chosen"), label = LabelChoice.Region(LabelRegion("Europe"), ArtSource.LAUNCHBOX)),
+                zelda.copy(id = GameId("own"), label = LabelChoice.Own),
+            )
+        val asked = mutableSetOf<PlatformId>()
+        val platforms = { platform: PlatformId -> (if (platform == onCartridge.platform) cartridge else disc).also { asked += platform } }
+        ArtSources.earlierFirsts(games, discAndCartridge, None, platforms, any).mapValues { names(listOf(it.value)).single() } shouldBe
+            mapOf(zelda.id to "lb-eu.png")
+        // A cartridge platform's tables are never read: its order did not change.
+        asked shouldBe setOf(PlatformId("ps2"))
+        // Its texture remembered missing: the scan stays first, nothing to mark.
+        earlier(disc, zelda) { candidate, _ -> candidate is Candidate.Web } shouldBe emptyMap()
+    }
+
+    @Test
+    fun `the earlier order differs only where a scan came first, then the scan it took is the mark`() {
+        // A texture of its region, scans of other regions alone: the texture was first already.
+        val otherScans =
+            ArtIndex.parse(extract(listOf(ExtractGame("Zelda", emptySet(), listOf("North America=lb-na.png", "Japan=lb-jp.png")))))
+        earlier(sources(index = otherScans, textures = zeldaTable("Zelda (Europe)\t4749\teu")), zelda) shouldBe emptyMap()
+        // No image of its region, a texture and a scan as close: the scan came first then, the texture now.
+        val american = ArtIndex.parse(extract(listOf(ExtractGame("Zelda", emptySet(), listOf("North America=lb-na.png")))))
+        earlier(sources(index = american, textures = zeldaTable("Zelda (Europe)\t4749\tus")), zelda) shouldBe
+            mapOf(zelda.id to "lb-na.png")
+        // A serial scan before both, then and now: nothing changed.
+        val serial = zelda.copy(serials = listOf("SLES-54356"))
+        earlier(sources(index = american, bySerial = bySerial, textures = zeldaTable("Zelda (Europe)\t4749\tus")), serial) shouldBe
+            emptyMap()
     }
 
     @Test
@@ -101,7 +237,7 @@ class ArtSourcesTest {
         names(ArtSources.of(catalog(system = false), PlatformId("p"), tables).requestFor(okage).shouldBeSome().candidates) shouldBe
             listOf("na.png")
         names(ArtSources.of(catalog(system = true), PlatformId("p"), tables).requestFor(okage).shouldBeSome().candidates) shouldBe
-            listOf("na.png", "ss:58:1234:support-texture(us)")
+            listOf("ss:58:1234:support-texture(us)", "na.png")
     }
 
     /** A disc platform `p` whose profile names the PS2's ScreenScraper system when [system]. */
@@ -282,39 +418,43 @@ class ArtSourcesTest {
         )
 
     @Test
-    fun `a cartridge's own-region texture comes before any scan, a disc's own-region scan before any texture, then the rest`() =
-        runBlocking<Unit> {
-            val kinds = Arb.element(ArtKind.Disc, gba)
-            val gameRegions = Arb.element(ownImages.keys.toList())
-            val imageRegions = Arb.element(ownImages.keys.toList() + "")
-            // The images' regions lean on the game's own and their zones, so that images of its region are common.
-            val images =
-                Arb.list(gameRegions, 0..2).flatMap { regions ->
-                    val own = regions.flatMap { ownImages.getValue(it) }
-                    val near = if (own.isEmpty()) imageRegions else Arb.choice(imageRegions, Arb.element(own))
-                    Arb.bind(Arb.list(near, 0..5), Arb.list(near, 0..5)) { scans, textures ->
-                        Triple(regions, scans.mapIndexed { i, region -> web("https://lb/$i.png", region) }, textures.mapIndexed(::texture))
-                    }
+    fun `an own-region texture comes before any scan, an own-region scan before the serial scans, then the rest`() = runBlocking<Unit> {
+        val gameRegions = Arb.element(ownImages.keys.toList())
+        val imageRegions = Arb.element(ownImages.keys.toList() + "")
+        // The images' regions lean on the game's own and their zones, so that images of its region are common.
+        val images =
+            Arb.list(gameRegions, 0..2).flatMap { regions ->
+                val own = regions.flatMap { ownImages.getValue(it) }
+                val near = if (own.isEmpty()) imageRegions else Arb.choice(imageRegions, Arb.element(own))
+                Arb.bind(Arb.list(near, 0..5), Arb.list(near, 0..5)) { scans, textures ->
+                    Triple(regions, scans.mapIndexed { i, region -> web("https://lb/$i.png", region) }, textures.mapIndexed(::texture))
                 }
-            val serials = Arb.set(Arb.element("SCUS-97129", "SLPS-25358"), 0..2).map { it.map { s -> web("https://serial/$s.jpg") } }
-            var staged = 0
-            checkAll(kinds, images, serials) { kind, (regions, lb, ss), serial ->
-                val ordered = ArtSources.order(kind, regions, lb, ss, serial)
-                ordered shouldContainExactlyInAnyOrder lb + ss + serial
-                val textureFirst = kind != ArtKind.Disc
-
-                // The invariant's stages: the kind's first source of the game's region, its second, the serial scans, the rest.
-                fun stage(candidate: Candidate): Int = when {
-                    candidate in serial -> 2
-                    regions.none { candidate.region in ownImages.getValue(it) } -> 3
-                    (candidate is Candidate.Texture) == textureFirst -> 0
-                    else -> 1
-                }
-                ordered.zipWithNext().forEach { (before, after) -> stage(before) shouldBeLessThanOrEqual stage(after) }
-                if (ordered.map(::stage).distinct().size == 4) staged++
             }
-            staged shouldBeGreaterThan 12
+        val serials = Arb.set(Arb.element("SCUS-97129", "SLPS-25358"), 0..2).map { it.map { s -> web("https://serial/$s.jpg") } }
+        var staged = 0
+        checkAll(images, serials) { (regions, lb, ss), serial ->
+            val ordered = ArtSources.order(regions, lb, ss, serial)
+            ordered shouldContainExactlyInAnyOrder lb + ss + serial
+
+            // The stages: the textures of the game's region, its scans, the serial scans, the rest.
+            fun stage(candidate: Candidate): Int = when {
+                candidate in serial -> 2
+                regions.none { candidate.region in ownImages.getValue(it) } -> 3
+                candidate is Candidate.Texture -> 0
+                else -> 1
+            }
+            val closest = Regions.closestTo(regions)
+            ordered.zipWithNext().forEach { (before, after) ->
+                stage(before) shouldBeLessThanOrEqual stage(after)
+                // As close, the release's texture before the scan matched by title, whatever its stage.
+                if (stage(before) == stage(after) && closest.compare(before.region, after.region) == 0) {
+                    (before is Candidate.Web && after is Candidate.Texture) shouldBe false
+                }
+            }
+            if (ordered.map(::stage).distinct().size == 4) staged++
         }
+        staged shouldBeGreaterThan 12
+    }
 
     @Test
     fun `a game's images are every image of both sources among those offered, once per region and source, as tried`() {
@@ -326,14 +466,14 @@ class ArtSourcesTest {
         shown(cartridge.variantsOf(okage) { it is Candidate.Web }) shouldBe listOf("North America · LaunchBox", "Japan · LaunchBox")
         val disc = sources(bySerial = bySerial, textures = table)
         shown(disc.variantsOf(okage) { true }) shouldBe
-            listOf("North America · LaunchBox", "North America · ScreenScraper", "Japan · LaunchBox", "Japan · ScreenScraper")
+            listOf("North America · ScreenScraper", "North America · LaunchBox", "Japan · ScreenScraper", "Japan · LaunchBox")
         // Two scans of one region at one source: the first alone.
         val twice = ArtIndex.parse(extract(listOf(ExtractGame("Okage", emptySet(), listOf("USA=na.png", "USA=na2.png")))))
         names(sources(index = twice).variantsOf(okage) { true }.map { it.candidate }) shouldBe listOf("na.png")
         // A chosen label is looked for as its region's image at its source first.
         val texture = okage.copy(label = LabelChoice.Region(LabelRegion("Japan"), ArtSource.SCREENSCRAPER))
         names(disc.requestFor(texture).shouldBeSome().candidates) shouldBe
-            listOf("ss:58:1234:support-texture(jp)", "na.png", "ss:58:1234:support-texture(us)", "SCUS-97129.jpg", "jp.png")
+            listOf("ss:58:1234:support-texture(jp)", "ss:58:1234:support-texture(us)", "na.png", "SCUS-97129.jpg", "jp.png")
         names(disc.requestFor(okage.copy(label = LabelChoice.Region(LabelRegion("Japan")))).shouldBeSome().candidates).take(1) shouldBe
             listOf("jp.png")
     }
@@ -341,24 +481,24 @@ class ArtSourcesTest {
     @Test
     fun `either chosen source moves only its image and an unavailable choice keeps every fallback`() = runBlocking<Unit> {
         val sources = sources(bySerial = bySerial, textures = table)
-        val automatic = listOf("na.png", "ss:58:1234:support-texture(us)", "SCUS-97129.jpg", "jp.png", "ss:58:1234:support-texture(jp)")
+        val automatic = listOf("ss:58:1234:support-texture(us)", "na.png", "SCUS-97129.jpg", "ss:58:1234:support-texture(jp)", "jp.png")
         val cases =
             listOf(
-                Triple(ArtSource.LAUNCHBOX, "North America", automatic),
                 Triple(
-                    ArtSource.SCREENSCRAPER,
+                    ArtSource.LAUNCHBOX,
                     "North America",
-                    listOf("ss:58:1234:support-texture(us)", "na.png", "SCUS-97129.jpg", "jp.png", "ss:58:1234:support-texture(jp)"),
+                    listOf("na.png", "ss:58:1234:support-texture(us)", "SCUS-97129.jpg", "ss:58:1234:support-texture(jp)", "jp.png"),
                 ),
+                Triple(ArtSource.SCREENSCRAPER, "North America", automatic),
                 Triple(
                     ArtSource.LAUNCHBOX,
                     "Japan",
-                    listOf("jp.png", "na.png", "ss:58:1234:support-texture(us)", "SCUS-97129.jpg", "ss:58:1234:support-texture(jp)"),
+                    listOf("jp.png", "ss:58:1234:support-texture(us)", "na.png", "SCUS-97129.jpg", "ss:58:1234:support-texture(jp)"),
                 ),
                 Triple(
                     ArtSource.SCREENSCRAPER,
                     "Japan",
-                    listOf("ss:58:1234:support-texture(jp)", "na.png", "ss:58:1234:support-texture(us)", "SCUS-97129.jpg", "jp.png"),
+                    listOf("ss:58:1234:support-texture(jp)", "ss:58:1234:support-texture(us)", "na.png", "SCUS-97129.jpg", "jp.png"),
                 ),
                 Triple(ArtSource.LAUNCHBOX, "Atlantis", automatic),
                 Triple(ArtSource.SCREENSCRAPER, "Atlantis", automatic),
@@ -380,17 +520,16 @@ class ArtSourcesTest {
         val br = web("https://lb/br.png", "Brazil")
         val fr = web("https://lb/fr.png", "France")
         val de = web("https://lb/de.png", "Germany")
-        val disc = ArtKind.Disc
 
         fun order(regions: List<String>, scans: List<Candidate.Web>, preferred: PreferredRegion) =
-            ArtSources.order(disc, regions, scans, emptyList(), emptyList(), Some(preferred))
+            ArtSources.order(regions, scans, emptyList(), emptyList(), Some(preferred))
         // No region of its own: France's zone first, then the others ranked.
         order(emptyList(), listOf(na, eu, jp), PreferredRegion.FRANCE) shouldBe listOf(eu, na, jp)
-        ArtSources.order(disc, emptyList(), listOf(na, eu, jp), emptyList(), emptyList()) shouldBe listOf(na, eu, jp)
+        ArtSources.order(emptyList(), listOf(na, eu, jp), emptyList(), emptyList()) shouldBe listOf(na, eu, jp)
         // Two regions surely its own: its own images first, then the preferred one before a closer one.
         order(listOf("USA", "Europe"), listOf(us, eu), PreferredRegion.JAPAN) shouldBe listOf(us, eu)
         order(listOf("USA", "Europe"), listOf(us, eu, jp, br), PreferredRegion.JAPAN) shouldBe listOf(us, eu, jp, br)
-        ArtSources.order(disc, listOf("USA", "Europe"), listOf(us, eu, jp, br), emptyList(), emptyList()) shouldBe listOf(us, eu, br, jp)
+        ArtSources.order(listOf("USA", "Europe"), listOf(us, eu, jp, br), emptyList(), emptyList()) shouldBe listOf(us, eu, br, jp)
         // One region surely its own: the preference changes nothing.
         order(listOf("France"), listOf(fr, de, us, jp), PreferredRegion.JAPAN) shouldBe listOf(fr, de, us, jp)
         // The world or no region before any other region, after the preferred one and its zone.
@@ -403,9 +542,9 @@ class ArtSourcesTest {
         val japan = sources(textures = table).preferring(Some(PreferredRegion.JAPAN))
         val anywhere = okage.copy(regions = emptyList())
         names(japan.requestFor(anywhere).shouldBeSome().candidates) shouldBe
-            listOf("jp.png", "ss:58:1234:support-texture(jp)", "na.png", "ss:58:1234:support-texture(us)")
+            listOf("ss:58:1234:support-texture(jp)", "jp.png", "ss:58:1234:support-texture(us)", "na.png")
         names(sources(textures = table).requestFor(anywhere).shouldBeSome().candidates) shouldBe
-            listOf("na.png", "ss:58:1234:support-texture(us)", "jp.png", "ss:58:1234:support-texture(jp)")
+            listOf("ss:58:1234:support-texture(us)", "na.png", "ss:58:1234:support-texture(jp)", "jp.png")
         val chosen = anywhere.copy(label = LabelChoice.Region(LabelRegion("North America"), ArtSource.LAUNCHBOX))
         names(japan.requestFor(chosen).shouldBeSome().candidates).first() shouldBe "na.png"
         japan.requestFor(anywhere.copy(label = LabelChoice.Own)).shouldBeNone()

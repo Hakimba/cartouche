@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://screens/button_hint.gd" id="3"]
 [ext_resource type="PackedScene" path="res://studio/hint_row.tscn" id="hint_row"]
 [ext_resource type="Script" path="res://carousel/properties/focus_callout.gd" id="4"]
+[ext_resource type="Script" path="res://carousel/properties/label_strip.gd" id="label_strip"]
 [ext_resource type="PackedScene" path="res://carousel/properties/name_editor.tscn" id="5"]
 
 [node name="DiscProperties" type="Control"]
@@ -115,7 +116,8 @@ text = "Choose the label's image"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Scroll" type="ScrollContainer" parent="Labels"]
+[node name="Strip" type="Control" parent="Labels"]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
@@ -123,26 +125,37 @@ offset_top = 618.0
 offset_bottom = 902.0
 grow_horizontal = 2
 mouse_filter = 2
-follow_focus = true
+script = ExtResource("label_strip")
+
+[node name="Own" type="Control" parent="Labels/Strip"]
+layout_mode = 0
+mouse_filter = 2
+
+[node name="Bar" type="ColorRect" parent="Labels/Strip"]
+layout_mode = 0
+mouse_filter = 2
+
+[node name="Scroll" type="ScrollContainer" parent="Labels/Strip"]
+layout_mode = 0
+mouse_filter = 2
 horizontal_scroll_mode = 3
 vertical_scroll_mode = 0
 
-[node name="Margin" type="MarginContainer" parent="Labels/Scroll"]
+[node name="Margin" type="MarginContainer" parent="Labels/Strip/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 mouse_filter = 2
-theme_override_constants/margin_left = 32
+theme_override_constants/margin_left = 16
 theme_override_constants/margin_top = 32
-theme_override_constants/margin_right = 32
+theme_override_constants/margin_right = 16
 theme_override_constants/margin_bottom = 32
 
-[node name="Cards" type="HBoxContainer" parent="Labels/Scroll/Margin"]
+[node name="Cards" type="HBoxContainer" parent="Labels/Strip/Scroll/Margin"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 30
-alignment = 1
 
 [node name="Hints" parent="Labels" instance=ExtResource("hint_row")]
 

@@ -20,6 +20,11 @@ var source: String
 var own: bool
 ## The image, once read; none before.
 var label: Texture2D
+## How whole it shows where its row cuts it, from 0 to 1: paler past an edge.
+var edge := 1.0:
+	set(share):
+		edge = share
+		_show_presence()
 var _thumbnail := TextureRect.new()
 var _material := ShaderMaterial.new()
 
@@ -57,7 +62,7 @@ func _init(region_name: String, source_id: String, caption: String, of_own := fa
 	items.add_child(_thumbnail)
 	items.add_child(where)
 	add_child(items)
-	modulate.a = 1.0 if own else _FADED
+	_show_presence()
 	_material.set_shader_parameter(&"own", own)
 
 
@@ -72,4 +77,8 @@ func show_label(image: Texture2D) -> void:
 	_thumbnail.texture = image
 	_material.set_shader_parameter(&"has_label", true)
 	_material.set_shader_parameter(&"own", false)
-	modulate.a = 1.0
+	_show_presence()
+
+
+func _show_presence() -> void:
+	modulate.a = (1.0 if is_ready() else _FADED) * edge

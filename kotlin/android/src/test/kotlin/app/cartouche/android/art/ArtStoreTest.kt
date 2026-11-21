@@ -262,4 +262,22 @@ class ArtStoreTest {
         again.stored(game).shouldBeSome().file.readBytes() shouldBe image
         File(folder, "absent.json").readText() shouldBe "{}"
     }
+
+    @Test
+    fun `the earlier order's marks leave a label already provisional, or chosen since the plan, as it is`() {
+        folder.deleteRecursively()
+        val store = ArtStore(folder)
+        val provisional = GameId("ps2/provisional")
+        val chosen = GameId("ps2/chosen")
+        val games = listOf(game, provisional, chosen).map { app.cartouche.core.library.game(it.value.removePrefix("ps2/")).copy(id = it) }
+        store.saveIfAbsent(provisional, image, Some(Identity("ss:texture")), None).shouldBeRight()
+        listOf(game, chosen).forEach { store.saveIfAbsent(it, image, None, None).shouldBeRight() }
+        val since = store.choices()
+        store.save(chosen, image).shouldBeRight()
+        store.markEarlierOrder(games, since) { stored -> stored.associate { it.id to Identity("https://lb/${it.id.value}.png") } } shouldBe
+            Either.Right(1)
+        store.provisional(game) shouldBe Some(Identity("https://lb/${game.value}.png"))
+        store.provisional(provisional) shouldBe Some(Identity("ss:texture"))
+        store.provisional(chosen).shouldBeNone()
+    }
 }

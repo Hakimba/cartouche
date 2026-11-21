@@ -621,6 +621,53 @@ class ScraperTest {
     }
 
     @Test
+    fun `a provisional label whose own image is no longer among its images, and none before it found, stays and is settled`() {
+        folder.deleteRecursively()
+        val scope = TestScope(StandardTestDispatcher())
+        val store = ArtStore(folder)
+        val game = GameId("ps2/0")
+        store.saveIfAbsent(game, image, Some(Identity("https://art/dropped.png")), None).shouldBeRight()
+        val scraper = Scraper(store, FakeFetch(emptyMap()), scope, downloading = unseen) { _, _ -> }
+        scope.launch { scraper.lookFor(requests(listOf(listOf(Held.NOTHING)), 1), setOf(game)) }
+        scope.runCurrent()
+        store.stored(game).shouldBeSome().file.readBytes() shouldBe image
+        store.provisional(game).shouldBeNone()
+        store.isAbsent(game, Some(version)) shouldBe false
+        scope.cancel()
+    }
+
+    @Test
+    fun `a provisional label no source has any image for any more stays and is settled, never told absent`() {
+        folder.deleteRecursively()
+        val store = ArtStore(folder)
+        val game = GameId("ps2/0")
+        store.saveIfAbsent(game, image, Some(Identity("https://art/dropped.png")), None).shouldBeRight()
+        store.retry(setOf(game), store.choices()).shouldBeRight()
+        val told = mutableListOf<LabelNews>()
+        val scraper = Scraper(store, FakeFetch(emptyMap()), TestScope(), downloading = unseen) { _, news -> news.onSome { told += it } }
+        runBlocking { scraper.absent(mapOf(game to Some(version))) }
+        store.stored(game).shouldBeSome().file.readBytes() shouldBe image
+        store.provisional(game).shouldBeNone()
+        store.isAbsent(game, Some(version)) shouldBe false
+        told shouldBe emptyList()
+    }
+
+    @Test
+    fun `games with no label yet wait before the stored labels asked again, each in its plan's order`() {
+        folder.deleteRecursively()
+        val scope = TestScope(StandardTestDispatcher())
+        val changes = mutableListOf<Scraping>()
+        val store = ArtStore(folder)
+        val scraper = Scraper(store, FakeFetch(emptyMap()), scope, downloading = unseen) { run, _ -> changes += run }
+        scraper.stop()
+        val asked = listOf(GameId("ps2/0"), GameId("ps2/2"))
+        asked.forEach { store.saveIfAbsent(it, image, None, None).shouldBeRight() }
+        scope.launch { scraper.lookFor(requests(List(4) { listOf(Held.IMAGE) }, 4), asked.toSet()) }
+        scope.runCurrent()
+        changes.last().waiting.map { it.game.value } shouldBe listOf("ps2/1", "ps2/3", "ps2/0", "ps2/2")
+    }
+
+    @Test
     fun `a label asked again once its look found nothing is looked for again`() {
         val run = AskedAgain()
         run.letGo()

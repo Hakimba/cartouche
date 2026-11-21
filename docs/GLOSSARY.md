@@ -82,7 +82,8 @@ entry names the type or file that holds it.
 - **Player**: one way to run a platform's games, an emulator or a RetroArch core, with its launch template.
 - **Pose**: how the selected game or console stands to show itself. The right stick turns it further.
 - **Preferred region**: the region whose images come first when the game's own region decides nothing
-  (`PreferredRegion`). A setting.
+  (`PreferredRegion`); a preferred country also comes first among a game's own images when the game's region is
+  that country's zone (France for a European game). A setting.
 - **Presented**: how a console turns to face the camera (`ConsoleModel.presented`).
 - **Print**: a cartridge ROM's CRC32 as No-Intro counts it, listed in `app/data/prints/<platform>.tsv`.
 - **Profile**: what Cartouche adds to a platform's definition: its media, the smallest game file, its art kind, its

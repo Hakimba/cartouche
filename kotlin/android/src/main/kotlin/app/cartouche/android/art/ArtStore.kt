@@ -7,6 +7,7 @@ import app.cartouche.android.storage.StorageFailure
 import app.cartouche.android.storage.orUnreadable
 import app.cartouche.android.storage.write
 import app.cartouche.core.art.Absences
+import app.cartouche.core.art.ArtSources
 import app.cartouche.core.art.ArtVersion
 import app.cartouche.core.art.Candidate
 import app.cartouche.core.art.Identity
@@ -79,6 +80,15 @@ internal class ArtStore(private val folder: File) {
             File(folder, "again.json"),
             emptyMap<String, Long>(),
             { Option.catch { Json.decodeFromString<Map<String, Long>>(it) }.orUnreadable() },
+            { Json.encodeToString(it) },
+        )
+
+    /** The number of the image order ([ArtSources.ORDER_TEXTURES_FIRST]) the stored labels were last marked for; 0 before any. */
+    private val imageOrder =
+        StateFile(
+            File(folder, "image-order.json"),
+            0,
+            { Option.catch { Json.decodeFromString<Int>(it) }.orUnreadable() },
             { Json.encodeToString(it) },
         )
 
@@ -198,6 +208,38 @@ internal class ArtStore(private val folder: File) {
 
     private fun marking(game: GameId, shownFor: Option<Identity>): Either<StorageFailure, Unit> =
         provisionalLabels.set(shownFor.fold({ provisionalLabels.get().without(game) }) { provisionalLabels.get().with(game, it) })
+
+    /**
+     * Once after an update to [ArtSources.ORDER_TEXTURES_FIRST]: [earlierFirsts] gives, among the stored labels of [games],
+     * those an earlier order may have taken from a scan where a texture now comes first, each with the image it tried
+     * first; each becomes provisional on that image, as a label found for want of a skipped texture is: asked again only
+     * while ScreenScraper can be, its walk ending at that image without downloading it, so that only a texture before it
+     * replaces the label. A label already provisional, or chosen since [since], is left as it is. The order is recorded
+     * with them, and only once they are: a start that cannot record them marks them again (should the labels be written
+     * and the order not, a label replaced by its texture since is marked again, costing that texture once more).
+     * [earlierFirsts], which indexes
+     * art tables, runs off the store's lock. Answers how many were marked, none once recorded.
+     */
+    fun markEarlierOrder(
+        games: List<Game>,
+        since: Choices,
+        earlierFirsts: (List<Game>) -> Map<GameId, Identity>,
+    ): Either<StorageFailure, Int> {
+        val marked = imageOrder.get() >= ArtSources.ORDER_TEXTURES_FIRST
+        return if (marked) 0.right() else provisionalOn(earlierFirsts(games.filter { stored(it.id).isSome() }), since)
+    }
+
+    @Synchronized
+    private fun provisionalOn(shown: Map<GameId, Identity>, since: Choices): Either<StorageFailure, Int> {
+        val marked =
+            shown.filterKeys { game ->
+                stored(game).isSome() && provisional(game).isNone() && chosenAt.getOrDefault(stem(game), 0) <= since.made
+            }
+        return provisionalLabels
+            .set(marked.entries.fold(provisionalLabels.get()) { labels, (game, image) -> labels.with(game, image) })
+            .flatMap { imageOrder.set(ArtSources.ORDER_TEXTURES_FIRST) }
+            .map { marked.size }
+    }
 
     /** The identity of the image [game]'s label shows for want of a skipped ScreenScraper texture, if so. */
     @Synchronized

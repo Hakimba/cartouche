@@ -97,6 +97,14 @@ internal object Regions {
         }
     }
 
+    /**
+     * Whether [preferred] is a country of a zone that is one of [game]'s regions (France for a game of Europe): its images
+     * are then the game's own, before the others; a country outside them (France for a German or an American game)
+     * is not.
+     */
+    fun preferredOwn(game: List<String>, preferred: PreferredRegion): Boolean =
+        ZONES.getOrNone(preferred.region).isSome { zone -> game.any { same(it) == zone } }
+
     /** The groups of [game]'s regions that this table knows. */
     fun groupsOf(game: List<String>): List<Group> = game.flatMap { GROUPS.getOrNone(same(it)).toList() }
 

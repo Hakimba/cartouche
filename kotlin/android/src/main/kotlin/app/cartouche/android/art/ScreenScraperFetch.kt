@@ -68,6 +68,9 @@ internal data class Credentials(val devId: String, val devPassword: Secret, val 
 internal interface Textures {
     val open: Boolean
 
+    /** Whether the next run may ask it: open, or closed for the last run alone, which a new run opens again. */
+    val usable: Boolean get() = open
+
     suspend fun newRun()
 
     suspend fun networkBack()
@@ -130,6 +133,8 @@ internal class ScreenScraperFetch(
     private val checking = Mutex()
 
     override val open: Boolean get() = state.on(today()) is ScreenScraperState.Open
+
+    override val usable: Boolean get() = state.reopened().on(today()) is ScreenScraperState.Open
 
     override suspend fun newRun() {
         lock.withLock {

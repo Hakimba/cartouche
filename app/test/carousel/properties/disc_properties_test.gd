@@ -54,8 +54,9 @@ func _on_games(variants: Array[Dictionary] = _variants) -> Array:
 
 
 func _cards(carousel: Carousel) -> Array[LabelCard]:
+	var chooser := carousel._properties._chooser
 	var cards: Array[LabelCard] = []
-	cards.assign(carousel._properties._chooser._cards.get_children())
+	cards.assign(chooser._cards.get_children() + chooser._strip.own.get_children())
 	return cards
 
 
@@ -94,14 +95,16 @@ func test_an_image_of_each_source_is_offered_and_the_one_chosen_is_remembered_wi
 	assert_object(Fixtures.focus(self)).is_same(cards[1])
 	await Fixtures.wait(self, func() -> bool: return cards[0].is_ready() and cards[1].is_ready())
 	assert_object(cards[0].label).is_not_same(cards[1].label)
-	# The scan still to come is not ready, the user's own picture, last, is.
+	# The scan still to come is not ready; the user's own picture, apart on the left, is.
 	assert_bool(cards[2].is_ready()).is_false()
 	assert_bool(cards[3].own and cards[3].is_ready()).is_true()
-	for card: LabelCard in [cards[2], cards[3]]:
-		await Fixtures.action(self, &"ui_right")
-		assert_object(Fixtures.focus(self)).is_same(card)
-	for move in 3:
-		await Fixtures.action(self, &"ui_left")
+	# Right goes no further than the last image; left from the first one reaches the own card, and right comes back.
+	for move: Array in [[&"ui_right", 2], [&"ui_right", 2], [&"ui_left", 1], [&"ui_left", 0], [&"ui_left", 3],
+			[&"ui_left", 3], [&"ui_right", 0]]:
+		var way: StringName = move[0]
+		var landed: int = move[1]
+		await Fixtures.action(self, way)
+		assert_object(Fixtures.focus(self)).is_same(cards[landed])
 	await Fixtures.joypad(self, JOY_BUTTON_A)
 	await Fixtures.settled(self, carousel)
 	assert_array(device.chosen_labels).contains_exactly(["screenscraper/Europe"])
@@ -298,8 +301,7 @@ func test_a_picture_kept_and_read_late_leaves_the_disc_to_the_card_in_focus_and_
 	chooser.framed_game = game.id
 	carousel._art.loaded.emit(game.id)
 	assert_object(_label(carousel)).is_same(cards[0].label)
-	for move in 3:
-		await Fixtures.action(self, &"ui_right")
+	await Fixtures.action(self, &"ui_left")
 	await Fixtures.joypad(self, JOY_BUTTON_A)
 	await Fixtures.settled(self, carousel)
 	assert_int(carousel._properties._step).is_equal(DiscProperties.Step.FRAMING)
@@ -378,7 +380,7 @@ func _deeper(carousel: Carousel) -> void:
 			for card in _cards(carousel):
 				if (Fixtures.focus(self) as LabelCard).own:
 					break
-				await Fixtures.action(self, &"ui_right")
+				await Fixtures.action(self, &"ui_left")
 			await Fixtures.joypad(self, JOY_BUTTON_A)
 	await Fixtures.settled(self, carousel)
 
@@ -474,7 +476,7 @@ func _on_own_card(carousel: Carousel) -> void:
 	await Fixtures.joypad(self, JOY_BUTTON_A)
 	await Fixtures.settled(self, carousel)
 	for move in 3:
-		await Fixtures.action(self, &"ui_right")
+		await Fixtures.action(self, &"ui_left")
 	assert_bool((Fixtures.focus(self) as LabelCard).own).is_true()
 
 

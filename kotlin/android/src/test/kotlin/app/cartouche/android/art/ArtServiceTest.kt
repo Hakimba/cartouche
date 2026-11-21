@@ -18,9 +18,13 @@ import app.cartouche.core.art.ArtVersion
 import app.cartouche.core.art.Candidate
 import app.cartouche.core.art.Day
 import app.cartouche.core.art.ExtractGame
+import app.cartouche.core.art.Identity
 import app.cartouche.core.art.extract
 import app.cartouche.core.art.web
+import app.cartouche.core.library.ArtSource
 import app.cartouche.core.library.Game
+import app.cartouche.core.library.LabelChoice
+import app.cartouche.core.library.LabelRegion
 import app.cartouche.core.library.Library
 import app.cartouche.core.library.game
 import app.cartouche.core.platforms.Catalog
@@ -228,6 +232,156 @@ class ArtServiceTest {
         rig.scope.cancel()
     }
 
+    private val chosenB = b.copy(label = LabelChoice.Region(LabelRegion("Europe"), ArtSource.LAUNCHBOX))
+    private val ownC = c.copy(label = LabelChoice.Own)
+    private val scanAloneD = d.copy(redumpName = None)
+
+    /**
+     * Stored labels as an install of the earlier order of images left them: A automatic with a European texture and a
+     * European scan, B chosen, C the user's own picture, D automatic with a scan alone; each stored as [1], unless
+     * [fresh] is false, which keeps the art folder of a previous rig.
+     */
+    private fun earlierOrder(textures: Textures = Switched(open = true), fetch: Fetch = FakeFetch(emptyMap()), fresh: Boolean = true): Rig {
+        if (fresh) File(context.filesDir, "art").deleteRecursively()
+        val extract = extractOf(*listOf("A", "B", "C", "D").map { ExtractGame(it, emptySet(), listOf("Europe=$it.png")) }.toTypedArray())
+        val rig =
+            Rig(
+                a,
+                chosenB,
+                ownC,
+                scanAloneD,
+                extract = extract,
+                textureTable = textures("A", "B", "C", "D"),
+                fetch = fetch,
+                textures = textures,
+            )
+        rig.art.stop()
+        if (fresh) {
+            listOf(
+                a,
+                chosenB,
+                ownC,
+                scanAloneD,
+            ).forEach { rig.store.saveIfAbsent(it.id, byteArrayOf(1), None, None).shouldBeRight() }
+        }
+        return rig
+    }
+
+    private fun candidateOf(rig: Rig, game: Game, texture: Boolean) =
+        rig.reference.sources(ps2, None).requestFor(game).shouldBeSome().candidates.first { (it is Candidate.Texture) == texture }
+
+    @Test
+    fun `after the update the automatic disc labels a texture now leads become provisional on their scan, once, nothing downloaded`() {
+        val fetch = FakeFetch(emptyMap())
+        val textures = Switched(open = false)
+        val rig = earlierOrder(textures, fetch)
+        // ScreenScraper closed: nothing marked yet, nothing asked, downloaded or deleted.
+        rig.art.lookForArt()
+        rig.art.start()
+        rig.run()
+        listOf(a, chosenB, ownC, scanAloneD).forEach { rig.store.provisional(it.id).shouldBeNone() }
+        fetch.asked shouldBe emptyList()
+        listOf(a, chosenB, ownC, scanAloneD).forEach { rig.store.stored(it.id).shouldBeSome().file.readBytes() shouldBe byteArrayOf(1) }
+        rig.art.stop()
+        textures.open = true
+        rig.art.lookForArt()
+        rig.run()
+        rig.store.provisional(a.id) shouldBe Some(candidateOf(rig, a, texture = false).identity)
+        listOf(chosenB, ownC, scanAloneD).forEach { rig.store.provisional(it.id).shouldBeNone() }
+        listOf(chosenB, ownC, scanAloneD).forEach { rig.store.asked(it.id).shouldBeNone() }
+        // Once: settled, a later start marks it no more.
+        rig.store.settle(a.id, None).shouldBeRight()
+        rig.art.lookForArt()
+        rig.run()
+        rig.store.provisional(a.id).shouldBeNone()
+        rig.scope.cancel()
+    }
+
+    @Test
+    fun `a label marked after the update is replaced by its texture, and kept, its scan not downloaded, when it has none`() {
+        listOf(true, false).forEach { found ->
+            val fetch = FakeFetch(emptyMap())
+            val rig = earlierOrder(fetch = fetch)
+            val texture = candidateOf(rig, a, texture = true).identity.value
+            // The texture found, or answered missing: the walk ends at the scan the label shows, never downloading it.
+            if (found) fetch.images = mapOf(texture to scan(diameter = 40, margin = 4))
+            rig.art.start()
+            rig.art.lookForArt()
+            rig.run()
+            (rig.store.stored(a.id).shouldBeSome().file.readBytes().contentEquals(byteArrayOf(1))) shouldBe !found
+            fetch.asked shouldBe listOf(texture)
+            rig.store.provisional(a.id).shouldBeNone()
+            rig.scope.cancel()
+        }
+    }
+
+    @Test
+    fun `the preferred country reaches the marking, a European label it now moves to the French texture is marked on the European one`() {
+        listOf(None, Some(PreferredRegion.FRANCE)).forEach { preferred ->
+            File(context.filesDir, "art").deleteRecursively()
+            val rig = Rig(a, textureTable = "# 2026-10-18\nA (Europe)\t1\teu fr\n", textures = Switched(open = true))
+            rig.preferred = preferred
+            rig.art.stop()
+            rig.store.saveIfAbsent(a.id, byteArrayOf(1), None, None).shouldBeRight()
+            rig.art.lookForArt()
+            rig.run()
+            val european = rig.reference.sources(ps2, None).requestFor(a).shouldBeSome().candidates.first().identity
+            rig.store.provisional(a.id) shouldBe preferred.map { european }
+            rig.scope.cancel()
+        }
+    }
+
+    @Test
+    fun `labels marked after the update are not planned while ScreenScraper is closed, so such a start indexes no art table`() {
+        val textures = Switched(open = false)
+        val rig = earlierOrder(textures)
+        val extract = extractOf(*listOf("A", "B", "C", "D").map { ExtractGame(it, emptySet(), listOf("Europe=$it.png")) }.toTypedArray())
+        val files = tableTexts(Table.ART to ps2 to extract, Table.TEXTURES to ps2 to textures("A", "B", "C", "D"))
+        var opened = 0
+
+        fun start(): Int {
+            opened = 0
+            rig.reference = Reference(catalog, files = TableFiles { table, platform -> files.open(table, platform).onSome { opened++ } })
+            rig.art.lookForArt()
+            rig.run()
+            return opened
+        }
+        val ordinary = start()
+        rig.store.markEarlierOrder(listOf(a), rig.store.choices()) { mapOf(a.id to Identity("https://lb/A.png")) } shouldBe Either.Right(1)
+        start() shouldBe ordinary
+        textures.open = true
+        (start() > ordinary) shouldBe true
+        rig.scope.cancel()
+    }
+
+    @Test
+    fun `labels of the earlier order not marked for want of storage or of a readable library are marked at the next start`() {
+        val rig = earlierOrder()
+        val folder = File(context.filesDir, "art")
+        folder.setWritable(false)
+        try {
+            rig.art.lookForArt()
+            rig.run()
+            rig.store.provisional(a.id).shouldBeNone()
+        } finally {
+            folder.setWritable(true)
+        }
+        rig.scope.cancel()
+        // The library unreadable at the next start: no game to mark, and none forgotten for it.
+        val unreadable = earlierOrder(fresh = false)
+        File(context.filesDir, "library.json").writeText("not a library")
+        unreadable.art.lookForArt()
+        unreadable.run()
+        unreadable.store.provisional(a.id).shouldBeNone()
+        unreadable.scope.cancel()
+        // Read again, as after a rescan.
+        val read = earlierOrder(fresh = false)
+        read.art.lookForArt()
+        read.run()
+        read.store.provisional(a.id) shouldBe Some(candidateOf(read, a, texture = false).identity)
+        read.scope.cancel()
+    }
+
     /**
      * Okage's downloaded label, reordered by a region preferred, is planned to be looked up again, but the plan waits on the planning
      * thread while the user [chooses] its image, [9, 9, 9]: the image stays theirs, whether a source has one ([found]) or none.
@@ -376,6 +530,9 @@ class ArtServiceTest {
     fun `a re-read after the run indexes no art table of a console whose labels are all there`() {
         val rig = Rig(okage, ape)
         listOf(okage, ape).forEach { rig.store.save(it.id, byteArrayOf(1)).shouldBeRight() }
+        // A start after the one that looked at the labels an earlier image order took.
+        rig.art.lookForArt()
+        rig.run()
         val opened = countedArt(rig)
         rig.art.lookForArt()
         rig.run()
