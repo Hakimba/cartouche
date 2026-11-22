@@ -3,11 +3,55 @@
 [ext_resource type="Script" path="res://carousel/consoles/console_model.gd" id="1"]
 [ext_resource type="Resource" path="res://carousel/consoles/mastersystem/mastersystem_shape.tres" id="2"]
 [ext_resource type="PackedScene" path="res://carousel/consoles/mastersystem/mastersystem.glb" id="3"]
+[ext_resource type="Shader" path="res://carousel/models/solid.gdshader" id="solid"]
+[ext_resource type="Script" path="res://carousel/consoles/console_part.gd" id="part"]
+
+[sub_resource type="ShaderMaterial" id="light_material"]
+resource_local_to_scene = true
+shader = ExtResource("solid")
+shader_parameter/albedo = Color(0.25, 0.05, 0.04, 1)
+shader_parameter/roughness = 0.3
+shader_parameter/emission = Color(1, 0.1, 0.05, 1)
+shader_parameter/emission_energy = 0.0
+
+[sub_resource type="BoxMesh" id="light_mesh"]
+resource_local_to_scene = true
+material = SubResource("light_material")
+size = Vector3(0.05, 0.003, 0.028)
+
+[sub_resource type="Resource" id="flap"]
+script = ExtResource("part")
+property = &"flap_degrees"
+node = NodePath("Model/mastersystem/flap")
+role = 5
+open = 96.0
+
+[sub_resource type="Resource" id="power"]
+script = ExtResource("part")
+property = &"power_mm"
+node = NodePath("Model/mastersystem/power")
+motion = 1
+axis = Vector3(0, 0, -1)
+role = 1
+open = 1.5
+
+[sub_resource type="Resource" id="light"]
+script = ExtResource("part")
+property = &"light_energy"
+node = NodePath("Light")
+motion = 2
+role = 2
+open = 2.5
 
 [node name="MasterSystem" type="Node3D"]
 script = ExtResource("1")
 shape = ExtResource("2")
+parts = Array[ExtResource("part")]([SubResource("flap"), SubResource("power"), SubResource("light")])
 way_in = Vector3(0, 1, 0)
 pose_degrees = Vector3(25, 20, 0)
 
 [node name="Model" parent="." instance=ExtResource("3")]
+
+[node name="Light" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.951057, -0.309017, 0, 0.309017, 0.951057, 0.46, 0.5462, 0.247)
+mesh = SubResource("light_mesh")

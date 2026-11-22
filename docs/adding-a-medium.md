@@ -50,8 +50,8 @@ only: on its way into a console it takes its real size.
 | The medium | Is made from |
 |---|---|
 | A disc | `DiscShape` and `DiscGeometry`: radius, hole, stacking ring, label and mirror from the hub to the rim, recorded area, and `data_gap`, a band left unrecorded (a GD-ROM's ring) |
-| A cartridge that is a rounded box (Mega Drive, Master System, a Switch card) | `BoxCartShape` and `BoxCartGeometry`: the label in a recess of the front, and `grip`, ridges above it |
-| A cartridge whose outline, back or connector shows more than a box (`nes_cart`, `gb_cart`, `gba_cart`) | baked meshes, one `<medium>_<part>.res` per part (an `ArrayMesh` with its label's UVs), modelled outside the app |
+| A cartridge that is a rounded box (what `scripts/new_medium.py <id> box` starts) | `BoxCartShape` and `BoxCartGeometry`: the label in a recess of the front, and `grip`, ridges above it |
+| A cartridge, a card or a disc in its shell whose outline, back or connector shows more than a box (`nes_cart`, `gb_cart`, `gba_cart`, `genesis_cart`, `master_cart`, `switch_card`, `nds_card`, the PSP's `psp_umd`) | baked meshes, one `<medium>_<part>.res` per part (an `ArrayMesh` with its label's UVs), modelled outside the app |
 | A medium that looks exactly like another | the other's scene, named in its manifest, as `app/carousel/media/gbc_cart/medium.tres` does |
 
 - There is no solid subtraction: a recess or a hole is faces laid around a hole and sunk into it (`holed` and

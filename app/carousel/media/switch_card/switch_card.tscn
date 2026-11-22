@@ -1,38 +1,51 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://carousel/models/shaped_mesh.gd" id="1"]
-[ext_resource type="Resource" path="res://carousel/media/switch_card/switch_card_shape.tres" id="2"]
-[ext_resource type="Shader" path="res://carousel/models/label.gdshader" id="3"]
-[ext_resource type="Shader" path="res://carousel/models/solid.gdshader" id="4"]
-
-[sub_resource type="PrimitiveMesh" id="label_mesh"]
-script = ExtResource("1")
-shape = ExtResource("2")
-part = &"label"
-detail = 64
-
-[sub_resource type="ShaderMaterial" id="label_material"]
-shader = ExtResource("3")
-shader_parameter/roughness = 0.5
-shader_parameter/varnish = 0.3
-
-[sub_resource type="PrimitiveMesh" id="shell_mesh"]
-script = ExtResource("1")
-shape = ExtResource("2")
-part = &"shell"
-detail = 64
+[ext_resource type="Shader" path="res://carousel/models/label.gdshader" id="label"]
+[ext_resource type="Shader" path="res://carousel/models/solid.gdshader" id="solid"]
+[ext_resource type="ArrayMesh" path="res://carousel/media/switch_card/switch_card_shell.res" id="shell_mesh"]
+[ext_resource type="ArrayMesh" path="res://carousel/media/switch_card/switch_card_back.res" id="back_mesh"]
+[ext_resource type="Texture2D" path="res://carousel/media/switch_card/switch_card_back.png" id="back_print"]
+[ext_resource type="ArrayMesh" path="res://carousel/media/switch_card/switch_card_recess.res" id="recess_mesh"]
+[ext_resource type="ArrayMesh" path="res://carousel/media/switch_card/switch_card_label.res" id="label_mesh"]
 
 [sub_resource type="ShaderMaterial" id="shell_material"]
-shader = ExtResource("4")
-shader_parameter/albedo = Color(0.169, 0.169, 0.176, 1)
-shader_parameter/roughness = 0.6
+shader = ExtResource("solid")
+shader_parameter/albedo = Color(0.143, 0.145, 0.147, 1)
+shader_parameter/roughness = 0.60
+
+[sub_resource type="ShaderMaterial" id="back_material"]
+shader = ExtResource("label")
+shader_parameter/label_texture = ExtResource("back_print")
+shader_parameter/has_label = true
+shader_parameter/roughness = 1.00
+shader_parameter/varnish = 0.0
+shader_parameter/grain = 0.0
+
+[sub_resource type="ShaderMaterial" id="recess_material"]
+shader = ExtResource("solid")
+shader_parameter/albedo = Color(0.051, 0.051, 0.061, 1)
+shader_parameter/roughness = 0.80
+
+[sub_resource type="ShaderMaterial" id="label_material"]
+shader = ExtResource("label")
+shader_parameter/roughness = 0.45
+shader_parameter/varnish = 0.3
 
 [node name="SwitchCard" type="Node3D"]
-
-[node name="Label" type="MeshInstance3D" parent="."]
-mesh = SubResource("label_mesh")
-surface_material_override/0 = SubResource("label_material")
+transform = Transform3D(3.0, 0, 0, 0, 3.0, 0, 0, 0, 3.0, 0, 0, 0)
 
 [node name="Shell" type="MeshInstance3D" parent="."]
-mesh = SubResource("shell_mesh")
+mesh = ExtResource("shell_mesh")
 surface_material_override/0 = SubResource("shell_material")
+
+[node name="Back" type="MeshInstance3D" parent="."]
+mesh = ExtResource("back_mesh")
+surface_material_override/0 = SubResource("back_material")
+
+[node name="Recess" type="MeshInstance3D" parent="."]
+mesh = ExtResource("recess_mesh")
+surface_material_override/0 = SubResource("recess_material")
+
+[node name="Label" type="MeshInstance3D" parent="."]
+mesh = ExtResource("label_mesh")
+surface_material_override/0 = SubResource("label_material")

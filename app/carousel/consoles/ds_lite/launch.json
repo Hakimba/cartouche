@@ -1,0 +1,600 @@
+{
+ "model_hash": "d41b3a20a71c8f8f973b58d33c24ddf5bd763ba3581e65e2b82b9e05222a778a",
+ "choice": 3,
+ "steps": [
+  {
+   "dur": 0,
+   "ease": "inOut",
+   "hold": 0.5,
+   "disc": {
+    "dx": 0,
+    "dy": 0,
+    "inRow": 1,
+    "lift": 13.5,
+    "rx": 0,
+    "ry": 0,
+    "spin": 0,
+    "visible": 0
+   },
+   "row": {
+    "pose": 1,
+    "scale": 1,
+    "show": 0,
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "look": {
+    "blur": 0,
+    "opacity": 1,
+    "sat": 1
+   },
+   "ui": {
+    "art": 1,
+    "bar": 1,
+    "pill": 0,
+    "tabs": 0
+   },
+   "fx": {
+    "black": 0,
+    "fade": 0
+   },
+   "console": {
+    "bob": 0,
+    "pose": 1,
+    "px": 0.2002,
+    "py": 1.9,
+    "pz": 4.5,
+    "rx": -53,
+    "ry": 11,
+    "rz": 14,
+    "scale": 0.62,
+    "sway": 0
+   },
+   "parts": {
+    "lid_degrees": 0,
+    "light_energy": 0
+   }
+  },
+  {
+   "dur": 0.35,
+   "ease": "inOut",
+   "hold": 0.05,
+   "disc": {
+    "dx": 0,
+    "dy": 0,
+    "inRow": 1,
+    "lift": 13.5,
+    "rx": 0,
+    "ry": 0,
+    "spin": 0,
+    "visible": 0
+   },
+   "row": {
+    "pose": 1,
+    "scale": 1,
+    "show": 0,
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "look": {
+    "blur": 0,
+    "opacity": 1,
+    "sat": 1
+   },
+   "ui": {
+    "art": 1,
+    "bar": 1,
+    "pill": 0,
+    "tabs": 0
+   },
+   "fx": {
+    "black": 0,
+    "fade": 0
+   },
+   "console": {
+    "bob": 0,
+    "pose": 1,
+    "px": 0.2002,
+    "py": 1.9,
+    "pz": 4.5,
+    "rx": -53,
+    "ry": 11,
+    "rz": 14,
+    "scale": 0.62,
+    "sway": 0
+   },
+   "parts": {
+    "lid_degrees": 125,
+    "light_energy": 0
+   }
+  },
+  {
+   "dur": 0.8,
+   "ease": "inOut",
+   "hold": 0,
+   "disc": {
+    "dx": 0,
+    "dy": 0,
+    "inRow": 1,
+    "lift": 13.5,
+    "rx": 0,
+    "ry": 0,
+    "spin": 0,
+    "visible": 0
+   },
+   "row": {
+    "pose": 1,
+    "scale": 1,
+    "show": 0,
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "look": {
+    "blur": 0,
+    "opacity": 1,
+    "sat": 1
+   },
+   "ui": {
+    "art": 0,
+    "bar": 1,
+    "pill": 0,
+    "tabs": 0
+   },
+   "fx": {
+    "black": 0,
+    "fade": 0
+   },
+   "console": {
+    "bob": 0.25,
+    "pose": 0,
+    "px": 0,
+    "py": 2.3,
+    "pz": 19.263,
+    "rx": -2,
+    "ry": 180,
+    "rz": 0,
+    "scale": 0.5,
+    "sway": 3.5
+   },
+   "parts": {
+    "lid_degrees": 125,
+    "light_energy": 0
+   }
+  },
+  {
+   "dur": 0.5,
+   "ease": "out",
+   "hold": 0,
+   "disc": {
+    "dx": 0,
+    "dy": 0,
+    "inRow": 1,
+    "lift": 13.5,
+    "rx": 0,
+    "ry": 0,
+    "spin": 0,
+    "visible": 1
+   },
+   "row": {
+    "pose": 1,
+    "scale": 1,
+    "show": 1,
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "look": {
+    "blur": 8.848,
+    "opacity": 0.5,
+    "sat": 0.7
+   },
+   "ui": {
+    "art": 1,
+    "bar": 1,
+    "pill": 1,
+    "tabs": 1
+   },
+   "fx": {
+    "black": 0,
+    "fade": 0
+   },
+   "console": {
+    "bob": 0.25,
+    "pose": 0,
+    "px": 0,
+    "py": 2.3,
+    "pz": 19.263,
+    "rx": -2,
+    "ry": 180,
+    "rz": 0,
+    "scale": 0.5,
+    "sway": 3.5
+   },
+   "parts": {
+    "lid_degrees": 125,
+    "light_energy": 0
+   }
+  },
+  {
+   "dur": 0.45,
+   "ease": "inOut",
+   "hold": 0,
+   "disc": {
+    "dx": 0,
+    "dy": 0,
+    "inRow": 0,
+    "lift": 6.05,
+    "rx": 0,
+    "ry": 0,
+    "spin": 0,
+    "visible": 1
+   },
+   "row": {
+    "pose": 1,
+    "scale": 1,
+    "show": 0,
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "look": {
+    "blur": 0,
+    "opacity": 1,
+    "sat": 1
+   },
+   "ui": {
+    "art": 0,
+    "bar": 0,
+    "pill": 0,
+    "tabs": 0
+   },
+   "fx": {
+    "black": 0,
+    "fade": 0
+   },
+   "console": {
+    "bob": 0.25,
+    "pose": 0,
+    "px": 0,
+    "py": 2.6,
+    "pz": 17.41,
+    "rx": 5,
+    "ry": 180,
+    "rz": 0,
+    "scale": 0.47,
+    "sway": 3.5
+   },
+   "parts": {
+    "lid_degrees": 125,
+    "light_energy": 0
+   }
+  },
+  {
+   "dur": 0.35,
+   "ease": "out",
+   "hold": 0.25,
+   "disc": {
+    "dx": 0,
+    "dy": 0,
+    "inRow": 0,
+    "lift": 0.9,
+    "rx": 0,
+    "ry": 0,
+    "spin": 0,
+    "visible": 1
+   },
+   "row": {
+    "pose": 1,
+    "scale": 1,
+    "show": 0,
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "look": {
+    "blur": 0,
+    "opacity": 1,
+    "sat": 1
+   },
+   "ui": {
+    "art": 0,
+    "bar": 0,
+    "pill": 0,
+    "tabs": 0
+   },
+   "fx": {
+    "black": 0,
+    "fade": 0
+   },
+   "console": {
+    "bob": 0.25,
+    "pose": 0,
+    "px": 0,
+    "py": 2.6,
+    "pz": 17.41,
+    "rx": 5,
+    "ry": 180,
+    "rz": 0,
+    "scale": 0.47,
+    "sway": 3.5
+   },
+   "parts": {
+    "lid_degrees": 125,
+    "light_energy": 0
+   }
+  },
+  {
+   "dur": 0.12,
+   "ease": "in",
+   "hold": 0.08,
+   "disc": {
+    "dx": 0,
+    "dy": 0,
+    "inRow": 0,
+    "lift": -0.25,
+    "rx": 0,
+    "ry": 0,
+    "spin": 0,
+    "visible": 1
+   },
+   "row": {
+    "pose": 1,
+    "scale": 1,
+    "show": 0,
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "look": {
+    "blur": 0,
+    "opacity": 1,
+    "sat": 1
+   },
+   "ui": {
+    "art": 0,
+    "bar": 0,
+    "pill": 0,
+    "tabs": 0
+   },
+   "fx": {
+    "black": 0,
+    "fade": 0
+   },
+   "console": {
+    "bob": 0.25,
+    "pose": 0,
+    "px": 0,
+    "py": 2.48,
+    "pz": 17.41,
+    "rx": 5,
+    "ry": 180,
+    "rz": 0,
+    "scale": 0.47,
+    "sway": 3.5
+   },
+   "parts": {
+    "lid_degrees": 125,
+    "light_energy": 0
+   }
+  },
+  {
+   "dur": 0.14,
+   "ease": "outBack",
+   "hold": 0.3,
+   "disc": {
+    "dx": 0,
+    "dy": 0,
+    "inRow": 0,
+    "lift": 0,
+    "rx": 0,
+    "ry": 0,
+    "spin": 0,
+    "visible": 1
+   },
+   "row": {
+    "pose": 1,
+    "scale": 1,
+    "show": 0,
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "look": {
+    "blur": 0,
+    "opacity": 1,
+    "sat": 1
+   },
+   "ui": {
+    "art": 0,
+    "bar": 0,
+    "pill": 0,
+    "tabs": 0
+   },
+   "fx": {
+    "black": 0,
+    "fade": 0
+   },
+   "console": {
+    "bob": 0.25,
+    "pose": 0,
+    "px": 0,
+    "py": 2.6,
+    "pz": 17.41,
+    "rx": 5,
+    "ry": 180,
+    "rz": 0,
+    "scale": 0.47,
+    "sway": 3.5
+   },
+   "parts": {
+    "lid_degrees": 125,
+    "light_energy": 0
+   }
+  },
+  {
+   "dur": 0.6,
+   "ease": "inOut",
+   "hold": 0.15,
+   "disc": {
+    "dx": 0,
+    "dy": 0,
+    "inRow": 0,
+    "lift": 0,
+    "rx": 0,
+    "ry": 0,
+    "spin": 0,
+    "visible": 1
+   },
+   "row": {
+    "pose": 1,
+    "scale": 1,
+    "show": 0,
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "look": {
+    "blur": 0,
+    "opacity": 1,
+    "sat": 1
+   },
+   "ui": {
+    "art": 0,
+    "bar": 0,
+    "pill": 0,
+    "tabs": 0
+   },
+   "fx": {
+    "black": 0,
+    "fade": 0
+   },
+   "console": {
+    "bob": 0.25,
+    "pose": 0,
+    "px": 0,
+    "py": 0,
+    "pz": 19.263,
+    "rx": -65,
+    "ry": 0,
+    "rz": 0,
+    "scale": 0.6,
+    "sway": 3.5
+   },
+   "parts": {
+    "lid_degrees": 0,
+    "light_energy": 2.5
+   }
+  },
+  {
+   "dur": 0.6,
+   "ease": "inOut",
+   "hold": 0,
+   "disc": {
+    "dx": 0,
+    "dy": 0,
+    "inRow": 0,
+    "lift": 0,
+    "rx": 0,
+    "ry": 0,
+    "spin": 0,
+    "visible": 1
+   },
+   "row": {
+    "pose": 1,
+    "scale": 1,
+    "show": 0,
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "look": {
+    "blur": 0,
+    "opacity": 1,
+    "sat": 1
+   },
+   "ui": {
+    "art": 0,
+    "bar": 0,
+    "pill": 0,
+    "tabs": 0
+   },
+   "fx": {
+    "black": 0,
+    "fade": 0.2
+   },
+   "console": {
+    "bob": 0.25,
+    "pose": 0,
+    "px": 0,
+    "py": -16.3,
+    "pz": 19.263,
+    "rx": -65,
+    "ry": 0,
+    "rz": 0,
+    "scale": 3.2,
+    "sway": 3.5
+   },
+   "parts": {
+    "lid_degrees": 0,
+    "light_energy": 2.5
+   }
+  },
+  {
+   "dur": 0.35,
+   "ease": "out",
+   "hold": 0.3,
+   "disc": {
+    "dx": 0,
+    "dy": 0,
+    "inRow": 0,
+    "lift": 0,
+    "rx": 0,
+    "ry": 0,
+    "spin": 0,
+    "visible": 1
+   },
+   "row": {
+    "pose": 1,
+    "scale": 1,
+    "show": 0,
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "look": {
+    "blur": 0,
+    "opacity": 1,
+    "sat": 1
+   },
+   "ui": {
+    "art": 0,
+    "bar": 0,
+    "pill": 0,
+    "tabs": 0
+   },
+   "fx": {
+    "black": 0,
+    "fade": 1
+   },
+   "console": {
+    "bob": 0.25,
+    "pose": 0,
+    "px": 0,
+    "py": -16.3,
+    "pz": 19.263,
+    "rx": -65,
+    "ry": 0,
+    "rz": 0,
+    "scale": 3.2,
+    "sway": 3.5
+   },
+   "parts": {
+    "lid_degrees": 0,
+    "light_energy": 2.5
+   }
+  }
+ ]
+}

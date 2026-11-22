@@ -81,7 +81,7 @@ class RecordedSearchesTest {
          * reaches, with their beginnings: a query it asks that is not here stops the test.
          */
         const val DEPTH = 3
-        val NAMED = listOf("dist ace", "ace", "c", "n", "s", "z co", "z of")
+        val NAMED = listOf("dist ace", "ace", "c", "n", "n in", "s", "z co", "z of")
         val REGIONS = listOf("Europe", "USA", "Japan")
         val SHELVES =
             mapOf(

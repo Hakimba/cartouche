@@ -10,4 +10,5 @@ is_default = false
 name = "Mega Drive"
 model_name = "Model 2"
 scene = "res://carousel/consoles/megadrive2/megadrive2.tscn"
+launch = "res://carousel/consoles/megadrive2/launch.json"
 triangle_budget = 10000

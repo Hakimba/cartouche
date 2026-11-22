@@ -118,6 +118,19 @@
       ],
       "scale": 0.85
     },
+    "nds_card": {
+      "position": [
+        0.028,
+        0.243,
+        -0.015
+      ],
+      "rotation": [
+        -12.1,
+        18.5,
+        0
+      ],
+      "scale": 0.85
+    },
     "nes_cart": {
       "position": [
         0.046,
@@ -145,6 +158,19 @@
       "scale": 0.78
     },
     "ps2_dvd": {
+      "position": [
+        0,
+        0.15,
+        0
+      ],
+      "rotation": [
+        -13.4,
+        21,
+        0.2
+      ],
+      "scale": 0.78
+    },
+    "psp_umd": {
       "position": [
         0,
         0.15,

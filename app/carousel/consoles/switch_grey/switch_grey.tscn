@@ -6,6 +6,8 @@
 [ext_resource type="Texture2D" path="res://carousel/consoles/switch_grey/switch_grey_color.png" id="4"]
 [ext_resource type="Texture2D" path="res://carousel/consoles/switch/switch_orm.png" id="5"]
 [ext_resource type="Texture2D" path="res://carousel/consoles/switch/switch_normal.png" id="6"]
+[ext_resource type="Shader" path="res://carousel/models/solid.gdshader" id="solid"]
+[ext_resource type="Script" path="res://carousel/consoles/console_part.gd" id="part"]
 
 [sub_resource type="StandardMaterial3D" id="grey"]
 resource_name = "switch_grey"
@@ -21,15 +23,61 @@ normal_texture = ExtResource("6")
 ao_enabled = true
 ao_texture = ExtResource("5")
 
+[sub_resource type="ShaderMaterial" id="bay_material"]
+shader = ExtResource("solid")
+shader_parameter/albedo = Color(0.03, 0.03, 0.035, 1)
+shader_parameter/roughness = 0.6
+
+[sub_resource type="BoxMesh" id="bay_mesh"]
+flip_faces = true
+size = Vector3(0.22, 0.324, 0.048)
+
+[sub_resource type="BoxMesh" id="bay_front_mesh"]
+size = Vector3(0.22, 0.324, 0.002)
+
+[sub_resource type="Resource" id="card_cover"]
+script = ExtResource("part")
+property = &"cover_degrees"
+node = NodePath("Model/switch/card_cover")
+axis = Vector3(-1, 0, 0)
+role = 0
+open = 105.0
+
+[sub_resource type="Resource" id="power"]
+script = ExtResource("part")
+property = &"power_mm"
+node = NodePath("Model/switch/power")
+motion = 1
+axis = Vector3(0, -1, 0)
+role = 7
+open = 0.5
+
 [node name="SwitchGrey" type="Node3D"]
 script = ExtResource("1")
 shape = ExtResource("2")
+parts = Array[ExtResource("part")]([SubResource("card_cover"), SubResource("power")])
 way_in = Vector3(0, 1, 0)
 pose_degrees = Vector3(15, 0, 0)
 
 [node name="Model" parent="." instance=ExtResource("3")]
 
+[node name="Bay" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.635, 0.3373, -0.006)
+mesh = SubResource("bay_mesh")
+surface_material_override/0 = SubResource("bay_material")
+
 [editable path="Model"]
 
 [node name="body" parent="Model/switch" index="0"]
 surface_material_override/0 = SubResource("grey")
+
+[node name="card_cover" parent="Model/switch" index="1"]
+surface_material_override/0 = SubResource("grey")
+
+[node name="power" parent="Model/switch" index="2"]
+surface_material_override/0 = SubResource("grey")
+
+[node name="BayFront" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.635, 0.3373, 0.02)
+mesh = SubResource("bay_front_mesh")
+surface_material_override/0 = SubResource("bay_material")

@@ -10,5 +10,6 @@ is_default = true
 name = "PSP"
 model_name = "PSP-1000"
 scene = "res://carousel/consoles/psp/psp.tscn"
+launch = "res://carousel/consoles/psp/launch.json"
 triangle_budget = 11000
 ring_size = Vector2(1.818, 0.001)

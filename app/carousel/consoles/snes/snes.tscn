@@ -5,7 +5,6 @@
 [ext_resource type="PackedScene" path="res://carousel/consoles/snes/snes.glb" id="3"]
 [ext_resource type="Script" path="res://carousel/consoles/console_part.gd" id="part"]
 [ext_resource type="Shader" path="res://carousel/models/solid.gdshader" id="solid"]
-[ext_resource type="ArrayMesh" path="res://carousel/consoles/snes/snes_led.res" id="led_mesh"]
 
 [sub_resource type="ShaderMaterial" id="led_material"]
 resource_local_to_scene = true
@@ -14,6 +13,21 @@ shader_parameter/albedo = Color(0.2, 0.06, 0.06, 1)
 shader_parameter/roughness = 0.3
 shader_parameter/emission = Color(1, 0.08, 0.05, 1)
 shader_parameter/emission_energy = 0.0
+
+[sub_resource type="ArrayMesh" id="led_mesh"]
+resource_local_to_scene = true
+_surfaces = [{
+"aabb": AABB(-0.0435, 0, -0.0105, 0.087, 1e-05, 0.021),
+"attribute_data": PackedByteArray("AAAAAAAAAAAAAIA/AAAAAAAAgD8AAIA/AAAAAAAAgD8="),
+"format": 34359742487,
+"index_count": 6,
+"material": SubResource("led_material"),
+"index_data": PackedByteArray("AAABAAIAAAACAAMA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 4,
+"vertex_data": PackedByteArray("Di0yvQAAAAAxCCy8Di0yPQAAAAAxCCy8Di0yPQAAAAAxCCw8Di0yvQAAAAAxCCw8/3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/78=")
+}]
 
 [sub_resource type="Resource" id="back_flap"]
 script = ExtResource("part")
@@ -71,5 +85,4 @@ way_in = Vector3(0, 1, 0)
 
 [node name="Led" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.996111, -0.088104, 0, 0.088104, 0.996111, 0.5281, 0.5328, 1.0093)
-mesh = ExtResource("led_mesh")
-surface_material_override/0 = SubResource("led_material")
+mesh = SubResource("led_mesh")

@@ -10,5 +10,6 @@ is_default = true
 name = "Dreamcast"
 model_name = "HKT-3030"
 scene = "res://carousel/consoles/dreamcast/dreamcast.tscn"
+launch = "res://carousel/consoles/dreamcast/launch.json"
 triangle_budget = 12000
 ring_size = Vector2(1.818, 0.089)

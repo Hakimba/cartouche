@@ -3,11 +3,36 @@
 [ext_resource type="Script" path="res://carousel/consoles/console_model.gd" id="1"]
 [ext_resource type="Resource" path="res://carousel/consoles/psp/psp_shape.tres" id="2"]
 [ext_resource type="PackedScene" path="res://carousel/consoles/psp/psp.glb" id="3"]
+[ext_resource type="Shader" path="res://carousel/models/solid.gdshader" id="solid"]
+[ext_resource type="Script" path="res://carousel/consoles/console_part.gd" id="part"]
+
+[sub_resource type="ShaderMaterial" id="bay_material"]
+shader = ExtResource("solid")
+shader_parameter/albedo = Color(0.03, 0.03, 0.035, 1)
+shader_parameter/roughness = 0.6
+
+[sub_resource type="BoxMesh" id="bay_mesh"]
+flip_faces = true
+size = Vector3(0.782, 0.692, 0.074)
+
+[sub_resource type="Resource" id="umd_door"]
+script = ExtResource("part")
+property = &"door_degrees"
+node = NodePath("Model/psp/umd_door")
+axis = Vector3(-1, 0, 0)
+role = 0
+open = 22.0
 
 [node name="Psp" type="Node3D"]
 script = ExtResource("1")
 shape = ExtResource("2")
-way_in = Vector3(0, 1, 0)
+parts = Array[ExtResource("part")]([SubResource("umd_door")])
+way_in = Vector3(0, -1, 0)
 pose_degrees = Vector3(15, 0, 0)
 
 [node name="Model" parent="." instance=ExtResource("3")]
+
+[node name="Bay" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.008, 0.018, -0.062)
+mesh = SubResource("bay_mesh")
+surface_material_override/0 = SubResource("bay_material")

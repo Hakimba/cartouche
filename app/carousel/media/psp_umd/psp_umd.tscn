@@ -1,0 +1,69 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://carousel/models/label.gdshader" id="label"]
+[ext_resource type="Shader" path="res://carousel/models/solid.gdshader" id="solid"]
+[ext_resource type="ArrayMesh" path="res://carousel/media/psp_umd/psp_umd_shell.res" id="shell_mesh"]
+[ext_resource type="ArrayMesh" path="res://carousel/media/psp_umd/psp_umd_disc.res" id="disc_mesh"]
+[ext_resource type="ArrayMesh" path="res://carousel/media/psp_umd/psp_umd_hub.res" id="hub_mesh"]
+[ext_resource type="ArrayMesh" path="res://carousel/media/psp_umd/psp_umd_edge.res" id="edge_mesh"]
+[ext_resource type="ArrayMesh" path="res://carousel/media/psp_umd/psp_umd_mark.res" id="mark_mesh"]
+[ext_resource type="ArrayMesh" path="res://carousel/media/psp_umd/psp_umd_label.res" id="label_mesh"]
+
+[sub_resource type="ShaderMaterial" id="shell_material"]
+shader = ExtResource("solid")
+shader_parameter/albedo = Color(0.896, 0.901, 0.906, 1)
+shader_parameter/roughness = 0.40
+
+[sub_resource type="ShaderMaterial" id="disc_material"]
+shader = ExtResource("solid")
+shader_parameter/albedo = Color(0.876, 0.886, 0.916, 1)
+shader_parameter/roughness = 0.08
+shader_parameter/metallic = 1.00
+
+[sub_resource type="ShaderMaterial" id="hub_material"]
+shader = ExtResource("solid")
+shader_parameter/albedo = Color(0.809, 0.821, 0.832, 1)
+shader_parameter/roughness = 0.20
+shader_parameter/metallic = 0.30
+
+[sub_resource type="ShaderMaterial" id="edge_material"]
+shader = ExtResource("solid")
+shader_parameter/albedo = Color(0.381, 0.381, 0.396, 1)
+shader_parameter/roughness = 0.30
+
+[sub_resource type="ShaderMaterial" id="mark_material"]
+shader = ExtResource("solid")
+shader_parameter/albedo = Color(0.634, 0.642, 0.694, 1)
+shader_parameter/roughness = 0.50
+
+[sub_resource type="ShaderMaterial" id="label_material"]
+shader = ExtResource("label")
+shader_parameter/roughness = 0.45
+shader_parameter/varnish = 0.3
+
+[node name="PspUmd" type="Node3D"]
+transform = Transform3D(1.75, 0, 0, 0, 1.75, 0, 0, 0, 1.75, 0, 0, 0)
+
+[node name="Shell" type="MeshInstance3D" parent="."]
+mesh = ExtResource("shell_mesh")
+surface_material_override/0 = SubResource("shell_material")
+
+[node name="Disc" type="MeshInstance3D" parent="."]
+mesh = ExtResource("disc_mesh")
+surface_material_override/0 = SubResource("disc_material")
+
+[node name="Hub" type="MeshInstance3D" parent="."]
+mesh = ExtResource("hub_mesh")
+surface_material_override/0 = SubResource("hub_material")
+
+[node name="Edge" type="MeshInstance3D" parent="."]
+mesh = ExtResource("edge_mesh")
+surface_material_override/0 = SubResource("edge_material")
+
+[node name="Mark" type="MeshInstance3D" parent="."]
+mesh = ExtResource("mark_mesh")
+surface_material_override/0 = SubResource("mark_material")
+
+[node name="Label" type="MeshInstance3D" parent="."]
+mesh = ExtResource("label_mesh")
+surface_material_override/0 = SubResource("label_material")

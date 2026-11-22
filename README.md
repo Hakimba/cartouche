@@ -34,8 +34,8 @@ use it, contribute to it, or fork it and make it yours.
 
 ## Consoles
 
-Nineteen consoles, each a 3D model of the real one. Twelve are ready to play; the PSP, PS Vita, DS Lite, Switch, Master
-System, Mega Drive and Dreamcast are shown greyed as coming soon until their launch is made.
+Nineteen consoles, each a 3D model of the real one. Eighteen are ready to play; the PS Vita is shown greyed as
+coming soon until its launch is made.
 
 | Maker | Consoles |
 |---|---|

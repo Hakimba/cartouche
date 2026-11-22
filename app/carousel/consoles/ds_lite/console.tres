@@ -10,4 +10,5 @@ is_default = true
 name = "Nintendo DS"
 model_name = "DS Lite"
 scene = "res://carousel/consoles/ds_lite/ds_lite.tscn"
+launch = "res://carousel/consoles/ds_lite/launch.json"
 triangle_budget = 2000

@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://carousel/models/label.gdshader" id="label"]
+[ext_resource type="Shader" path="res://carousel/models/solid.gdshader" id="solid"]
+[ext_resource type="ArrayMesh" path="res://carousel/media/nds_card/nds_card_shell.res" id="shell_mesh"]
+[ext_resource type="ArrayMesh" path="res://carousel/media/nds_card/nds_card_back.res" id="back_mesh"]
+[ext_resource type="Texture2D" path="res://carousel/media/nds_card/nds_card_back.png" id="back_print"]
+[ext_resource type="ArrayMesh" path="res://carousel/media/nds_card/nds_card_recess.res" id="recess_mesh"]
+[ext_resource type="ArrayMesh" path="res://carousel/media/nds_card/nds_card_label.res" id="label_mesh"]
+
+[sub_resource type="ShaderMaterial" id="shell_material"]
+shader = ExtResource("solid")
+shader_parameter/albedo = Color(0.330, 0.327, 0.337, 1)
+shader_parameter/roughness = 0.60
+
+[sub_resource type="ShaderMaterial" id="back_material"]
+shader = ExtResource("label")
+shader_parameter/label_texture = ExtResource("back_print")
+shader_parameter/has_label = true
+shader_parameter/roughness = 1.00
+shader_parameter/varnish = 0.0
+shader_parameter/grain = 0.0
+
+[sub_resource type="ShaderMaterial" id="recess_material"]
+shader = ExtResource("solid")
+shader_parameter/albedo = Color(0.152, 0.152, 0.160, 1)
+shader_parameter/roughness = 0.80
+
+[sub_resource type="ShaderMaterial" id="label_material"]
+shader = ExtResource("label")
+shader_parameter/roughness = 0.45
+shader_parameter/varnish = 0.3
+
+[node name="NdsCard" type="Node3D"]
+transform = Transform3D(2.4, 0, 0, 0, 2.4, 0, 0, 0, 2.4, 0, 0, 0)
+
+[node name="Shell" type="MeshInstance3D" parent="."]
+mesh = ExtResource("shell_mesh")
+surface_material_override/0 = SubResource("shell_material")
+
+[node name="Back" type="MeshInstance3D" parent="."]
+mesh = ExtResource("back_mesh")
+surface_material_override/0 = SubResource("back_material")
+
+[node name="Recess" type="MeshInstance3D" parent="."]
+mesh = ExtResource("recess_mesh")
+surface_material_override/0 = SubResource("recess_material")
+
+[node name="Label" type="MeshInstance3D" parent="."]
+mesh = ExtResource("label_mesh")
+surface_material_override/0 = SubResource("label_material")

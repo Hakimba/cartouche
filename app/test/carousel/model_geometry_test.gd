@@ -4,8 +4,8 @@ extends GdUnitTestSuite
 const Fixtures := preload("res://test/carousel/fixtures.gd")
 ## Building a mesh takes a while: fewer cases than the carousel's properties.
 const SHAPES := 50
-## A cartridge shaped as a box, as one ships.
-const _BOX_CART := preload("res://carousel/media/switch_card/switch_card_shape.tres")
+## A cartridge shaped as a box, as the scaffold makes one.
+const _BOX_CART := preload("res://test/carousel/box_cart_shape.tres")
 
 
 func test_a_disc_has_no_gap_its_parts_join_into_one_closed_outline() -> void:

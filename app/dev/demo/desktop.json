@@ -133,7 +133,7 @@
                 "id": "nds",
                 "model": "DS",
                 "maker": "Nintendo",
-                "coming": true
+                "coming": false
             },
             {
                 "id": "gb",
@@ -181,7 +181,7 @@
                 "id": "switch",
                 "model": "Switch",
                 "maker": "Nintendo",
-                "coming": true
+                "coming": false
             },
             {
                 "id": "wii",
@@ -193,19 +193,19 @@
                 "id": "dreamcast",
                 "model": "Dreamcast",
                 "maker": "Sega",
-                "coming": true
+                "coming": false
             },
             {
                 "id": "master",
                 "model": "Master System",
                 "maker": "Sega",
-                "coming": true
+                "coming": false
             },
             {
                 "id": "genesis",
                 "model": "Mega Drive",
                 "maker": "Sega",
-                "coming": true
+                "coming": false
             },
             {
                 "id": "psx",
@@ -229,7 +229,7 @@
                 "id": "psp",
                 "model": "PSP",
                 "maker": "Sony",
-                "coming": true
+                "coming": false
             }
         ],
         "rejected": []
@@ -256,226 +256,226 @@
             },
             {
                 "id": "demo/2",
-                "platform_id": "gb",
+                "platform_id": "nds",
                 "title": "Neon Knights: Director's Cut 2",
                 "regions": [],
-                "medium": "gb_cart",
+                "medium": "nds_card",
                 "last_disc": 0
             },
             {
                 "id": "demo/3",
-                "platform_id": "gba",
+                "platform_id": "gb",
                 "title": "Iron Knights 3 3",
                 "regions": [],
-                "medium": "gba_cart",
+                "medium": "gb_cart",
                 "last_disc": 0
             },
             {
                 "id": "demo/4",
-                "platform_id": "gbc",
+                "platform_id": "gba",
                 "title": "Silent Knights 4",
                 "regions": [],
-                "medium": "gbc_cart",
+                "medium": "gba_cart",
                 "last_disc": 0
             },
             {
                 "id": "demo/5",
-                "platform_id": "gc",
+                "platform_id": "gbc",
                 "title": "Solar Knights 5",
                 "regions": [],
-                "medium": "gc_mini_dvd",
+                "medium": "gbc_cart",
                 "last_disc": 0
             },
             {
                 "id": "demo/6",
-                "platform_id": "n64",
+                "platform_id": "gc",
                 "title": "Wild Knights II 6",
                 "regions": [],
-                "medium": "n64_cart",
+                "medium": "gc_mini_dvd",
                 "last_disc": 0
             },
             {
                 "id": "demo/7",
-                "platform_id": "nes",
-                "title": "Ōkami no Knights: Director's Cut 7",
-                "regions": [],
-                "medium": "nes_cart",
-                "last_disc": 0
-            },
-            {
-                "id": "demo/8",
-                "platform_id": "snes",
-                "title": "Étoile Knights 3 8",
-                "regions": [],
-                "medium": "snes_pal_cart",
-                "last_disc": 0
-            },
-            {
-                "id": "demo/9",
-                "platform_id": "wii",
-                "title": "Last Knights 9",
-                "regions": [],
-                "medium": "wii_dvd",
-                "last_disc": 0
-            },
-            {
-                "id": "demo/10",
-                "platform_id": "psx",
-                "title": "Crystal Racer 10",
-                "regions": [],
-                "medium": "ps1_cd",
-                "last_disc": 0
-            },
-            {
-                "id": "demo/11",
-                "platform_id": "ps2",
-                "title": "Shadow Racer II 11",
-                "regions": [],
-                "medium": "ps2_dvd",
-                "last_disc": 0
-            },
-            {
-                "id": "demo/12",
-                "platform_id": "xbox",
-                "title": "Neon Racer: Director's Cut 12",
-                "regions": [],
-                "medium": "xbox_dvd",
-                "last_disc": 0
-            },
-            {
-                "id": "demo/13",
-                "platform_id": "xbox360",
-                "title": "Iron Racer 3 13",
-                "regions": [],
-                "medium": "xbox360_dvd",
-                "last_disc": 0
-            },
-            {
-                "id": "demo/14",
-                "platform_id": "gb",
-                "title": "Silent Racer 14",
-                "regions": [],
-                "medium": "gb_cart",
-                "last_disc": 0
-            },
-            {
-                "id": "demo/15",
-                "platform_id": "gba",
-                "title": "Solar Racer 15",
-                "regions": [],
-                "medium": "gba_cart",
-                "last_disc": 0
-            },
-            {
-                "id": "demo/16",
-                "platform_id": "gbc",
-                "title": "Wild Racer II 16",
-                "regions": [],
-                "medium": "gbc_cart",
-                "last_disc": 0
-            },
-            {
-                "id": "demo/17",
-                "platform_id": "gc",
-                "title": "Ōkami no Racer: Director's Cut 17",
-                "regions": [],
-                "medium": "gc_mini_dvd",
-                "last_disc": 0
-            },
-            {
-                "id": "demo/18",
                 "platform_id": "n64",
-                "title": "Étoile Racer 3 18",
+                "title": "Ōkami no Knights: Director's Cut 7",
                 "regions": [],
                 "medium": "n64_cart",
                 "last_disc": 0
             },
             {
-                "id": "demo/19",
+                "id": "demo/8",
                 "platform_id": "nes",
-                "title": "Last Racer 19",
+                "title": "Étoile Knights 3 8",
                 "regions": [],
                 "medium": "nes_cart",
                 "last_disc": 0
             },
             {
-                "id": "demo/20",
+                "id": "demo/9",
                 "platform_id": "snes",
-                "title": "Crystal Tactics 20",
+                "title": "Last Knights 9",
                 "regions": [],
                 "medium": "snes_pal_cart",
                 "last_disc": 0
             },
             {
-                "id": "demo/21",
+                "id": "demo/10",
+                "platform_id": "switch",
+                "title": "Crystal Racer 10",
+                "regions": [],
+                "medium": "switch_card",
+                "last_disc": 0
+            },
+            {
+                "id": "demo/11",
                 "platform_id": "wii",
-                "title": "Shadow Tactics II 21",
+                "title": "Shadow Racer II 11",
                 "regions": [],
                 "medium": "wii_dvd",
                 "last_disc": 0
             },
             {
-                "id": "demo/22",
+                "id": "demo/12",
+                "platform_id": "dreamcast",
+                "title": "Neon Racer: Director's Cut 12",
+                "regions": [],
+                "medium": "dreamcast_gd",
+                "last_disc": 0
+            },
+            {
+                "id": "demo/13",
+                "platform_id": "master",
+                "title": "Iron Racer 3 13",
+                "regions": [],
+                "medium": "master_cart",
+                "last_disc": 0
+            },
+            {
+                "id": "demo/14",
+                "platform_id": "genesis",
+                "title": "Silent Racer 14",
+                "regions": [],
+                "medium": "genesis_cart",
+                "last_disc": 0
+            },
+            {
+                "id": "demo/15",
                 "platform_id": "psx",
-                "title": "Neon Tactics: Director's Cut 22",
+                "title": "Solar Racer 15",
                 "regions": [],
                 "medium": "ps1_cd",
                 "last_disc": 0
             },
             {
-                "id": "demo/23",
+                "id": "demo/16",
                 "platform_id": "ps2",
-                "title": "Iron Tactics 3 23",
+                "title": "Wild Racer II 16",
                 "regions": [],
                 "medium": "ps2_dvd",
                 "last_disc": 0
             },
             {
-                "id": "demo/24",
+                "id": "demo/17",
+                "platform_id": "psp",
+                "title": "Ōkami no Racer: Director's Cut 17",
+                "regions": [],
+                "medium": "psp_umd",
+                "last_disc": 0
+            },
+            {
+                "id": "demo/18",
                 "platform_id": "xbox",
-                "title": "Silent Tactics 24",
+                "title": "Étoile Racer 3 18",
                 "regions": [],
                 "medium": "xbox_dvd",
                 "last_disc": 0
             },
             {
-                "id": "demo/25",
+                "id": "demo/19",
                 "platform_id": "xbox360",
-                "title": "Solar Tactics 25",
+                "title": "Last Racer 19",
                 "regions": [],
                 "medium": "xbox360_dvd",
                 "last_disc": 0
             },
             {
-                "id": "demo/26",
+                "id": "demo/20",
+                "platform_id": "nds",
+                "title": "Crystal Tactics 20",
+                "regions": [],
+                "medium": "nds_card",
+                "last_disc": 0
+            },
+            {
+                "id": "demo/21",
                 "platform_id": "gb",
-                "title": "Wild Tactics II 26",
+                "title": "Shadow Tactics II 21",
                 "regions": [],
                 "medium": "gb_cart",
                 "last_disc": 0
             },
             {
-                "id": "demo/27",
+                "id": "demo/22",
                 "platform_id": "gba",
-                "title": "Ōkami no Tactics: Director's Cut 27",
+                "title": "Neon Tactics: Director's Cut 22",
                 "regions": [],
                 "medium": "gba_cart",
                 "last_disc": 0
             },
             {
-                "id": "demo/28",
+                "id": "demo/23",
                 "platform_id": "gbc",
-                "title": "Étoile Tactics 3 28",
+                "title": "Iron Tactics 3 23",
                 "regions": [],
                 "medium": "gbc_cart",
                 "last_disc": 0
             },
             {
-                "id": "demo/29",
+                "id": "demo/24",
                 "platform_id": "gc",
-                "title": "Last Tactics 29",
+                "title": "Silent Tactics 24",
                 "regions": [],
                 "medium": "gc_mini_dvd",
+                "last_disc": 0
+            },
+            {
+                "id": "demo/25",
+                "platform_id": "n64",
+                "title": "Solar Tactics 25",
+                "regions": [],
+                "medium": "n64_cart",
+                "last_disc": 0
+            },
+            {
+                "id": "demo/26",
+                "platform_id": "nes",
+                "title": "Wild Tactics II 26",
+                "regions": [],
+                "medium": "nes_cart",
+                "last_disc": 0
+            },
+            {
+                "id": "demo/27",
+                "platform_id": "snes",
+                "title": "Ōkami no Tactics: Director's Cut 27",
+                "regions": [],
+                "medium": "snes_pal_cart",
+                "last_disc": 0
+            },
+            {
+                "id": "demo/28",
+                "platform_id": "switch",
+                "title": "Étoile Tactics 3 28",
+                "regions": [],
+                "medium": "switch_card",
+                "last_disc": 0
+            },
+            {
+                "id": "demo/29",
+                "platform_id": "wii",
+                "title": "Last Tactics 29",
+                "regions": [],
+                "medium": "wii_dvd",
                 "last_disc": 0
             }
         ],
@@ -485,101 +485,137 @@
                 "platform_id": "xbox",
                 "game_indexes": [
                     0,
-                    12,
-                    24
+                    18
                 ],
                 "selected": 0
             },
             {
                 "platform_id": "xbox360",
                 "game_indexes": [
-                    13,
-                    1,
-                    25
+                    19,
+                    1
+                ],
+                "selected": 0
+            },
+            {
+                "platform_id": "nds",
+                "game_indexes": [
+                    20,
+                    2
                 ],
                 "selected": 0
             },
             {
                 "platform_id": "gb",
                 "game_indexes": [
-                    2,
-                    14,
-                    26
+                    3,
+                    21
                 ],
                 "selected": 0
             },
             {
                 "platform_id": "gba",
                 "game_indexes": [
-                    3,
-                    27,
-                    15
+                    22,
+                    4
                 ],
                 "selected": 0
             },
             {
                 "platform_id": "gbc",
                 "game_indexes": [
-                    28,
-                    4,
-                    16
+                    23,
+                    5
                 ],
                 "selected": 0
             },
             {
                 "platform_id": "gc",
                 "game_indexes": [
-                    29,
-                    17,
-                    5
+                    24,
+                    6
                 ],
                 "selected": 0
             },
             {
                 "platform_id": "n64",
                 "game_indexes": [
-                    18,
-                    6
+                    7,
+                    25
                 ],
                 "selected": 0
             },
             {
                 "platform_id": "nes",
                 "game_indexes": [
-                    19,
-                    7
+                    8,
+                    26
                 ],
                 "selected": 0
             },
             {
                 "platform_id": "snes",
                 "game_indexes": [
-                    20,
-                    8
+                    9,
+                    27
+                ],
+                "selected": 0
+            },
+            {
+                "platform_id": "switch",
+                "game_indexes": [
+                    10,
+                    28
                 ],
                 "selected": 0
             },
             {
                 "platform_id": "wii",
                 "game_indexes": [
-                    9,
-                    21
+                    29,
+                    11
+                ],
+                "selected": 0
+            },
+            {
+                "platform_id": "dreamcast",
+                "game_indexes": [
+                    12
+                ],
+                "selected": 0
+            },
+            {
+                "platform_id": "master",
+                "game_indexes": [
+                    13
+                ],
+                "selected": 0
+            },
+            {
+                "platform_id": "genesis",
+                "game_indexes": [
+                    14
                 ],
                 "selected": 0
             },
             {
                 "platform_id": "psx",
                 "game_indexes": [
-                    10,
-                    22
+                    15
                 ],
                 "selected": 0
             },
             {
                 "platform_id": "ps2",
                 "game_indexes": [
-                    23,
-                    11
+                    16
+                ],
+                "selected": 0
+            },
+            {
+                "platform_id": "psp",
+                "game_indexes": [
+                    17
                 ],
                 "selected": 0
             }
@@ -1072,10 +1108,10 @@
                 },
                 {
                     "id": "demo/2",
-                    "platform_id": "gb",
+                    "platform_id": "nds",
                     "title": "Neon Knights: Director's Cut 2",
                     "regions": [],
-                    "medium": "gb_cart",
+                    "medium": "nds_card",
                     "last_disc": 0
                 }
             ],
@@ -1096,7 +1132,7 @@
                     "selected": 0
                 },
                 {
-                    "platform_id": "gb",
+                    "platform_id": "nds",
                     "game_indexes": [
                         2
                     ],
@@ -1129,10 +1165,10 @@
                 },
                 {
                     "id": "demo/2",
-                    "platform_id": "gb",
+                    "platform_id": "nds",
                     "title": "Neon Knights: Director's Cut 2",
                     "regions": [],
-                    "medium": "gb_cart",
+                    "medium": "nds_card",
                     "last_disc": 0
                 }
             ],
@@ -1153,7 +1189,7 @@
                     "selected": 0
                 },
                 {
-                    "platform_id": "gb",
+                    "platform_id": "nds",
                     "game_indexes": [
                         2
                     ],

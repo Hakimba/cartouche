@@ -6,4 +6,4 @@
 script = ExtResource("1")
 media = "cartridge"
 scene = "res://carousel/media/master_cart/master_cart.tscn"
-triangle_budget = 1500
+triangle_budget = 2500

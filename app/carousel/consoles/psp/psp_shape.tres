@@ -4,6 +4,6 @@
 
 [resource]
 script = ExtResource("1")
-seat_centre = Vector3(5, 0, -6)
-seat_degrees = Vector3(0, 180, 0)
-housings = Array[StringName]([&"body"])
+seat_centre = Vector3(0, 0, -6)
+seat_degrees = Vector3(0, 180, 180)
+housings = Array[StringName]([&"body", &"Bay"])

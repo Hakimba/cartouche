@@ -8,9 +8,9 @@ const APPEARANCE := "res://data/carousel/appearance.json"
 const MM := Fixtures.MM
 ## The least area, in square millimetres, of a face that is one.
 const MIN_AREA_MM2 := 1.0e-6
-## The moving parts of the bench models that stand out at rest, as supplied: the SP's screen stands open and the PS2
-## tray's bezel stands proud.
-const STANDING_OUT: Array[String] = ["gba_sp: lid", "ps2_fat: tray"]
+## The moving parts of the bench models that stand out at rest, as supplied: the SP's and the DS's screens stand open,
+## the Dreamcast's domed lid rises over its shell and the PS2 tray's bezel stands proud.
+const STANDING_OUT: Array[String] = ["gba_sp: lid", "ds_lite: lid", "dreamcast: lid", "ps2_fat: tray"]
 ## At least this share of a glb mesh's triangles face the way the vertex normals say.
 const WINDING_AGREES := 0.98
 ## The side of the grid's squares a medium's way in is checked by, in millimetres.

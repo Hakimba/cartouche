@@ -3,11 +3,45 @@
 [ext_resource type="Script" path="res://carousel/consoles/console_model.gd" id="1"]
 [ext_resource type="Resource" path="res://carousel/consoles/ds_lite/ds_lite_shape.tres" id="2"]
 [ext_resource type="PackedScene" path="res://carousel/consoles/ds_lite/ds_lite.glb" id="3"]
+[ext_resource type="Shader" path="res://carousel/models/solid.gdshader" id="solid"]
+[ext_resource type="Script" path="res://carousel/consoles/console_part.gd" id="part"]
+
+[sub_resource type="ShaderMaterial" id="light_material"]
+resource_local_to_scene = true
+shader = ExtResource("solid")
+shader_parameter/albedo = Color(0.75, 0.78, 0.75, 1)
+shader_parameter/roughness = 0.3
+shader_parameter/emission = Color(0.15, 1, 0.25, 1)
+shader_parameter/emission_energy = 0.0
+
+[sub_resource type="BoxMesh" id="light_mesh"]
+resource_local_to_scene = true
+material = SubResource("light_material")
+size = Vector3(0.022, 0.04, 0.003)
+
+[sub_resource type="Resource" id="lid"]
+script = ExtResource("part")
+property = &"lid_degrees"
+node = NodePath("Model/ds_lite/lid")
+open = 125.0
+
+[sub_resource type="Resource" id="light"]
+script = ExtResource("part")
+property = &"light_energy"
+node = NodePath("Light")
+motion = 2
+role = 2
+open = 2.5
 
 [node name="DsLite" type="Node3D"]
 script = ExtResource("1")
 shape = ExtResource("2")
+parts = Array[ExtResource("part")]([SubResource("lid"), SubResource("light")])
 way_in = Vector3(0, 1, 0)
 pose_degrees = Vector3(-30, 0, 0)
 
 [node name="Model" parent="." instance=ExtResource("3")]
+
+[node name="Light" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.565, 0.308, 0.1535)
+mesh = SubResource("light_mesh")

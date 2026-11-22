@@ -19,6 +19,9 @@ follows [Keep a Changelog](https://keepachangelog.com).
   with the logo of the console it leads to, and the new console's games glide in with their pictures already there.
 - A console with no games yet says so on its games screen, and shows the way to your RomM server's games for it when
   the server has some.
+- Six more consoles are ready to play: PSP, DS Lite, Switch, Dreamcast, Mega Drive (both models) and Master System.
+  Each takes its own game: a UMD behind the PSP's door, a game card in the DS's and the Switch's slot, a GD-ROM
+  under the Dreamcast's lid, a cartridge through the Sega consoles' flaps. The PS Vita stays coming soon.
 
 ### Changed
 
