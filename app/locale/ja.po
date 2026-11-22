@@ -667,9 +667,6 @@ msgstr "追加：{console}"
 msgid "Server games"
 msgstr "サーバーのゲーム"
 
-msgid "Choose which"
-msgstr "選んで追加"
-
 msgid "Download them all and put them in"
 msgstr "すべてダウンロードしてマイゲームに入れる"
 
@@ -720,27 +717,3 @@ msgstr "フォルダにゲームをコピーしてください"
 
 msgid "or"
 msgstr "または"
-
-msgid "The connection was lost"
-msgstr "接続が切れました"
-
-msgid "The server refused"
-msgstr "サーバーに拒否されました"
-
-msgid "The server no longer has this game"
-msgstr "サーバーにこのゲームはもうありません"
-
-msgid "The server's answer could not be read"
-msgstr "サーバーの応答を読み取れませんでした"
-
-msgid "Not enough room on the device"
-msgstr "デバイスの空き容量が足りません"
-
-msgid "Cartouche can no longer write in the games folder"
-msgstr "Cartouche はゲームのフォルダに書き込めなくなりました"
-
-msgid "A file named {name} is already there"
-msgstr "{name} という名前のファイルが既にあります"
-
-msgid "{name} arrived damaged"
-msgstr "{name} は破損して届きました"

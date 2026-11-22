@@ -78,8 +78,8 @@ var _put := Vector4.ZERO
 var _medium: Node3D
 var _medium_view: MediaView
 var _medium_box := AABB()
-## The middle box's bounds open as far as it goes, in its place's model, while its game is put in.
-var _open_bounds := AABB()
+## The middle box's bounds closed, in its place's model, while its game is put in.
+var _closed_bounds := AABB()
 ## The middle box brought close: how far from its place (0) to its close-up (1), and how many times closer than its
 ## close-up (1 to [constant MAX_ZOOM]); as last arranged; how many times sharper its print is, 0 with none brought
 ## close; and the reader of its whole scans, asked for once its print is sharper than the shelf's, with the files asked:
@@ -198,7 +198,7 @@ func arrange() -> void:
 			for face: int in BoxPrint.Face.values():
 				_reader.cancel(_scan_key(game, face))
 	var unprinted: Array[AndroidServices.ServerGame] = []
-	for game: int in shown:
+	for game: int in GamesLayout.nearest_first(shown):
 		if game not in _placed:
 			var place := _free_place()
 			place.game = game
@@ -235,17 +235,6 @@ func arrange() -> void:
 	arranged.emit()
 
 
-## The boxes drawn whose game's key ([method ShelfStates.key_of]) [param wanted] takes, each as present as it is opaque.
-func drawn(wanted: Callable) -> Array[Drawn]:
-	var found: Array[Drawn] = []
-	for game: int in _placed:
-		var view := _placed[game].view()
-		var key := ShelfStates.key_of(_games[game].platform_id, _games[game].id)
-		if view and view.visible and wanted.call(key):
-			found.append(Drawn.new(key, view, view.modulate.a))
-	return found
-
-
 ## The title's resting top on the canvas, under the selected box standing in the middle with the row at rest (at the
 ## height of the games).
 func title_top() -> float:
@@ -272,7 +261,7 @@ func start_put_in(model: LabelledModel, medium: String) -> void:
 	_medium_view.show_medium(_medium, StudioLights.rig_of(medium, &"games"), StudioLights.rig_of(medium, &"games", true))
 	_medium_view.hide()
 	_placed[selected_index()].make_room(true)
-	_open_bounds = _placed[selected_index()].open_bounds()
+	_closed_bounds = _placed[selected_index()].closed_bounds()
 	_put = Vector4.ZERO
 	arrange()
 
@@ -447,12 +436,12 @@ func _standing(offset: float) -> Transform3D:
 
 
 ## Where the middle box stands in front while its game is put in: upright, facing the camera, its largest side
-## [constant _STAGE_SIZE], open as far as it goes in the middle; a baked card box smaller when its cartridge, taken out
+## [constant _STAGE_SIZE] and its middle in the screen's, both closed; a baked card box smaller when its cartridge, taken out
 ## above it, would not fit.
 func _staged() -> Transform3D:
 	var place: BoxPlace = _placed[selected_index()]
 	var model := place.box()
-	var fitted := _open_bounds
+	var fitted := _closed_bounds
 	var extra := 0.0
 	if _look.card and not place.has_seat():
 		extra = (_medium_box.size.y + _MEDIUM_ROOM) * model.transform.basis.get_scale().y
@@ -573,17 +562,3 @@ func _free_place() -> BoxPlace:
 	# Unreachable: there are as many places as boxes shown at once.
 	push_error("BoxRow: no free place")
 	return _places[0]
-
-
-## A box drawn on the row ([method drawn]).
-class Drawn:
-	var game: AndroidServices.ServerGame
-	var offset: float
-	var outline: Rect2
-	var selected: bool
-
-	func _init(shown: AndroidServices.ServerGame, from_middle: float, on_canvas: Rect2, is_selected: bool) -> void:
-		game = shown
-		offset = from_middle
-		outline = on_canvas
-		selected = is_selected

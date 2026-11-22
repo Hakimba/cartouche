@@ -23,9 +23,25 @@ func rise(games_y: float) -> void:
 	_rise()
 
 
+## Down to the games: true once there, false when sent up again first.
+func fall() -> bool:
+	return await Motion.played(_go(0.0, StudioTokens.TR_SHELF_BACK_S, StudioTokens.TR_SHELF_BACK_S_CURVE))
+
+
 ## Places the games and the boxes again where the way has them: something else stood the games row meanwhile.
 func keep() -> void:
 	_place(_amount)
+
+
+func is_moving() -> bool:
+	return _move != null and _move.is_running()
+
+
+func _go(to: float, seconds: float, easing: Motion.Easing) -> Tween:
+	var from := _amount
+	_move = Motion.restart(self, _move)
+	_move.tween_method(func(t: float) -> void: _place(lerpf(from, to, Motion.eased(easing, t))), 0.0, 1.0, seconds)
+	return _move
 
 
 func _place(amount: float) -> void:

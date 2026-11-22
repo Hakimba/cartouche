@@ -9,7 +9,12 @@ extends Node
 ## Games no source had an image of when last looked for are [method is_absent].
 signal loaded(game_id: String)
 
-const _KEPT := 24
+## How many games on each side of the one a switch lands on, on each console next to this one, are read ahead.
+const READ_AHEAD := 2
+
+## How many textures are kept, the oldest dropped first: at least what the row shows, the pick and its two neighbours,
+## and the labels read ahead for both switches ([method fit]).
+var room := 24
 
 var _art: Dictionary[String, AndroidServices.Art] = {}
 ## Textures made, by game id, the latest last.
@@ -23,6 +28,12 @@ var _reader := ImageReader.new()
 func _init() -> void:
 	add_child(_reader)
 	_reader.read.connect(_on_read)
+
+
+## Keeps room for a row of [param places] places, its pick's three and the labels read ahead for both switches: what
+## is read ahead never pushes out what the row shows.
+func fit(places: int) -> void:
+	room = maxi(room, places + 3 + 2 * (2 * READ_AHEAD + 1))
 
 
 ## Adds [param art], stored for a game, replacing what it had: an image of what it had, read or
@@ -111,7 +122,7 @@ func is_reading(game: AndroidServices.Game) -> bool:
 ## Stops reading [param game]'s image when it is [param away] games from the one selected: further than half the
 ## textures kept, it would be dropped before the row came back to it. Whether it was stopped.
 func cancel_far(game: AndroidServices.Game, away: int) -> bool:
-	if away * 2 <= _KEPT:
+	if away * 2 <= room:
 		return false
 	_reader.cancel(game.id)
 	return true
@@ -131,7 +142,7 @@ func _forget(game_id: String) -> void:
 
 
 func _keep(game_id: String, kept: Texture2D) -> void:
-	if _textures.size() >= _KEPT:
+	if _textures.size() >= room:
 		_textures.erase(_textures.keys()[0])
 	_textures[game_id] = kept
 	loaded.emit(game_id)

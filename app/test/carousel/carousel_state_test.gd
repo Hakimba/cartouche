@@ -16,8 +16,8 @@ const PRESSED: Array[Screen] = [Screen.CONSOLES, Screen.GAMES, Screen.SHELF, Scr
 ## The holders under which the carousel shows.
 const SHOWN: Array[Holder] = [Holder.CAROUSEL]
 const ACTIONS: Array[StringName] = [&"ui_accept", &"screen_back", &"open_properties", &"open_settings", &"ui_up",
-	&"ui_down", &"carousel_left", &"carousel_right", &"previous_letter", &"box_close_up"]
-const EVERY_FACT := 4096
+	&"ui_down", &"carousel_left", &"carousel_right", &"previous_letter", &"box_close_up", &"console_next"]
+const EVERY_FACT := 8192
 
 
 func test_the_carousel_takes_what_each_rule_says_on_every_screen_under_every_holder_whatever_is_under_way() -> void:
@@ -66,7 +66,8 @@ func test_what_is_under_way_and_what_is_known_are_told_flag_by_flag_whatever_els
 		assert_int(CarouselState.facts((known & Fact.HAS_GAMES) != 0, (known & Fact.RIBBON_OPEN) != 0,
 			(known & Fact.FILTERED) != 0, (known & Fact.MOVED) != 0, (known & Fact.HELD) != 0, (known & Fact.UP_HELD) != 0,
 			(known & Fact.BALL_OPEN) != 0, (known & Fact.SEVERAL) != 0, (known & Fact.SHELF_HELD) != 0,
-			(known & Fact.ON_SERVER) != 0, (known & Fact.CHOSEN) != 0, (known & Fact.ON_RING) != 0)).is_equal(known)
+			(known & Fact.ON_SERVER) != 0, (known & Fact.CHOSEN) != 0, (known & Fact.ON_RING) != 0,
+			(known & Fact.SWITCHED) != 0)).is_equal(known)
 
 
 func test_the_carousel_shows_under_the_holders_that_let_the_stick_turn_the_console_and_no_other() -> void:
@@ -163,7 +164,8 @@ func test_only_A_on_the_games_launches_and_a_button_let_go_does_nothing_but_let_
 			for event in _events():
 				var meant := CarouselState.command(screen, Take.PRESS, known, event)
 				var a_on_the_games := screen == Screen.GAMES and event.is_action_pressed(&"ui_accept") \
-					and (known & (Fact.MOVED | Fact.RIBBON_OPEN)) == 0 and (known & (Fact.HAS_GAMES | Fact.ON_RING)) \
+					and (known & (Fact.MOVED | Fact.SWITCHED | Fact.RIBBON_OPEN)) == 0 \
+					and (known & (Fact.HAS_GAMES | Fact.ON_RING)) \
 					== Fact.HAS_GAMES | Fact.ON_RING
 				if (meant == Command.LAUNCH) != a_on_the_games or (not event.is_pressed() and meant not in let_go_of):
 					wrong.append("%s on %s knowing %d: %s" % [event.as_text(), Screen.keys()[screen], known,
@@ -256,6 +258,18 @@ func test_each_button_means_what_its_screen_says_and_the_first_rule_that_matches
 		[Screen.GAMES, &"ui_down", true, empty, Command.NONE],
 		[Screen.GAMES, &"open_properties", true, empty, Command.NONE],
 		[Screen.GAMES, &"carousel_left", true, empty | held, Command.NONE],
+		# L2 and R2 go to the console before or after, from its games or its boxes, as soon as there is another one;
+		# nowhere else, and not while the ribbon is open.
+		[Screen.GAMES, &"console_next", true, several | Fact.SWITCHED, Command.SWITCH_CONSOLE],
+		[Screen.GAMES, &"console_next", true, empty | Fact.SEVERAL | Fact.SWITCHED, Command.SWITCH_CONSOLE],
+		[Screen.GAMES, &"console_next", true, games | Fact.SWITCHED, Command.NONE],
+		[Screen.GAMES, &"console_next", true, several, Command.NONE],
+		[Screen.GAMES, &"console_next", true, several | Fact.SWITCHED | Fact.RIBBON_OPEN, Command.TO_SEARCH],
+		[Screen.SHELF, &"console_next", true, several | Fact.SWITCHED, Command.SWITCH_SHELF],
+		[Screen.SHELF, &"console_next", true, games | Fact.SWITCHED, Command.NONE],
+		[Screen.CONSOLES, &"console_next", true, several | Fact.SWITCHED, Command.NONE],
+		[Screen.CLOSE_UP, &"console_next", true, several | Fact.SWITCHED, Command.NONE],
+		[Screen.SERVER, &"console_next", true, several | Fact.SWITCHED, Command.NONE],
 		# The order of the rules.
 		[Screen.GAMES, &"open_settings", true, games | Fact.RIBBON_OPEN, Command.TO_SEARCH],
 		[Screen.CONSOLES, &"ui_accept", true, games | Fact.RIBBON_OPEN, Command.ENTER],

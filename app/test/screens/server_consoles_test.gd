@@ -99,16 +99,22 @@ func test_l1_and_up_climb_from_the_ring_to_the_server_s_consoles_and_b_comes_bac
 	assert_bool(carousel._consoles.visible).is_true()
 
 
-func test_a_console_added_choosing_its_games_drops_onto_the_ring_and_lands_on_its_shelf_of_boxes() -> void:
+func test_a_console_added_with_none_of_its_games_stays_on_the_ring_and_its_games_screen_shows_the_way_up_to_them() -> void:
 	var device := Fixtures.past_first_launch(self, {"ps2": 3})
 	device.scanned_games = 0
 	device.games = 0
 	var carousel := await _carousel(device)
-	await _add_gba(carousel, device, &"pick")
-	await Fixtures.on_screen(self, carousel, Carousel.Screen.SHELF)
-	assert_str(carousel._shelves[carousel._shelf].platform_id).is_equal("gba")
-	assert_bool(carousel._row.has_games()).is_false()
+	await _add_gba(carousel, device, &"none")
+	await Fixtures.on_screen(self, carousel, Carousel.Screen.CONSOLES)
 	await Fixtures.wait(self, func() -> bool: return Fixtures.alive(carousel))
+	assert_str(carousel._shelves[carousel._shelf].platform_id).is_equal("gba")
+	assert_bool(carousel._no_games.visible).is_false()
+	await Fixtures.press_to(self, carousel, JOY_BUTTON_A, Carousel.Screen.GAMES)
+	assert_bool(carousel._row.has_games()).is_false()
+	assert_bool(carousel._no_games.visible).is_true()
+	assert_bool(carousel._no_games.served()).is_true()
+	await Fixtures.press_to(self, carousel, JOY_BUTTON_B, Carousel.Screen.CONSOLES)
+	assert_bool(carousel._no_games.visible).is_false()
 
 
 func test_a_console_added_with_all_its_games_asks_them_all_and_stays_on_the_ring() -> void:

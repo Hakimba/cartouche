@@ -7,30 +7,11 @@ follows [Keep a Changelog](https://keepachangelog.com).
 
 ### Added
 
-- Your RomM server in Cartouche. Pair it from the settings with its address and a code (or the QR code): its consoles
-  show above yours, to add in one press, and each console's games still on the server stand as real boxes on a shelf
-  above its games (R1 + up). Download a game, three at a time, then put it in your games: the box opens as the real
-  one and its disc or cartridge drops into the row. Turn a box with the right stick, bring it close with R3 to read
-  it, choose several with X, filter the shelf. A failed download says why.
 - L2 and R2 go straight from one console's games to the next one's, without going back to the consoles: on
   the games screen and on the shelf of your RomM server's games. They stand on each side of the console's logo, each
   with the logo of the console it leads to, and the new console's games glide in with their pictures already there.
-- The boxes of your RomM server's games are printed sharp wherever LaunchBox has a scan of your game's own region: their
-  small print reads when you bring a box close. Without one, a box keeps the picture it has, enlarged with a filter that
-  keeps its letters' edges. A box keeps to one country: your country's back goes with its cover.
-- Opening the shelf of your RomM server's games, or its consoles, reads the server again: games you added to it show
-  without leaving Cartouche.
-- Games new on your RomM server are marked as your new games are: a glowing dot on each new box until you move past
-  it, and "+N" on the "RomM games" chip until you open that console's shelf. New consoles you could add show as "+N"
-  on the "RomM consoles" chip until you go up to them.
 - A console with no games yet says so on its games screen, and shows the way to your RomM server's games for it when
   the server has some.
-
-### Changed
-
-- Choosing a game's label image: "My own image" now stands first, apart on the left, always in sight. When a game has
-  more images than the screen holds, the row says so: the card cut by the edge pales under an arrow you can tap, and
-  the title counts where you are ("3 / 12").
 
 ### Fixed
 

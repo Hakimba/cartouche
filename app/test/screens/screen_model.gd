@@ -11,10 +11,10 @@ enum At {
 }
 ## UP is up pressed and LET_UP up let go (the "+" ball lives between the two); the next seven are fingers on the
 ## console or the game in the middle, beside it, held on it, flicked up from it, then dragged left or right; the next
-## two are up and down pressed while R1 is held; the last, the right stick pressed in.
+## two are up and down pressed while R1 is held; then the right stick pressed in; the last two, the triggers.
 enum Press {
 	LEFT, RIGHT, UP, LET_UP, DOWN, A, B, X, Y, START, TAP, TAP_LEFT, TAP_RIGHT, LONG, FLICK, DRAG_LEFT, DRAG_RIGHT,
-	SHELF_UP, SHELF_DOWN, R3,
+	SHELF_UP, SHELF_DOWN, R3, L2, R2,
 }
 ## What the app says of the surface in front as a press is sent: it takes presses, something it plays is under way,
 ## or it holds them for an answer.
@@ -26,7 +26,7 @@ enum Do {
 	GO, OPEN_FORM, OPEN_EDIT, OPEN_SETTINGS, STEP_CONSOLE, BALL_OPEN, BALL_CLOSE, ACCEPT_CONSOLE, ENTER, OPEN_ORDER,
 	STEP_GAME, LAUNCH, TOSS, OPEN_PROPERTIES, CLOSE_PROPERTIES, CHOOSE_LABEL, KEEP_NAME, RING_STEP, TAKE, CARRY,
 	PUT_DOWN, LET_GO, CLOSE_RING, OPEN_LIST, PICK_FOLDER, CANCEL, SAVE, GIVE_UP, CHOOSE_IN_LIST, REMOVE, MOVE_GAP, FLY,
-	OPEN_PAGE, CLOSE_PAGE, CLOSE_SETTINGS, CHOOSE_ON_PAGE, TURN_SWITCH, FETCH, STEP_SERVER, LEAVE_SERVER,
+	OPEN_PAGE, CLOSE_PAGE, CLOSE_SETTINGS, CHOOSE_ON_PAGE, TURN_SWITCH, FETCH, STEP_SERVER, LEAVE_SERVER, SWITCH,
 }
 
 const SAME := -1
@@ -67,6 +67,8 @@ const TABLE: Array[Array] = [
 	[At.GAMES, Press.LONG, "", Do.OPEN_PROPERTIES, At.PROPERTIES, "Zone", "W story toucher"],
 	[At.GAMES, Press.FLICK, "", Do.TOSS, SAME, "", "C CarouselTouch._flick"],
 	[At.GAMES, Press.SHELF_UP, "", Do.GO, At.SHELF, "", "W romm-shelf R-006"],
+	[At.GAMES, Press.L2, "", Do.SWITCH, SAME, "", "C CarouselState._on_games L2 R2"],
+	[At.GAMES, Press.R2, "", Do.SWITCH, SAME, "", "C CarouselState._on_games L2 R2"],
 
 	[At.SHELF, Press.B, "", Do.GO, At.GAMES, "", "W romm-shelf R-006"],
 	[At.SHELF, Press.SHELF_DOWN, "", Do.GO, At.GAMES, "", "W romm-shelf R-006"],
@@ -74,6 +76,8 @@ const TABLE: Array[Array] = [
 	[At.SHELF, Press.A, "", Do.FETCH, SAME, "", "W romm-shelf R-001"],
 	[At.SHELF, Press.X, "", Do.FETCH, SAME, "", "W romm-shelf R-013"],
 	[At.SHELF, Press.R3, "", Do.GO, At.CLOSE_UP, "", "W e53 gros plan"],
+	[At.SHELF, Press.L2, "", Do.SWITCH, SAME, "", "C CarouselState._on_shelf L2 R2"],
+	[At.SHELF, Press.R2, "", Do.SWITCH, SAME, "", "C CarouselState._on_shelf L2 R2"],
 	[At.CLOSE_UP, Press.B, "", Do.GO, At.SHELF, "", "W e53 gros plan"],
 
 	[At.SERVER, Press.B, "", Do.LEAVE_SERVER, At.CONSOLES, "", "W romm-shelf R-016, no-console"],
@@ -268,8 +272,8 @@ func press(pressed: Press, seen: Seen, after: Seen) -> String:
 		return _let_go_of_save()
 	if seen.phase != Phase.LIVE or waiting != &"":
 		return ""
-	# A console with no game yet: on its games screen, only B, Y and R1 + up act.
-	if at == At.GAMES and seen.games == 0 and pressed not in [Press.B, Press.Y, Press.SHELF_UP]:
+	# A console with no game yet: on its games screen, only B, Y, R1 + up and the triggers act.
+	if at == At.GAMES and seen.games == 0 and pressed not in [Press.B, Press.Y, Press.SHELF_UP, Press.L2, Press.R2]:
 		return ""
 	# Games of the shelf chosen: B lets them go and Y acts on them, the shelf staying.
 	if at == At.SHELF and seen.chosen > 0 and pressed in [Press.B, Press.Y]:
@@ -399,7 +403,7 @@ func check(seen: Seen) -> String:
 
 
 func _act(what: Do, to: int, pressed: Press, seen: Seen, after: Seen) -> void:
-	var step := -1 if pressed in [Press.LEFT, Press.TAP_LEFT, Press.DRAG_LEFT] else 1
+	var step := -1 if pressed in [Press.LEFT, Press.TAP_LEFT, Press.DRAG_LEFT, Press.L2] else 1
 	var device := after.device
 	match what:
 		Do.GO:
@@ -428,6 +432,12 @@ func _act(what: Do, to: int, pressed: Press, seen: Seen, after: Seen) -> void:
 		Do.STEP_CONSOLE:
 			ball = false
 			if consoles.size() > 1:
+				console = posmod(console + step, consoles.size())
+		Do.SWITCH:
+			# On the shelf, the next console with boxes on the server: which ones have some is the app's to say.
+			if at == At.SHELF and after.console in consoles:
+				console = consoles.find(after.console)
+			elif at == At.GAMES and consoles.size() > 1:
 				console = posmod(console + step, consoles.size())
 		Do.BALL_OPEN:
 			ball = true

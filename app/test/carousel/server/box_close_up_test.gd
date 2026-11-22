@@ -44,6 +44,9 @@ func test_r3_brings_the_middle_box_close_alone_with_its_hints_and_b_sends_it_bac
 	assert_float(close.size.y).is_greater(on_shelf.size.y * 1.4)
 	assert_float(close.get_center().distance_to(frame.get_center())).is_less(frame.size.y * 0.01)
 	assert_int(_neighbours_drawn(carousel)).is_equal(0)
+	for text: CanvasItem in [carousel._box_pill, carousel._shelf_hints]:
+		assert_float(text.modulate.a).is_equal(0.0)
+	assert_bool(Fixtures.in_view(carousel._close_up_hints) and carousel._close_up_hints.modulate.a == 1.0).is_true()
 	assert_str(ScreenAgreement.screen_name(carousel)).is_equal("close_up")
 	await Fixtures.joypad(self, JOY_BUTTON_B)
 	await Fixtures.wait(self, func() -> bool: return carousel.screen() == Carousel.Screen.SHELF and Fixtures.alive(carousel))
@@ -51,6 +54,8 @@ func test_r3_brings_the_middle_box_close_alone_with_its_hints_and_b_sends_it_bac
 	var back := _middle(carousel)
 	assert_float(back.position.distance_to(on_shelf.position) + back.size.distance_to(on_shelf.size)).is_less(1.0)
 	assert_int(_neighbours_drawn(carousel)).is_greater(0)
+	for text: CanvasItem in [carousel._box_pill, carousel._shelf_hints]:
+		assert_float(text.modulate.a).is_equal(1.0)
 	assert_bool(carousel._close_up_hints.visible).is_false()
 
 

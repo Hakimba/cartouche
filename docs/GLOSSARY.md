@@ -52,7 +52,9 @@ entry names the type or file that holds it.
   `launch.json` as `model_hash` (`ConsoleModel.fingerprint`).
 - **Frost**: the translucent Studio material, for pieces over the backdrop: the top bar's pills and the hint row.
 - **Game**: one entry of the library, one or more discs (files) (`Game`).
-- **Games screen**: one platform's shelf of games, the selected one in the middle (`ShelfRow`).
+- **Games screen**: one platform's shelf of games, the selected one in the middle (`ShelfRow`). L2 and R2 go straight
+  to the games of the console before or after on the ring, which glide in (`ConsoleSwitches` shows them on each
+  side of the console's logo, each with the small logo of the console it leads to).
 - **Gel**: a console's colour, in which the backdrop's glows, the focus ring and tinted pieces are drawn
   (`StudioTokens.GEL`).
 - **Hint row**: the one row of button hints of every screen (`HintRow`).
@@ -135,7 +137,7 @@ entry names the type or file that holds it.
   come from the server.
 - **Server shelf**: the games of the player's game server for one console, as boxes on a shelf above its games
   (`ServerShelf` in the core, `BoxRow` and the screen `SHELF` in the app). R1 + up goes up to it, B or R1 + down
-  comes back.
+  comes back; L2 and R2 go to the boxes of the console before or after that the server holds games of.
 - **Settings**: the app's choices apart from the library: button style, edge smoothing, preferred region, games
   floating, sound level, language, backdrop and pixel veil (`Settings`).
 - **Setup**: what the user chose for a platform: folder, player, disc grouping, sub-folders (`PlatformSetup`).

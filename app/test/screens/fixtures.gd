@@ -297,6 +297,19 @@ static func joypad(suite: GdUnitTestSuite, button: JoyButton) -> void:
 	await _press(suite, event)
 
 
+## A trigger (L2 or R2) on [param axis] pushed all the way, then let go a frame later, as a button presses: the press
+## lands where the walk looked. (A trigger held on through a transition that took its push presses once it ends, as a
+## stick held does: not a button's press, which the walk's model is about.)
+static func trigger(suite: GdUnitTestSuite, axis: JoyAxis) -> void:
+	for value: float in [1.0, 0.0]:
+		var motion := InputEventJoypadMotion.new()
+		motion.axis = axis
+		motion.axis_value = value
+		Input.parse_input_event(motion)
+		Input.flush_buffered_events()
+		await suite.await_idle_frame()
+
+
 ## Joypad [param button] pressed while R1 is held, as the shelf of boxes is gone up to (up) and left (down).
 static func with_r1(suite: GdUnitTestSuite, button: JoyButton) -> void:
 	await hold_r1(suite)

@@ -170,10 +170,10 @@ func test_a_box_brought_close_and_zoomed_at_rest_draws_nothing_nor_once_back_on_
 
 
 func test_while_a_game_of_the_server_downloads_only_the_marks_and_its_title_are_drawn_again() -> void:
-	var carousel := await Fixtures.on_shelf(self, _device())
+	var carousel := await _on_shelf()
 	for frame in 180:
 		await await_idle_frame()
-	# The box in the middle, only on the server or failed: asked for, its mark and its line change.
+	# The box in the middle, only on the server or failed: asked for, the mark before its title and its line change.
 	var asked := carousel._boxes.selected_game()
 	assert_array([&"", &"failed"]).contains([carousel._states.of(asked).state])
 	carousel.android.ask_downloads([asked])
@@ -189,7 +189,7 @@ func test_while_a_game_of_the_server_downloads_only_the_marks_and_its_title_are_
 	carousel._boxes.arranged.connect(func() -> void: arranged[0] += 1)
 	await Fixtures.wait(self, func() -> bool: return carousel._states.of(asked).done >= 20)
 	drawn.sort()
-	assert_array(drawn).is_equal(["BoxBadges"])
+	assert_array(drawn).is_equal(["BoxPill"])
 	assert_int(arranged[0]).is_equal(0)
 
 

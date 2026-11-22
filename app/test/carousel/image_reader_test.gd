@@ -63,15 +63,16 @@ func test_an_unreadable_file_is_told_without_an_image() -> void:
 	assert_object(_told[0][1]).is_null()
 
 
-func test_images_read_together_reach_the_gpu_one_a_frame() -> void:
+func test_small_images_waiting_together_reach_the_gpu_in_the_same_frame() -> void:
+	# Held until all six are read, then sent: well under a frame's budget, none waits for the next frame.
+	_reader.process_mode = Node.PROCESS_MODE_DISABLED
 	for i in 6:
 		_reader.request(str(i), _image("%d.png" % i, 8), str(i))
+	assert_bool(await Fixtures.until(self, func() -> bool: return _reader._waiting.size() == 6)).is_true()
+	_reader.process_mode = Node.PROCESS_MODE_INHERIT
 	await _idle()
 	assert_int(_told.size()).is_equal(6)
-	for i in range(1, _told.size()):
-		var frame: int = _told[i][2]
-		var previous: int = _told[i - 1][2]
-		assert_int(frame).is_greater(previous)
+	assert_int(_told[5][2]).is_equal(_told[0][2])
 
 
 func test_an_image_of_three_byte_colours_reaches_the_gpu_in_four() -> void:

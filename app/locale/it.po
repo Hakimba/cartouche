@@ -671,9 +671,6 @@ msgstr "Aggiungi: {console}"
 msgid "Server games"
 msgstr "Giochi del server"
 
-msgid "Choose which"
-msgstr "Scegli quali"
-
 msgid "Download them all and put them in"
 msgstr "Scaricali tutti e mettili nei miei giochi"
 
@@ -724,27 +721,3 @@ msgstr "Copia dei giochi nella sua cartella"
 
 msgid "or"
 msgstr "oppure"
-
-msgid "The connection was lost"
-msgstr "La connessione è stata persa"
-
-msgid "The server refused"
-msgstr "Il server ha rifiutato"
-
-msgid "The server no longer has this game"
-msgstr "Il server non ha più questo gioco"
-
-msgid "The server's answer could not be read"
-msgstr "Impossibile leggere la risposta del server"
-
-msgid "Not enough room on the device"
-msgstr "Spazio insufficiente sul dispositivo"
-
-msgid "Cartouche can no longer write in the games folder"
-msgstr "Cartouche non può più scrivere nella cartella dei giochi"
-
-msgid "A file named {name} is already there"
-msgstr "Esiste già un file chiamato {name}"
-
-msgid "{name} arrived damaged"
-msgstr "{name} è arrivato danneggiato"

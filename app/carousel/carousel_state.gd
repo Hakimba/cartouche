@@ -24,17 +24,18 @@ enum Take { PRESS = 1, FINGER = 2, LIBRARY = 4, CONSOLE_STICK = 8, PICK = 16, SH
 ## open, the row shows a part of its shelf, the event pressed or released a direction, that direction is held, up is
 ## held (the stick or the D-pad), the "+" ball is open, there are several consoles, the shelf's button (R1) is held,
 ## the shelf of boxes can open (the server has games of the console, or none is paired yet: its page opens first),
-## games of the shelf are chosen, a console stands on the ring (one with no game yet too).
+## games of the shelf are chosen, a console stands on the ring (one with no game yet too), the event pressed L2 or R2
+## (a trigger once past its dead zone, not each move of it).
 enum Fact {
 	HAS_GAMES = 1, RIBBON_OPEN = 2, FILTERED = 4, MOVED = 8, HELD = 16, UP_HELD = 32, BALL_OPEN = 64, SEVERAL = 128,
-	SHELF_HELD = 256, ON_SERVER = 512, CHOSEN = 1024, ON_RING = 2048,
+	SHELF_HELD = 256, ON_SERVER = 512, CHOSEN = 1024, ON_RING = 2048, SWITCHED = 4096,
 }
 ## What a press means on the carousel.
 enum Command {
 	NONE, TO_SEARCH, SETTINGS, STEP_CONSOLE, OPEN_BALL, CLOSE_BALL, EDIT_CONSOLE, ORDER, ADD_CONSOLE, ENTER,
 	HOLD_ROW, RELEASE_ROW, LAUNCH, TOSS, OPEN_SEARCH, CLEAR_FILTER, LEAVE, PROPERTIES, OPEN_SHELF, HOLD_BOXES,
 	RELEASE_BOXES, LEAVE_SHELF, FETCH, CHOOSE, USE_CHOICE, CLEAR_CHOICE, OPEN_SERVER, STEP_SERVER, LEAVE_SERVER,
-	ADD_FROM_SERVER, CLOSE_UP, LEAVE_CLOSE_UP,
+	ADD_FROM_SERVER, CLOSE_UP, LEAVE_CLOSE_UP, SWITCH_CONSOLE, SWITCH_SHELF,
 }
 
 ## A game launched or in the air.
@@ -115,11 +116,13 @@ static func busy(launching: bool, tossing: bool, searching: bool, row_gliding: b
 
 ## What [method command] needs to know, as flags of [enum Fact], in its order.
 static func facts(has_games: bool, ribbon_open: bool, filtered: bool, moved: bool, held: bool, up_held: bool,
-		ball_open: bool, several: bool, shelf_held: bool, on_server: bool, chosen: bool, on_ring: bool) -> int:
+		ball_open: bool, several: bool, shelf_held: bool, on_server: bool, chosen: bool, on_ring: bool,
+		switched: bool) -> int:
 	return int(has_games) * Fact.HAS_GAMES | int(ribbon_open) * Fact.RIBBON_OPEN | int(filtered) * Fact.FILTERED \
 		| int(moved) * Fact.MOVED | int(held) * Fact.HELD | int(up_held) * Fact.UP_HELD \
 		| int(ball_open) * Fact.BALL_OPEN | int(several) * Fact.SEVERAL | int(shelf_held) * Fact.SHELF_HELD \
-		| int(on_server) * Fact.ON_SERVER | int(chosen) * Fact.CHOSEN | int(on_ring) * Fact.ON_RING
+		| int(on_server) * Fact.ON_SERVER | int(chosen) * Fact.CHOSEN | int(on_ring) * Fact.ON_RING \
+		| int(switched) * Fact.SWITCHED
 
 
 ## What the carousel takes on [param screen] while [param holder] holds the presses and [param under_way] goes on, as
@@ -193,6 +196,9 @@ static func _on_consoles(known: int, event: InputEvent) -> Command:
 
 
 static func _on_games(known: int, event: InputEvent) -> Command:
+	# L2 and R2 go straight to the games of the console before or after on the ring, with games or none yet.
+	if (known & Fact.SWITCHED) != 0 and event.is_pressed():
+		return Command.SWITCH_CONSOLE if (known & Fact.SEVERAL) != 0 else Command.NONE
 	# A console with no game yet: back to the ring, or up to the server's games.
 	if (known & Fact.HAS_GAMES) == 0:
 		if event.is_action_pressed(&"screen_back"):
@@ -218,6 +224,9 @@ static func _on_games(known: int, event: InputEvent) -> Command:
 
 
 static func _on_shelf(known: int, event: InputEvent) -> Command:
+	# L2 and R2 go straight to the boxes of the console before or after on the ring that the server holds games of.
+	if (known & Fact.SWITCHED) != 0 and event.is_pressed():
+		return Command.SWITCH_SHELF if (known & Fact.SEVERAL) != 0 else Command.NONE
 	if (known & Fact.MOVED) != 0:
 		return Command.HOLD_BOXES if (known & Fact.HELD) != 0 else Command.RELEASE_BOXES
 	# B lets go of the games chosen first, then of the filter.

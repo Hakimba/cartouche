@@ -62,6 +62,10 @@ enum Holder { FLOW, CAROUSEL, FORM_ASKED, FORM_COMING, FORM_COVERING, FORM_GIVEN
 
 const _APPEARANCE := "res://data/carousel/appearance.json"
 const _MESSAGE_S := 4.0
+## How many places from the side the games of a console switched to (L2, R2) glide in from.
+const _SWITCH_SLIDE := 1.5
+## How many boxes on each side of the first the shelf asks ahead for the consoles a switch goes to.
+const _ASKED_AROUND := 2
 const _FORM: Array[Holder] = [Holder.FORM_ASKED, Holder.FORM_COMING, Holder.FORM_COVERING, Holder.FORM_GIVEN_UP]
 const _ARRIVAL_S := 0.45
 ## The ring coming back once a form is gone, as after the settings: this long, from this size of the console's.
@@ -117,6 +121,8 @@ var _direction := HeldDirection.new()
 ## The directions the screens' focus and the carousel follow: a stick held sends a stream of presses, and one wavering
 ## about its dead zone presses again; only its push is a press.
 var _ways := HeldDirection.new({&"ui_left": -1, &"ui_right": 1, &"ui_up": -1, &"ui_down": 1})
+## L2 and R2, the console before and after: an analog trigger sends a stream of moves, only its push is a press.
+var _triggers := HeldDirection.new({&"console_previous": -1, &"console_next": 1})
 ## Whether the games row rested on the games screen last frame (see [method ShelfRow.read_pick]).
 var _row_resting := false
 var _downloading := false
@@ -174,6 +180,7 @@ var _heading_up := false
 @onready var _art_progress: ArtBar = %ArtProgress
 @onready var _art: GameArt = %Art
 @onready var _pill: GameTitlePill = %Pill
+@onready var _no_games: NoGames = %NoGames
 @onready var _games_logo: LogoView = %GamesLogo
 @onready var _title: Label = %Title
 @onready var _message: Label = %Message
@@ -190,11 +197,11 @@ var _heading_up := false
 @onready var _title_marks: TitleMarks = %TitleMarks
 @onready var _clear_hint: Control = %ClearFilter
 @onready var _random_hint: Control = %RandomHint
+@onready var _switches: ConsoleSwitches = %Switches
 @onready var _boxes: BoxRow = %Boxes
 @onready var _box_pill: GameTitlePill = %BoxPill
 @onready var _shelf_hints: HintRow = %ShelfHints
 @onready var _shelf_chip: ShelfChip = %ShelfChip
-@onready var _box_badges: BoxBadges = %BoxBadges
 @onready var _states: ShelfStates = %ShelfStates
 @onready var _notice: ServerNotice = %Notice
 @onready var _choice_hints: HintRow = %ChoiceHints
@@ -256,7 +263,9 @@ func _ready() -> void:
 	_game_launch.android = android
 	_toss.row = _row
 	_toss.pill = _pill
-	_toss.logo = _games_logo
+	_toss.top.assign([_games_logo, _switches])
+	_switches.corners.assign([_clock, _battery])
+	_switches.logo = _games_logo
 	# Up pressed just before R1: read again with R1 held, the way up to the shelf of boxes.
 	_toss.gave_way.connect(func() -> void:
 		var up := InputEventAction.new()
@@ -278,7 +287,7 @@ func _ready() -> void:
 	_states.android = android
 	_states.boxes = _boxes
 	_states.line = %StateLine
-	_states.badges = _box_badges
+	_states.pill = _box_pill
 	_states.chip = _shelf_chip
 	_states.put_in_asked.connect(_put_in_game)
 	_states.put_in_done.connect(func(platform_id: String) -> void: _new_games.read_console(platform_id))
@@ -289,11 +298,15 @@ func _ready() -> void:
 			or _screens.shows_settings()
 	_notice.away = _game_launch.is_inserting
 	_put_in.boxes = _boxes
-	_put_in.texts_faded.connect(_fade_shelf_texts)
+	_put_in.texts_faded.connect(func(alpha: float) -> void:
+		for text: CanvasItem in [_box_pill, _shelf_hints, _choice_hints, _games_logo, _switches]:
+			text.modulate.a = alpha)
 	add_child(_put_in)
 	_close_up.boxes = _boxes
 	_close_up.hints = _close_up_hints
-	_close_up.texts_faded.connect(_fade_shelf_texts)
+	_close_up.texts_faded.connect(func(alpha: float) -> void:
+		for text: CanvasItem in [_box_pill, _shelf_hints, _choice_hints, _games_logo, _switches]:
+			text.modulate.a = alpha)
 	add_child(_close_up)
 	_dots.row = _row
 	_dots.new_games = _new_games
@@ -474,6 +487,7 @@ func _notification(what: int) -> void:
 		_boxes.release(_direction.direction)
 		_direction.let_go()
 		_ways.let_go()
+		_triggers.let_go()
 		_add_ball.close(false)
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		# Where the system tells no change of its theme, it is read again on the way back.
@@ -547,6 +561,7 @@ func _process(delta: float) -> void:
 	var resting := (taken & CarouselState.Take.PICK) != 0
 	if resting and not _row_resting:
 		_row.read_pick()
+		_read_next_labels()
 	_row_resting = resting
 	if _row_is_behind() and (taken & CarouselState.Take.SHELF) != 0:
 		_show_waiting_shelf()
@@ -571,15 +586,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_up.pinch(pinch)
 		return
 	var moved := _direction.update(event)
+	var switched := _triggers.update(event) and _triggers.held
 	if _toss.is_busy():
 		if event.is_pressed() and not event.is_echo() and Diagnostics.enabled:
 			Diagnostics.trace("carousel", "press during the toss ignored: %s" % event.as_text())
 		return
-	_handle_input(event, moved)
+	_handle_input(event, moved, switched)
 
 
-func _handle_input(event: InputEvent, moved: bool) -> void:
-	match CarouselState.command(_screen, _taken(), _facts(moved), event):
+func _handle_input(event: InputEvent, moved: bool, switched := false) -> void:
+	match CarouselState.command(_screen, _taken(), _facts(moved, switched), event):
 		CarouselState.Command.NONE:
 			return
 		CarouselState.Command.TO_SEARCH:
@@ -652,6 +668,10 @@ func _handle_input(event: InputEvent, moved: bool) -> void:
 			_bring_close()
 		CarouselState.Command.LEAVE_CLOSE_UP:
 			_send_back()
+		CarouselState.Command.SWITCH_CONSOLE:
+			_switch_console(_triggers.direction)
+		CarouselState.Command.SWITCH_SHELF:
+			_switch_shelf(_triggers.direction)
 	get_viewport().set_input_as_handled()
 
 
@@ -711,10 +731,10 @@ func _front() -> CarouselState.Front:
 
 ## What [method CarouselState.command] needs to know of a press, [param moved] when it pressed or released a
 ## direction.
-func _facts(moved: bool) -> int:
+func _facts(moved: bool, switched := false) -> int:
 	return CarouselState.facts(_row.has_games(), _searched().is_open(), _searched().is_filtered(), moved, _direction.held,
 		_ways.holds(&"ui_up"), _add_ball.is_open, _shelves.size() > 1, Input.is_action_pressed(&"shelf_hold"),
-		not _served() or not _boxed_games().is_empty(), _states.chosen_count() > 0, not _shelves.is_empty())
+		not _served() or not _boxed_games().is_empty(), _states.chosen_count() > 0, not _shelves.is_empty(), switched)
 
 
 ## Whether a finger acts on the carousel now: not on the search ribbon, nor on games where there are none.
@@ -857,6 +877,8 @@ func _show_library(library: AndroidServices.Library, shown := "", middles: Dicti
 		if _shelves[i].platform_id == asked:
 			_shelf = i
 	if _shelves.is_empty():
+		# The ring holds no console: the climb to the server's consoles shows it, and would show the one removed.
+		_consoles.show_consoles([] as Array[ConsoleRow.Item], 0)
 		_rail.show_consoles([] as Array[String], 0)
 		_show_rail()
 		return
@@ -1049,7 +1071,8 @@ func _ask_next_boxes() -> void:
 			continue
 		var platform_id := _shelves[posmod(_shelf + places, _shelves.size())].platform_id
 		var games: Array[AndroidServices.ServerGame] = []
-		games.assign(_served_games[platform_id])
+		games.assign(_server.games.filter(func(game: AndroidServices.ServerGame) -> bool:
+			return game.platform_id == platform_id))
 		var first: Array[AndroidServices.ServerGame] = []
 		for at in range(-_ASKED_AROUND, _ASKED_AROUND + 1):
 			var game := games[posmod(at, games.size())]
@@ -1061,9 +1084,12 @@ func _ask_next_boxes() -> void:
 
 ## How many places [param way] the next console with boxes on the server stands on the ring, 0 for none.
 func _shelf_places(way: int) -> int:
+	var served: Dictionary[String, bool] = {}
+	for game in _server.games:
+		served[game.platform_id] = true
 	for places in range(1, _shelves.size()):
 		var platform_id := _shelves[posmod(_shelf + way * places, _shelves.size())].platform_id
-		if BoxLook.has(platform_id) and platform_id in _served_games:
+		if BoxLook.has(platform_id) and platform_id in served:
 			return way * places
 	return 0
 
@@ -1154,6 +1180,7 @@ func _launch() -> void:
 	var game := _row.selected_game()
 	# The launch fades the hints from there and gives them back whole.
 	_hints_arrived()
+	_switches.arrive()
 	_remember()
 	var platform := _platforms[game.platform_id]
 	# The placeholder brings the game's own medium from its own length away.
@@ -1258,7 +1285,8 @@ func _show_front(front: bool) -> void:
 	# Up at the server's consoles, the ring is out of sight: not drawn.
 	_consoles.visible = not front and _screen != Screen.SERVER
 	_server_consoles.visible = not front and _screen == Screen.SERVER
-	_console_title.visible = not front
+	# With no console, no name nor hints acting on one.
+	_console_title.visible = not front and not _shelves.is_empty()
 	_search.visible = not front
 	_games_logo.visible = not front and _front() == CarouselState.Front.GAMES
 	_pill.visible = not front and _row.has_games()
@@ -1460,14 +1488,24 @@ func _show_chip() -> void:
 	var to_boxes := _screen == Screen.GAMES and not _search.is_open() and (not _served() or not _boxed_games().is_empty())
 	_shelf_chip.visible = _shown and (_screen == Screen.CONSOLES or to_boxes)
 	_shelf_chip.consoles = _screen == Screen.CONSOLES
-	if _shelf_chip.consoles:
-		_shelf_chip.announce(_new_server.consoles(), StudioTokens.NEUTRAL)
-	else:
-		_shelf_chip.announce(_new_server.count(_row_platform), _selected_gel())
 	_show_no_games()
 	# Each search shows its ribbon and what it keeps on its own screen.
 	_search.visible = _shown and not _on_boxes()
 	_box_search.visible = _shown and _on_boxes()
+	_show_switches()
+
+
+## A console with no game yet says so on its games screen, with the way up to its games on the server when it holds
+## some; the chip by the clock, which leads there, bobs as the line comes.
+func _show_no_games() -> void:
+	var empty := _shown and _screen == Screen.GAMES and not _search.is_open() and not _row.has_games()
+	var served := empty and _served() and not _boxed_games().is_empty()
+	if not empty:
+		_no_games.hide()
+		return
+	if served and not (_no_games.visible and _no_games.served()):
+		_shelf_chip.bob()
+	_no_games.show_for(served)
 
 
 ## Up to the shelf of the selected console's games on the server.
@@ -1475,10 +1513,20 @@ func _open_shelf() -> void:
 	Sounds.play(SoundEffects.Cue.OPEN)
 	_row.freeze()
 	_art_progress.hide()
-	var platform_id := _shelves[_shelf].platform_id
 	_boxes.show()
 	_shelf_hints.show()
-	_box_badges.show()
+	_fill_shelf()
+	_go(Screen.SHELF)
+	# The search's lift back under way would move the games against the climb.
+	if _lift:
+		_lift.kill()
+	_climb.rise(_row_y)
+	Diagnostics.trace("shelf", "up to the %d boxes of %s" % [_boxed_games().size(), _shelves[_shelf].platform_id])
+
+
+## The shelf of boxes shows the selected console's games on the server.
+func _fill_shelf() -> void:
+	var platform_id := _shelves[_shelf].platform_id
 	_boxes.show_boxes(_boxed_games(), BoxLook.of(platform_id), _selected_gel())
 	_box_search.use_shelf(platform_id, _boxed_games())
 	_states.use_shelf(_boxed_games())
@@ -1486,12 +1534,8 @@ func _open_shelf() -> void:
 	_show_shelf_keys()
 	_box_position = _boxes.selected_position()
 	_show_box_title()
-	_go(Screen.SHELF)
-	# The search's lift back under way would move the games against the climb.
-	if _lift:
-		_lift.kill()
-	_climb.rise(_row_y)
-	Diagnostics.trace("shelf", "up to the %d boxes of %s" % [_boxed_games().size(), platform_id])
+	_show_switches()
+	_ask_next_boxes()
 
 
 ## Whether the server's games are there to show: a server paired, or a demo's made up.
@@ -1629,7 +1673,7 @@ func _leave_server() -> void:
 
 
 ## A on the server's console in the middle: the form adding it, when Cartouche has it and the ring does not; then its
-## server games come as the form says: all asked for (put in by themselves), or chosen on its shelf of boxes.
+## server games come as the form says: all asked for (put in by themselves), or none yet.
 func _add_from_server() -> void:
 	if not _server_consoles.addable():
 		return
@@ -1643,10 +1687,6 @@ func _add_from_server() -> void:
 		server_consoles_left.emit(true)
 	if games == &"all":
 		android.ask_console(platform_id)
-	elif games == &"pick" and _screen == Screen.CONSOLES:
-		await _enter()
-		if _screen == Screen.GAMES and not _boxed_games().is_empty():
-			_open_shelf()
 
 
 ## The console added from the server's consoles drops onto the ring like loot, the page's tiles fading as it pops.
@@ -1723,7 +1763,6 @@ func _leave_shelf() -> void:
 	if not await _climb.fall():
 		return
 	_boxes.hide()
-	_box_badges.hide()
 	_shelf_hints.hide()
 	_choice_hints.hide()
 	_go(Screen.GAMES)
@@ -1778,6 +1817,7 @@ func _on_box_search_changed() -> void:
 func _on_box_search_opened(open: bool) -> void:
 	_shelf_hints.visible = not open
 	_show_shelf_keys()
+	_show_switches()
 	_lift = Motion.restart(self, _lift).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_lift.tween_property(_boxes, ^"position:y", _search_lift if open else 0.0, GameSearch.RISE_S)
 
@@ -1856,6 +1896,7 @@ func _cover(keeping_ball := false) -> void:
 	_toss.finish()
 	_show_waiting_shelf()
 	_holder = Holder.FLOW
+	_show_switches()
 	_message_timer.stop()
 	_on_message_timer_timeout()
 	# A direction let go under the screens never reaches the row, nor the ribbon.
@@ -1890,6 +1931,7 @@ func _uncover(coming_in := false) -> void:
 	# The screens took the releases meanwhile.
 	_direction.read_again()
 	_ways.read_again()
+	_triggers.read_again()
 
 
 ## The added console glides to the middle with up to two shelves; otherwise the ring places it.

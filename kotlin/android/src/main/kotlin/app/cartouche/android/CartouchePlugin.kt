@@ -332,6 +332,10 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
     @UsedByGodot
     public fun battery(): String = jsonOf(BatteryState.now(context).sent())
 
+    /** The buttons and axes of the controller Godot knows as [guid], in the controller database's words ([Pads]). */
+    @UsedByGodot
+    public fun padMapping(guid: String): String = Pads.mapping(guid)
+
     /** Debug builds only: the launch intent's `arguments` extra, as a list of texts. */
     @UsedByGodot
     public fun launchArguments(): String = jsonOf(arguments())

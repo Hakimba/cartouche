@@ -72,12 +72,12 @@ func after_test() -> void:
 # The walk may run several seeds (WALK_SEEDS): GdUnit's five minutes per test would cut it short.
 @warning_ignore("unused_parameter")
 func test_inv_20_a_walk_of_presses_from_no_console_never_leaves_a_dead_screen(timeout := 3600000) -> void:
-	await _walk({}, 361002)
+	await _walk({}, 361003)
 
 
 @warning_ignore("unused_parameter")
 func test_inv_20_a_walk_of_presses_from_one_console_never_leaves_a_dead_screen(timeout := 3600000) -> void:
-	await _walk({"ps2": 3}, 361113)
+	await _walk({"ps2": 3}, 361122)
 
 
 @warning_ignore("unused_parameter")
@@ -88,7 +88,7 @@ func test_inv_20_a_walk_of_presses_from_two_consoles_never_leaves_a_dead_screen(
 @warning_ignore("unused_parameter")
 func test_inv_20_a_walk_of_presses_from_three_consoles_never_leaves_a_dead_screen(timeout := 3600000) -> void:
 	# Seeds whose walks come to every screen they need at least twice (most seeds do not: 361302 never places).
-	await _walk({"ps2": 3, "gc": 2, "gba": 2}, 361311)
+	await _walk({"ps2": 3, "gc": 2, "gba": 2}, 361335)
 
 
 ## The folder field pressed twice before the first picker answers asks for one picker only.
@@ -324,6 +324,9 @@ func _draw(run: Run) -> Array[String]:
 	elif drawn < 0.94:
 		tokens.append("settle")
 		tokens.append("BACK")
+	elif drawn >= 0.97 and at in [ScreenModel.At.GAMES, ScreenModel.At.SHELF]:
+		# A trigger, told by the draw itself: another draw would walk every seed elsewhere.
+		tokens.append("L2" if drawn < 0.985 else "R2")
 	else:
 		tokens.append("settle")
 	return tokens
@@ -523,6 +526,10 @@ func _press(run: Run, pressed: String) -> void:
 		"SHELF_DOWN":
 			await Fixtures.joypad(self, JOY_BUTTON_DPAD_DOWN)
 			await Fixtures.hold_r1(self, false)
+		"L2":
+			await Fixtures.trigger(self, JOY_AXIS_TRIGGER_LEFT)
+		"R2":
+			await Fixtures.trigger(self, JOY_AXIS_TRIGGER_RIGHT)
 		"BACK":
 			run.carousel.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 			for frame in 3:

@@ -4,7 +4,8 @@ extends Node
 ## The selected game tossed like a coin, to land as the row's pick ([method ShelfRow.select_pick]), the row standing
 ## still: it settles facing the front, flies up flipping twice about its horizontal axis, turns into the pick the first
 ## time it is seen edge-on, falls back, squashes a little and bounces back to its place among the pick's neighbours.
-## Its neighbours and the title's [member pill] leave while it is up, the console's [member logo] while it rises.
+## Its neighbours and the title's [member pill] leave while it is up, the console's logo and the switches beside it
+## ([member top]) while it rises.
 ## Up pressed a moment before R1, both then held, is the way up to the shelf of boxes, never a toss: the pad's toss
 ## waits that moment first; a finger's tosses at once.
 
@@ -23,7 +24,7 @@ const _CHORD_S := 0.1
 
 var row: ShelfRow
 var pill: CanvasItem
-var logo: CanvasItem
+var top: Array[CanvasItem] = []
 ## The toss, one step after the other: the parts each step names reach their values (the lift in world units, the flip
 ## in radians, the squash as a part of the height), the others stay.
 var _steps: Array[Step] = [
@@ -127,7 +128,8 @@ func _show(parts: Dictionary[Part, float]) -> void:
 	row.neighbours = parts[Part.NEIGHBOURS]
 	row.stand(SelectedStand.tossed(parts[Part.LIFT], parts[Part.FLIP], parts[Part.SQUASH]))
 	pill.modulate.a = parts[Part.PILL]
-	logo.modulate.a = parts[Part.LOGO]
+	for part in top:
+		part.modulate.a = parts[Part.LOGO]
 
 
 class Step extends RefCounted:

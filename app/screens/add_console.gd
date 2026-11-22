@@ -17,7 +17,7 @@ extends Page
 ##
 ## Opened for a console of the server ([FromServer]), it is titled "Add: <console>" and has no type line: the emulator
 ## comes first, chosen ahead, then the folder, which may be empty (the server's games arrive in it), and how the
-## server's games come ([member server_games]): chosen on the shelf of boxes, all downloaded and put in, or none yet.
+## server's games come ([member server_games]): none yet, or all downloaded and put in.
 ##
 ## It answers how it closed ([enum Outcome]). What it holds chosen is a [FormChoices]; how it moves, a [FormMotion].
 
@@ -47,9 +47,9 @@ const _NOTE_SMALLEST := 0.75
 ## Remove's place, alone at the left of the pills' row.
 const _REMOVE_X := 28.16
 ## How the server's games of a console added from the server come, in the order A turns through them.
-const SERVER_GAMES: Array[StringName] = [&"pick", &"all", &"none"]
+const SERVER_GAMES: Array[StringName] = [&"none", &"all"]
 const _SERVER_GAMES_SAID: Dictionary[StringName, String] = {
-	&"pick": "Choose which", &"all": "Download them all and put them in", &"none": "None for now"}
+	&"none": "None for now", &"all": "Download them all and put them in"}
 ## Where the lines stand without the type line, and their steps: the emulator first.
 const _FROM_SERVER: Dictionary[StringName, Vector2] = {
 	&"Emulator": Vector2(0.0, 1), &"Folder": Vector2(89.6, 2), &"Note": Vector2(185.2, 0)}
@@ -58,7 +58,7 @@ var android: AndroidServices = Android
 ## The platform the form adds; empty until one is chosen.
 var platform_id := ""
 ## How the server's games of the console added from the server come: one of [constant SERVER_GAMES].
-var server_games := &"pick"
+var server_games := &"none"
 ## The library as the form last saved it (a console added or saved, or choices kept although
 ## their scan found nothing); null while nothing was saved.
 var library: AndroidServices.Library

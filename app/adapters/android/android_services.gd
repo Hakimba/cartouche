@@ -145,7 +145,7 @@ func _ready() -> void:
 		(_plugin as DesktopPlugin).start_with_server_arrivals(Diagnostics.argument("new-server-games"))
 		(_plugin as DesktopPlugin).start_unreadable(Diagnostics.flag("library-unreadable"))
 	if OS.has_feature("android"):
-		AndroidButtons.follow_android()
+		AndroidButtons.follow_android(func(guid: String) -> String: return _query(&"padMapping", [guid], ""))
 	_load_catalog()
 
 

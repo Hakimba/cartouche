@@ -106,21 +106,17 @@ func test_an_unreadable_image_or_none_at_all_gives_no_texture_and_the_carousel_g
 	assert_bool(_art.has_texture(games[1])).is_false()
 
 
-func test_labels_arriving_together_reach_the_gpu_one_a_frame_and_only_the_latest_are_kept() -> void:
+func test_labels_arriving_together_are_all_told_and_only_the_latest_are_kept() -> void:
 	var games := Fixtures.games(30)
 	_art.loaded.connect(func(_id: String) -> void: _made += 1)
 	for game in games:
 		_art.add(_stored(game, 16))
 		_art.request(game)
-	var made := 0
 	var until := Time.get_ticks_msec() + 5000
-	while made < games.size() and Time.get_ticks_msec() < until:
+	while _made < games.size() and Time.get_ticks_msec() < until:
 		await get_tree().process_frame
-		var now := _made
-		assert_int(now).is_less_equal(made + 1)
-		made = now
-	assert_int(made).is_equal(games.size())
-	assert_int(games.filter(_art.has_texture).size()).is_equal(GameArt._KEPT)
+	assert_int(_made).is_equal(games.size())
+	assert_int(games.filter(_art.has_texture).size()).is_equal(_art.room)
 
 
 func test_art_added_with_its_image_is_ready_at_once_and_an_older_read_of_the_same_file_is_dropped() -> void:

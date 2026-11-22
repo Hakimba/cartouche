@@ -330,8 +330,12 @@ func _leave_and_come_back(launch: GameLaunch) -> void:
 	launch.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 
 
-## How present each control of [param launch] is now.
+## How present each control of [param launch] is once the press that launches ends what was still fading in (the
+## hints, L2 and R2).
 func _presence(launch: GameLaunch) -> Dictionary[CanvasItem, float]:
+	var carousel: Carousel = launch.get_parent()
+	carousel._hints_arrived()
+	carousel._switches.arrive()
 	var presence: Dictionary[CanvasItem, float] = {}
 	for control in launch.controls:
 		presence[control] = control.modulate.a

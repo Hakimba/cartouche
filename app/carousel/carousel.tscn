@@ -1,4 +1,4 @@
-[gd_scene load_steps=43 format=3 uid="uid://zf0ykprx4cdu"]
+[gd_scene load_steps=44 format=3 uid="uid://zf0ykprx4cdu"]
 
 [ext_resource type="Script" uid="uid://ctnvb4pt7gtiu" path="res://carousel/carousel.gd" id="1"]
 [ext_resource type="Script" uid="uid://5s4w465j4tbm" path="res://carousel/shelf_row.gd" id="2"]
@@ -32,11 +32,12 @@
 [ext_resource type="Script" path="res://carousel/art_bar.gd" id="art_bar"]
 [ext_resource type="Script" path="res://carousel/server/box_row.gd" id="box_row"]
 [ext_resource type="Script" path="res://carousel/server/shelf_chip.gd" id="shelf_chip"]
-[ext_resource type="Script" path="res://carousel/server/box_badges.gd" id="box_badges"]
 [ext_resource type="Script" path="res://carousel/server/state_line.gd" id="state_line"]
 [ext_resource type="Script" path="res://carousel/server/server_notice.gd" id="server_notice"]
 [ext_resource type="Script" path="res://carousel/server/shelf_states.gd" id="shelf_states"]
 [ext_resource type="Script" path="res://carousel/server/server_consoles.gd" id="server_consoles"]
+[ext_resource type="Script" path="res://carousel/console_switches.gd" id="console_switches"]
+[ext_resource type="Script" path="res://carousel/no_games.gd" id="no_games"]
 
 [sub_resource type="ShaderMaterial" id="studio_material"]
 shader = ExtResource("4")
@@ -267,10 +268,28 @@ offset_right = 208.0
 grow_horizontal = 2
 unique_name_in_owner = true
 visible = false
-offset_top = 46.78
-offset_bottom = 147.78
+offset_top = 66.78
+offset_bottom = 167.78
 mouse_filter = 2
 script = ExtResource("games_logo")
+
+[node name="NoGames" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -560.0
+offset_top = -150.0
+offset_right = 560.0
+offset_bottom = 90.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("no_games")
 
 [node name="Pill" type="Control" parent="."]
 unique_name_in_owner = true
@@ -311,18 +330,6 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("31")
-
-[node name="BoxBadges" type="Control" parent="."]
-unique_name_in_owner = true
-visible = false
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("box_badges")
 
 [node name="BoxPill" type="Control" parent="."]
 unique_name_in_owner = true
@@ -375,6 +382,15 @@ layout_mode = 2
 script = ExtResource("20")
 button = &"↑"
 text = "Random"
+
+[node name="Switches" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+modulate = Color(1, 1, 1, 0)
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("console_switches")
 
 [node name="ShelfHints" parent="." instance=ExtResource("hint_row")]
 unique_name_in_owner = true
@@ -604,7 +620,7 @@ row = NodePath("../Row")
 spindle = NodePath("../Row/Spindle")
 sequence = NodePath("../Sequence")
 blackout = NodePath("../Front/Blackout")
-controls = [NodePath("../TopBar"), NodePath("../ArtProgress"), NodePath("../Pill"), NodePath("../ConsoleTitle"), NodePath("../ConsoleRail"), NodePath("../Search"), NodePath("../GamesLogo"), NodePath("../GamesHints")]
+controls = [NodePath("../TopBar"), NodePath("../ArtProgress"), NodePath("../Pill"), NodePath("../ConsoleTitle"), NodePath("../ConsoleRail"), NodePath("../Search"), NodePath("../GamesLogo"), NodePath("../GamesHints"), NodePath("../Switches")]
 
 [node name="ShelfStates" type="Node" parent="."]
 unique_name_in_owner = true

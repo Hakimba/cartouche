@@ -3,11 +3,20 @@ class_name ImageReader
 extends Node
 ## Reads image files into textures without stalling a frame: each image is read, its mipmaps made
 ## and its colours laid out as the GPU takes them on a worker thread, as that takes tens of
-## milliseconds on a handheld; at most one texture a frame is then sent to the GPU. What is asked
-## again, or cancelled, while it is read is dropped once read.
+## milliseconds on a handheld; textures are then sent to the GPU while a frame has spent less than
+## [constant _SENDING_US] on them, every reader together, at least one a frame among them all. What is asked again, or cancelled, while it
+## is read is dropped once read.
 
 ## The image asked for as [param key] is ready; [param texture] is none when it could not be read.
 signal read(key: String, texture: Texture2D)
+
+## How long a frame may spend sending textures, every reader together, before the rest wait for the next one, in
+## microseconds: a row's worth of faces reach the screen in a few frames, not one each.
+const _SENDING_US := 4000
+
+## The frame the readers last sent textures in, and how long they spent on it.
+static var _frame := -1
+static var _spent_us := 0
 
 var _next_ticket := 0
 ## The latest request of each key under way, as its ticket.
@@ -22,15 +31,18 @@ func _ready() -> void:
 
 # Runs only while images wait for their texture.
 func _process(_delta: float) -> void:
-	# What waited was cancelled since.
-	if _waiting.is_empty():
-		set_process(false)
-		return
-	var key: String = _waiting.keys()[0]
-	var image := _waiting[key]
-	_waiting.erase(key)
+	if Engine.get_process_frames() != _frame:
+		_frame = Engine.get_process_frames()
+		_spent_us = 0
+	# What waited may have been cancelled since.
+	while not _waiting.is_empty() and _spent_us < _SENDING_US:
+		var started := Time.get_ticks_usec()
+		var key: String = _waiting.keys()[0]
+		var image := _waiting[key]
+		_waiting.erase(key)
+		read.emit(key, ImageTexture.create_from_image(image))
+		_spent_us += Time.get_ticks_usec() - started
 	set_process(not _waiting.is_empty())
-	read.emit(key, ImageTexture.create_from_image(image))
 
 
 func _exit_tree() -> void:

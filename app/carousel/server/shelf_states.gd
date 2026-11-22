@@ -2,7 +2,7 @@
 class_name ShelfStates
 extends Node
 ## Where each game of the server stands on the device, shown on the shelf of boxes ([BoxRow]): the line under the title
-## of the box in the middle ([ServerStateLine]) and the marks above the boxes ([BoxBadges]). A and X on a box act on it;
+## of the box in the middle ([ServerStateLine]) and the mark before its title ([method ServerMarks.draw_state]). A and X on a box act on it;
 ## nothing downloads but what the player asks for, one game at a time, as the plugin keeps them. X chooses games of one
 ## kind, to download or downloaded to put in, never both; Y then acts on them all at once ([method use_choice]).
 
@@ -23,7 +23,8 @@ const _UNAVAILABLE: Array[StringName] = [&"unreadable_file", &"console_not_added
 var android: AndroidServices
 var boxes: BoxRow
 var line: ServerStateLine
-var badges: BoxBadges
+## The middle box's title, its game's mark before it.
+var pill: GameTitlePill
 ## The way up by the clock, whose ring tells how far the downloads under way are off the shelf.
 var chip: ShelfChip
 
@@ -33,6 +34,8 @@ var _fetches: Dictionary[String, AndroidServices.ServerFetch] = {}
 var _shelf: Array[AndroidServices.ServerGame] = []
 var _chosen: Dictionary[String, AndroidServices.ServerGame] = {}
 var _kind := Kind.NONE
+## The middle game's mark as its title last showed it: its state, how far it is downloaded, whether it is chosen.
+var _title_mark := []
 
 
 ## Follows where the server's games stand, from now on.
@@ -40,7 +43,6 @@ func follow() -> void:
 	android.server_downloads_changed.connect(_took)
 	android.server_progress_changed.connect(_progressed)
 	boxes.faded = func(game: AndroidServices.ServerGame) -> bool: return of(game).state in _UNAVAILABLE
-	boxes.arranged.connect(_show_marks)
 	boxes.selection_changed.connect(func() -> void:
 		line.hush()
 		show_selected())
@@ -156,6 +158,7 @@ func show_selected() -> void:
 	if boxes.visible:
 		var game := boxes.selected_game()
 		line.show_fetch(of(game), is_chosen(game), choice())
+		_show_title_mark()
 
 
 func _took(downloads: AndroidServices.ServerDownloads) -> void:
@@ -186,7 +189,7 @@ func _took(downloads: AndroidServices.ServerDownloads) -> void:
 	# A download going on redraws the line only once the selected game's state changes: its mark tells how far.
 	if boxes.visible and of(boxes.selected_game()).state != shown:
 		show_selected()
-	_show_marks()
+	_show_title_mark()
 	_show_under_way()
 
 
@@ -196,7 +199,7 @@ func _progressed(progress: AndroidServices.ServerProgress) -> void:
 	if fetch == null or fetch.state != &"running":
 		return
 	fetch.done = progress.done
-	_show_marks()
+	_show_title_mark()
 	_show_under_way()
 
 
@@ -207,13 +210,20 @@ func _let_go(game: AndroidServices.ServerGame) -> void:
 
 func _changed() -> void:
 	show_selected()
-	_show_marks()
 	choice_changed.emit()
 
 
-func _show_marks() -> void:
-	if boxes.visible:
-		badges.show_marks(boxes.drawn(), boxes.middle_rests(), of, is_chosen)
+## The middle game's mark before its title, drawn again only when it changed.
+func _show_title_mark() -> void:
+	if not boxes.visible:
+		return
+	var game := boxes.selected_game()
+	var fetch := of(game)
+	var shown := [fetch.state, fetch.done, is_chosen(game)]
+	if shown == _title_mark:
+		return
+	_title_mark = shown
+	pill.show_mark(ServerMarks.draw_state.bind(fetch.state, fetch.done, shown[2]))
 
 
 ## The chip's ring: the mean of how far each download under way is, as their sizes are not known here.

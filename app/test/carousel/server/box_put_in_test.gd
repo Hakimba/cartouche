@@ -7,7 +7,14 @@ const Fixtures := preload("res://test/screens/fixtures.gd")
 
 
 func test_the_box_put_in_comes_closed_to_the_middle_larger_than_at_rest() -> void:
-	var carousel := await Fixtures.on_shelf(self)
+	var device := Fixtures.past_first_launch(self, {"ps2": 3, "gc": 2})
+	var carousel := Fixtures.fresh_carousel(self, device)
+	await Fixtures.wait(self, func() -> bool: return Fixtures.alive(carousel))
+	await Fixtures.joypad(self, JOY_BUTTON_A)
+	await Fixtures.wait(self, func() -> bool: return carousel.screen() == Carousel.Screen.GAMES)
+	await Fixtures.with_r1(self, JOY_BUTTON_DPAD_UP)
+	await Fixtures.wait(self, func() -> bool:
+		return carousel.screen() == Carousel.Screen.SHELF and not carousel._climb.is_moving())
 	var boxes := carousel._boxes
 	var view: MediaView = boxes._placed[boxes.selected_index()]._view
 	var at_rest := view.on_screen()

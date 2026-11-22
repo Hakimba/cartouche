@@ -153,6 +153,20 @@ func test_the_pick_is_never_the_selected_game_and_every_other_one_can_be_drawn()
 			assert_int(row._games.find(row.pick())).is_not_equal(row.selected_index())
 
 
+func test_another_shelf_shows_every_label_already_read_at_once_not_one_a_frame() -> void:
+	var games := Fixtures.games(9)
+	var images: Dictionary[String, Texture2D] = {}
+	for game in games:
+		images[game.title] = ImageTexture.create_from_image(Image.create(8, 8, false, Image.FORMAT_RGBA8))
+	var row := _row(4, 0)
+	row.label_images = auto_free(Fixtures.FakeArt.new(images))
+	row.show_shelf(games, 4, Fixtures.DVDS, row._look)
+	assert_int(row._placed.size()).is_greater(2)
+	for game: int in row._placed:
+		var material: ShaderMaterial = row._placed[game].shown._label_mesh.get_active_material(0)
+		assert_object(material.get_shader_parameter(&"label_texture")).is_equal(images[games[game].title])
+
+
 func test_the_pick_selected_stands_in_the_middle_at_once_among_its_own_neighbours_its_label_drawn() -> void:
 	var random := Fixtures.cases(26)
 	for i in 40:

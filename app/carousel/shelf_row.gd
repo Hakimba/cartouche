@@ -18,6 +18,7 @@ var label_images: GameArt:
 	set(art):
 		label_images = art
 		art.loaded.connect(refresh_label)
+		art.fit(_places.size())
 var camera: Camera3D
 var games_float := false
 ## Whether the games stand in a straight line on a screen whose shelf is an arc, as on the wider ones.
@@ -472,13 +473,17 @@ func arrange() -> void:
 			if label_images.is_reading(_games[game]):
 				_reads_left[game] = true
 	_stop_far_reads(shown)
-	for game: int in shown:
+	for game: int in GamesLayout.nearest_first(shown):
 		if game not in _placed:
 			var place := _free_place()
 			place.use_model(_models[_games[game].medium])
 			place.shown.clear_label()
 			_placed[game] = place
-			if place not in _unlabelled:
+			# A label already read shows at once (a few shader values); a blank to draw waits its turn, one a frame.
+			if label_images.has_texture(_games[game]):
+				_unlabelled.erase(place)
+				place.shown.show_label(label_images.texture(_games[game]))
+			elif place not in _unlabelled:
 				_unlabelled.append(place)
 	_arrangements += 1
 	var blank_weight := 0.0
@@ -577,6 +582,8 @@ func _fit_width() -> void:
 		var place := ShelfPlace.new()
 		add_child(place)
 		_places.append(place)
+	if label_images:
+		label_images.fit(_places.size())
 
 
 ## The place of the selected game; none while it has none.

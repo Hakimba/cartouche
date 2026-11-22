@@ -51,6 +51,8 @@ func test_covering_screens_and_an_empty_library_never_show_the_rail_or_its_groun
 	carousel._show_front(false)
 	_no_rail(carousel)
 	assert_int(carousel._rail.tiles().size()).is_equal(0)
+	# The consoles the ring let go of are freed at the frame's end.
+	await await_idle_frame()
 
 
 func _logos_match(carousel: Carousel) -> void:

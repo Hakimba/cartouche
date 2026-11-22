@@ -10,6 +10,12 @@ const GAP := 11.52
 const LEFT := 8.96
 const RIGHT := 25.6
 const VERTICAL := 7.68
+## A mark before the title ([method show_mark]): its square, how far in, and the faint bar between it and the title.
+const MARK := 28.0
+const MARK_LEFT := 17.92
+const BAR_WIDTH := 2.0
+const BAR_ALPHA := 0.25
+const BAR_INSET := 6.0
 
 ## Whether it shows A before the title, A launching the game; a box's title has none, its line saying what A does.
 @export var keyed := true
@@ -21,6 +27,10 @@ var drop := 0.0:
 var _panel := SatinPanel.Backing.new(self, StudioTokens.Look.SATIN)
 var _key := SatinPanel.Backing.new(self, StudioTokens.Look.KEY)
 var _line := StudioText.new("", StudioTokens.Face.JAKARTA_800, 29.44, -0.01)
+var _text := ""
+var _found: Array[Vector2i] = []
+## Draws the mark before the title, as (canvas, square); none when not valid.
+var _mark := Callable()
 var _marks: Array[Vector2] = []
 var _bold: Array[StudioText] = []
 var _text_x := 0.0:
@@ -51,6 +61,11 @@ func _draw() -> void:
 	_panel.place(Rect2(Vector2.ZERO, size), RADIUS)
 	if keyed:
 		ButtonGlyph.draw_key(self, _key, Rect2(Vector2(LEFT, (size.y - KEY) / 2.0), Vector2.ONE * KEY), &"a")
+	elif _mark.is_valid():
+		_mark.call(self, Rect2(Vector2(MARK_LEFT, (size.y - MARK) / 2.0), Vector2.ONE * MARK))
+		var bar := MARK_LEFT + MARK + GAP + BAR_WIDTH / 2.0
+		draw_line(Vector2(bar, VERTICAL + BAR_INSET), Vector2(bar, size.y - VERTICAL - BAR_INSET),
+			Color(Backdrop.palette.ink, BAR_ALPHA), BAR_WIDTH, true)
 	var at := Vector2(_text_left() + _text_x, VERTICAL)
 	var ink := Color(Backdrop.palette.ink, _text_alpha)
 	_line.draw(self, at, ink)
@@ -65,6 +80,8 @@ func _draw() -> void:
 
 
 func show_title(text: String, marks: Array[Vector2i], direction := 0) -> void:
+	_text = text
+	_found = marks
 	_line = StudioText.new(text, StudioTokens.Face.JAKARTA_800, 29.44, -0.01)
 	_line.fit(MAX_WIDTH - _text_left() - RIGHT)
 	size = Vector2(_text_left() + _line.width + RIGHT, maxf(KEY, _line.height) + 2.0 * VERTICAL)
@@ -86,6 +103,16 @@ func show_title(text: String, marks: Array[Vector2i], direction := 0) -> void:
 	queue_redraw()
 
 
+## Shows what [param drawer] draws, called with (canvas, square), before the title of a pill without its key, split
+## from it by a faint bar; nothing there when [param drawer] is not valid.
+func show_mark(drawer: Callable) -> void:
+	var room := drawer.is_valid() != _mark.is_valid()
+	_mark = drawer
+	if room:
+		show_title(_text, _found)
+	queue_redraw()
+
+
 func move_top(top: float) -> void:
 	if top == _wanted_top:
 		return
@@ -99,9 +126,11 @@ func move_top(top: float) -> void:
 	_wanted_top = top
 
 
-## Where the title starts: after A, or as far in as it ends.
+## Where the title starts: after A, after the mark and its bar, or as far in as it ends.
 func _text_left() -> float:
-	return LEFT + KEY + GAP if keyed else RIGHT
+	if keyed:
+		return LEFT + KEY + GAP
+	return MARK_LEFT + MARK + 2.0 * GAP + BAR_WIDTH if _mark.is_valid() else RIGHT
 
 
 func _centre() -> void:

@@ -220,9 +220,9 @@ func slide() -> Vector3:
 	return _opening.slide()
 
 
-## Its size and middle, in the place's model, open as far as it goes.
-func open_bounds() -> AABB:
-	_opening.pose(1.0)
+## Its size and middle, in the place's model, closed.
+func closed_bounds() -> AABB:
+	_opening.pose(0.0)
 	var bounds := Plinth.bounds(_box, _model)
 	_opening.pose(_open)
 	return bounds

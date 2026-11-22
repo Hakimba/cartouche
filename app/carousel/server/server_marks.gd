@@ -3,16 +3,16 @@ class_name ServerMarks
 extends RefCounted
 ## The small marks of the shelf of boxes, drawn on a 24-unit square: the arrow of a game only on the server, the clock
 ## of one waiting, the ring of one downloading, the tick of one downloaded, the bang of a failure, the lock of a game
-## that cannot come; a game's state as its title and the line under it show it ([method look]).
+## that cannot come; a game's state as its title shows it ([method draw_state]).
 
 enum Mark { NONE, ARROW, CLOCK, RING, CHECK, BANG, LOCK }
 
 const RED := Color("#c62828")
 const GREEN := Color("#1f9a52")
 const GREY := Color("#8f877c")
-const CREAM := Color("#fffaf2")
-## The ink on a cream mark, dark whatever the backdrop.
-const INK := Color("#24201b")
+## The ring round a chosen game's mark, and its width.
+const CHOSEN := Color("#f2a51a")
+const _CHOSEN_WIDTH := 2.0
 const _POINTS := 32
 
 
@@ -106,10 +106,29 @@ static func draw(canvas: CanvasItem, mark: Mark, box: Rect2, color: Color, done 
 ## downloaded, in its own colour, before the middle game's title; orange-ringed when
 ## [param ringed].
 static func draw_state(canvas: CanvasItem, room: Rect2, state: StringName, done: int, ringed: bool) -> void:
-	var shown := look(state)
-	draw(canvas, shown.mark, room, shown.ink, done)
+	var look := _look(state)
+	var mark: Mark = look[0]
+	var ink: Color = look[1]
+	draw(canvas, mark, room, ink, done)
 	if ringed:
 		canvas.draw_arc(room.get_center(), room.size.x * 0.75, 0.0, TAU, _POINTS, CHOSEN, _CHOSEN_WIDTH, true)
+
+
+## A state's mark and its colour.
+static func _look(state: StringName) -> Array:
+	match state:
+		&"":
+			return [Mark.ARROW, Backdrop.palette.ink]
+		&"waiting":
+			return [Mark.CLOCK, Backdrop.palette.ink]
+		&"running":
+			return [Mark.RING, Backdrop.palette.ink]
+		&"ready", &"put_in":
+			return [Mark.CHECK, GREEN]
+		&"failed":
+			return [Mark.BANG, RED]
+		_:
+			return [Mark.LOCK, GREY]
 
 
 static func _at(box: Rect2, x: float, y: float) -> Vector2:
