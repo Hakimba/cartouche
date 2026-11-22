@@ -2,7 +2,8 @@
 class_name RailBadge
 extends Control
 ## The badge over a rail tile's top right corner telling how many new games its console announces (`+3`), in the
-## console's gel: it pops in with a small rebound when the console gets some, and fades out once it has none.
+## console's gel: it pops in with a small rebound when the console gets some, and fades out once it has none. The chip
+## by the clock carries a smaller one ([ShelfChip]), its text in the same proportion.
 
 const HEIGHT := 34.0
 const FONT_PX := 19.0
@@ -16,6 +17,8 @@ const OUT_S := 0.3
 const _INK := Color.WHITE
 const _SHADOW := Color(70.0 / 255.0, 52.0 / 255.0, 34.0 / 255.0, 0.3)
 
+## How high it stands, its text in proportion.
+var height := HEIGHT
 var _count := 0
 ## The console's gel as its manifest has it: the backdrop shown draws it ([method Palette.gel]).
 var _gel := StudioTokens.NEUTRAL
@@ -61,8 +64,8 @@ func show_count(shown: int, gel: Color, corner: Vector2, animated := true) -> vo
 	var was := _count
 	_count = shown
 	if shown > 0:
-		_line = StudioText.new("+%d" % shown, StudioTokens.Face.JAKARTA_800, FONT_PX, 0.0, true)
-		size = Vector2(maxf(HEIGHT, _line.width + 0.56 * HEIGHT), HEIGHT)
+		_line = StudioText.new("+%d" % shown, StudioTokens.Face.JAKARTA_800, FONT_PX * height / HEIGHT, 0.0, true)
+		size = Vector2(maxf(height, _line.width + 0.56 * height), height)
 		position = corner + OFFSET - size / 2.0
 		pivot_offset = size / 2.0
 		queue_redraw()

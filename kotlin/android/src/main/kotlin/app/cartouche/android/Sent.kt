@@ -10,8 +10,11 @@ import app.cartouche.android.art.LabelNews
 import app.cartouche.android.art.OwnPicture
 import app.cartouche.android.art.VariantFailure
 import app.cartouche.android.library.ScanReport
+import app.cartouche.android.server.Link
+import app.cartouche.android.server.Reach
 import app.cartouche.android.storage.Folder
 import app.cartouche.core.art.ArtVariant
+import app.cartouche.core.art.BoxFace
 import app.cartouche.core.art.Scraping
 import app.cartouche.core.art.Stall
 import app.cartouche.core.library.ArtSource
@@ -24,6 +27,16 @@ import app.cartouche.core.platforms.Catalog
 import app.cartouche.core.platforms.MediaType
 import app.cartouche.core.regions.PreferredRegion
 import app.cartouche.core.serialName
+import app.cartouche.core.server.Downloads
+import app.cartouche.core.server.Fetch
+import app.cartouche.core.server.PairingEnd
+import app.cartouche.core.server.ServerConsole
+import app.cartouche.core.server.ServerConsoleEntry
+import app.cartouche.core.server.ServerKey
+import app.cartouche.core.server.Standing
+import app.cartouche.core.server.TransferFailure
+import app.cartouche.core.server.Unusable
+import app.cartouche.core.settings.AfterDownload
 import app.cartouche.core.settings.Backdrop
 import app.cartouche.core.settings.ButtonStyle
 import app.cartouche.core.settings.EdgeSmoothing
@@ -37,6 +50,7 @@ import arrow.core.Some
 import arrow.core.getOrElse
 import arrow.core.getOrNone
 import arrow.core.serialization.OptionSerializer
+import arrow.core.toOption
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
@@ -47,6 +61,9 @@ import app.cartouche.core.library.PlatformSetup as CoreSetup
 import app.cartouche.core.platforms.Player as CorePlayer
 import app.cartouche.core.search.Mark as CoreMark
 import app.cartouche.core.search.View as CoreView
+import app.cartouche.core.server.ServerArrivals as CoreServerArrivals
+import app.cartouche.core.server.ServerGame as CoreServerGame
+import app.cartouche.core.server.ServerShelf as CoreServerShelf
 import app.cartouche.core.settings.Settings as CoreSettings
 import app.cartouche.core.shelves.Shelves as CoreShelves
 
@@ -267,11 +284,14 @@ internal object Sent {
         val backdrop: Backdrop,
         @SerialName("pixel_veil") val pixelVeil: Boolean,
         @SerialName("games_in_line") val gamesInLine: Boolean,
+        val notifications: Boolean,
+        @SerialName("after_download") val afterDownload: AfterDownload,
         @SerialName("button_styles") val buttonStyles: List<String>,
         @SerialName("edge_smoothings") val edgeSmoothings: List<String>,
         @SerialName("preferred_regions") val preferredRegions: List<String>,
         val languages: List<String>,
         val backdrops: List<String>,
+        @SerialName("after_downloads") val afterDownloads: List<String>,
     ) : Wired
 
     /** What a game is called once renamed, and its own title when the user gave it a name. */
@@ -287,6 +307,187 @@ internal object Sent {
 
     @Serializable
     class ArtAnswer(val art: Art) : Wired
+
+    /** A game of the player's game server, shown as a box on the shelf above its console's games; [id] names it to the plugin. */
+    @Serializable
+    class ServerGame(
+        val id: Long,
+        val title: String,
+        @SerialName("platform_id") val platformId: String,
+        val regions: List<String>,
+        val cover: Option<String> = None,
+        val back: Option<String> = None,
+        val spine: Option<String> = None,
+        val label: Option<String> = None,
+        /** The close-up's pictures of the faces, the shelf's own when the scan is no larger; only as the faces are found. */
+        @SerialName("cover_large") val coverLarge: Option<String> = None,
+        @SerialName("back_large") val backLarge: Option<String> = None,
+        @SerialName("spine_large") val spineLarge: Option<String> = None,
+    ) : Wired
+
+    /** Each platform's games together, in the order its shelf shows them. */
+    @Serializable
+    class ServerShelf(val games: List<ServerGame>) : Wired
+
+    /**
+     * Where the game [id] ([title]) of the server stands on the device: how far while it downloads, its file's [extension] when no player
+     * reads it, and once failed [why] ([TransferWhy]), with the [file] it names (one already there, or one that came damaged).
+     */
+    @Serializable
+    class ServerFetch(
+        val id: Long,
+        val title: String,
+        @SerialName("platform_id") val platformId: String,
+        val state: FetchState,
+        val done: Int = 0,
+        val extension: String = "",
+        val why: Option<TransferWhy> = None,
+        val file: String = "",
+        /** Whether X chooses it to download (failed); a game only on the server is sent no state, and is too. */
+        val askable: Boolean = false,
+        /** Whether X chooses it to put in (downloaded). */
+        val puttable: Boolean = false,
+    ) : Wired
+
+    /** How far the download under way, of the game [id], is: told ten times a second at most, apart from its state. */
+    @Serializable
+    class ServerProgress(
+        val id: Long,
+        @SerialName("platform_id") val platformId: String,
+        val done: Int,
+    ) : Wired
+
+    /** Why a download failed, in the player's terms ([TransferFailure]). */
+    @Serializable
+    enum class TransferWhy {
+        @SerialName("network_lost")
+        NETWORK_LOST,
+
+        @SerialName("server_refused")
+        SERVER_REFUSED,
+
+        @SerialName("game_gone")
+        GAME_GONE,
+
+        @SerialName("unusable_listing")
+        UNUSABLE_LISTING,
+
+        @SerialName("disk_full")
+        DISK_FULL,
+
+        @SerialName("no_write_access")
+        NO_WRITE_ACCESS,
+
+        @SerialName("name_taken")
+        NAME_TAKEN,
+
+        @SerialName("damaged")
+        DAMAGED,
+    }
+
+    /** Every game of the server that is not only on the server. */
+    @Serializable
+    class ServerDownloads(val games: List<ServerFetch>) : Wired
+
+    @Serializable
+    enum class FetchState {
+        @SerialName("waiting")
+        WAITING,
+
+        @SerialName("running")
+        RUNNING,
+
+        @SerialName("failed")
+        FAILED,
+
+        @SerialName("ready")
+        READY,
+
+        @SerialName("put_in")
+        PUT_IN,
+
+        @SerialName("unreadable_file")
+        UNREADABLE_FILE,
+
+        @SerialName("console_not_added")
+        CONSOLE_NOT_ADDED,
+
+        @SerialName("console_coming")
+        CONSOLE_COMING,
+    }
+
+    /**
+     * Where the device stands with the player's game server ([Link]): the [server]'s address and whether it is [plain]
+     * HTTP; while pairing, the code to approve ([userCode]), the web [page] to approve it at and that page with the code
+     * filled in ([approve], which the code to scan opens); once paired, how many [games] of Cartouche's consoles it holds.
+     * Never its token.
+     */
+    @Serializable
+    class ServerLink(
+        val state: LinkState,
+        val server: String = "",
+        val plain: Boolean = false,
+        @SerialName("user_code") val userCode: String = "",
+        val page: String = "",
+        val approve: String = "",
+        val games: Int = 0,
+    ) : Wired
+
+    /**
+     * What reads of the server found that the player has not seen yet ([CoreServerArrivals]), each console's games by
+     * its platform id: those [unseen] carry a dot on their box, those [announced] count on the way up to their shelf;
+     * the [consoles] the player could add count on the way up to the server's consoles.
+     */
+    @Serializable
+    class ServerArrivals(val unseen: Map<String, List<String>>, val announced: Map<String, List<String>>, val consoles: List<String>) :
+        Wired
+
+    /** The server's consoles holding games, in its order ([ServerCatalogue.consoles]). */
+    @Serializable
+    class ServerConsoles(val consoles: List<ServerConsole>) : Wired
+
+    /**
+     * A console of the server: its RomM [slug] (its icon's name) and [name], Cartouche's [platformId] for it when
+     * Cartouche has the console, how many [games] the server holds of it, and where it [stands] for the player.
+     */
+    @Serializable
+    class ServerConsole(
+        val slug: String,
+        val name: String,
+        @SerialName("platform_id") val platformId: Option<String> = None,
+        val games: Int,
+        val stands: Standing,
+    ) : Wired
+
+    /** RomM's icon of a console of the server, as a picture file of the app's storage. */
+    @Serializable
+    class ServerIcon(val path: String) : Wired
+
+    @Serializable
+    enum class LinkState {
+        @SerialName("none")
+        NONE,
+
+        @SerialName("waiting")
+        WAITING,
+
+        @SerialName("expired")
+        EXPIRED,
+
+        @SerialName("denied")
+        DENIED,
+
+        @SerialName("paired")
+        PAIRED,
+
+        /** Paired, but not reached at its last refresh: its games as last read stay. */
+        @SerialName("unreachable")
+        UNREACHABLE,
+
+        /** Paired, but the server refused the token: to pair again. */
+        @SerialName("refused")
+        REFUSED,
+    }
 }
 
 internal fun Catalog.sent(coming: Coming): Sent.CatalogSummary = Sent.CatalogSummary(
@@ -342,6 +543,114 @@ internal fun CoreSetup.sent(variant: Option<String>): Sent.PlatformSetup =
 internal fun CoreArrivals.sent(): Sent.Arrivals =
     Sent.Arrivals(unseen.map { it.value }, announced.entries.associate { (platform, games) -> platform.value to games.map { it.value } })
 
+internal fun CoreServerArrivals.sent(): Sent.ServerArrivals =
+    Sent.ServerArrivals(unseen.byPlatform(), announced.byPlatform(), consoles.map { it.value })
+
+private fun Set<ServerKey>.byPlatform(): Map<String, List<String>> = groupBy({ it.platform.value }, { it.id.toString() })
+
+internal fun CoreServerShelf.sent(): Sent.ServerShelf = Sent.ServerShelf(platforms.flatMap(::of).map { it.sent() })
+
+/** The game, with the close-up's pictures of the faces [large] names. */
+internal fun CoreServerGame.sent(large: Map<BoxFace, String> = emptyMap()): Sent.ServerGame = Sent.ServerGame(
+    id,
+    title,
+    platform.value,
+    regions,
+    cover,
+    back,
+    spine,
+    label,
+    large.getOrNone(BoxFace.COVER),
+    large.getOrNone(BoxFace.BACK),
+    large.getOrNone(BoxFace.SPINE),
+)
+
+/** Where each game of [shelf] not only on the server stands, its title as the shelf shows it. */
+internal fun Downloads.sent(shelf: CoreServerShelf): Sent.ServerDownloads = Sent.ServerDownloads(
+    known().toList().flatMap { (key, fetch) ->
+        fun told(state: Sent.FetchState, done: Int = 0, extension: String = "", failure: Option<Pair<Sent.TransferWhy, String>> = None) =
+            listOf(
+                Sent.ServerFetch(
+                    key.id,
+                    shelf.title(key),
+                    key.platform.value,
+                    state,
+                    done,
+                    extension,
+                    failure.map { it.first },
+                    failure.fold({ "" }) { it.second },
+                    askable(key),
+                    puttable(key),
+                ),
+            )
+        when (fetch) {
+            Fetch.OnServer -> emptyList()
+            Fetch.Waiting -> told(Sent.FetchState.WAITING)
+            is Fetch.Running -> told(Sent.FetchState.RUNNING, fetch.done.value)
+            is Fetch.Failed -> told(Sent.FetchState.FAILED, failure = Some(fetch.why.sent()))
+            Fetch.Ready -> told(Sent.FetchState.READY)
+            Fetch.PutIn -> told(Sent.FetchState.PUT_IN)
+            is Fetch.Unavailable ->
+                when (val why = fetch.why) {
+                    is Unusable.UnreadableFile -> told(Sent.FetchState.UNREADABLE_FILE, extension = why.extension)
+                    Unusable.ConsoleNotAdded -> told(Sent.FetchState.CONSOLE_NOT_ADDED)
+                    Unusable.ConsoleComing -> told(Sent.FetchState.CONSOLE_COMING)
+                }
+        }
+    },
+)
+
+internal fun Link.sent(games: Int): Sent.ServerLink = when (this) {
+    Link.None -> Sent.ServerLink(Sent.LinkState.NONE)
+    is Link.Waiting ->
+        Sent.ServerLink(Sent.LinkState.WAITING, address.toString(), !address.secure, pairing.user, pairing.plainPage, pairing.approve)
+    is Link.Ended ->
+        Sent.ServerLink(
+            if (why ==
+                PairingEnd.DENIED
+            ) {
+                Sent.LinkState.DENIED
+            } else {
+                Sent.LinkState.EXPIRED
+            },
+            address.toString(),
+            !address.secure,
+        )
+    is Link.Paired -> {
+        val state =
+            when (reach) {
+                Reach.ANSWERED -> Sent.LinkState.PAIRED
+                Reach.UNREACHABLE -> Sent.LinkState.UNREACHABLE
+                Reach.REFUSED -> Sent.LinkState.REFUSED
+            }
+        Sent.ServerLink(state, server.address.toString(), !server.address.secure, games = games)
+    }
+}
+
+internal fun List<ServerConsoleEntry>.sent(): Sent.ServerConsoles = Sent.ServerConsoles(
+    map { entry ->
+        Sent.ServerConsole(
+            entry.slug,
+            entry.name,
+            (entry.console as? ServerConsole.Known).toOption().map { it.platform.value },
+            entry.games,
+            entry.standing,
+        )
+    },
+)
+
+/** Why a download failed, with the file it names (one already there, or one that came damaged). */
+private fun TransferFailure.sent(): Pair<Sent.TransferWhy, String> = when (this) {
+    TransferFailure.NetworkLost -> Sent.TransferWhy.NETWORK_LOST to ""
+    is TransferFailure.ServerRefused -> Sent.TransferWhy.SERVER_REFUSED to ""
+    TransferFailure.GameGone -> Sent.TransferWhy.GAME_GONE to ""
+    TransferFailure.UnusableListing -> Sent.TransferWhy.UNUSABLE_LISTING to ""
+    is TransferFailure.DiskFull -> Sent.TransferWhy.DISK_FULL to ""
+    TransferFailure.NoWriteAccess -> Sent.TransferWhy.NO_WRITE_ACCESS to ""
+    is TransferFailure.NameTaken -> Sent.TransferWhy.NAME_TAKEN to name.value
+    is TransferFailure.Damaged -> Sent.TransferWhy.DAMAGED to name.value
+}
+
 internal fun ScanReport.sent(): Sent.ScanReport = Sent.ScanReport(games, milliseconds)
 
 internal fun CoreSettings.sent(firstLaunch: Boolean): Sent.SettingsAnswer = Sent.SettingsAnswer(
@@ -355,11 +664,14 @@ internal fun CoreSettings.sent(firstLaunch: Boolean): Sent.SettingsAnswer = Sent
     backdrop,
     pixelVeil,
     gamesInLine,
+    notifications,
+    afterDownload,
     Setting.BUTTON_STYLE.names,
     Setting.EDGE_SMOOTHING.names,
     Setting.PREFERRED_REGION.names,
     Setting.LANGUAGE.names,
     Setting.BACKDROP.names,
+    Setting.AFTER_DOWNLOAD.names,
 )
 
 /** Each game carries its platform's medium from [catalog], none when the platform is unknown. */

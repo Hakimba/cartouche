@@ -48,6 +48,24 @@ internal const val VARIANT_SIGNAL = "label_variant_downloaded"
 /** The battery's level, or whether a charger is plugged in, changed. */
 internal const val BATTERY_SIGNAL = "battery_changed"
 
+/** A download of the server's games changed state ([Sent.ServerDownloads]). */
+internal const val SERVER_SIGNAL = "server_downloads"
+
+/** Where the device stands with the game server changed ([Sent.ServerLink]): a pairing went on, or a refresh answered. */
+internal const val SERVER_LINK_SIGNAL = "server_link_changed"
+
+/** How far the download under way is ([Sent.ServerProgress]); [SERVER_SIGNAL] tells the changes of state. */
+internal const val SERVER_PROGRESS_SIGNAL = "server_progress"
+
+/** The game server's catalogue was read again ([Sent.ServerShelf]). */
+internal const val SERVER_SHELF_SIGNAL = "server_shelf_changed"
+
+/** A read of the game server changed what it holds new to the player ([Sent.ServerArrivals]). */
+internal const val SERVER_ARRIVALS_SIGNAL = "server_arrivals_changed"
+
+/** Pictures of a server game's box were found ([Sent.ServerGame], with those it has). */
+internal const val SERVER_ART_SIGNAL = "server_art"
+
 internal const val TAG = "Cartouche"
 
 /** One `area: detail` line in the debug log; release builds skip [detail]. */
@@ -178,6 +196,9 @@ internal enum class Code {
     @SerialName("no_folder")
     NO_FOLDER,
 
+    @SerialName("no_icon")
+    NO_ICON,
+
     @SerialName("activity_not_found")
     ACTIVITY_NOT_FOUND,
 
@@ -198,6 +219,22 @@ internal enum class Code {
 
     @SerialName("unexpected")
     UNEXPECTED,
+
+    /** A game server's address typed wrong. */
+    @SerialName("bad_address")
+    BAD_ADDRESS,
+
+    /** No server answered at the address. */
+    @SerialName("server_unreachable")
+    SERVER_UNREACHABLE,
+
+    /** A server answered, but not as a RomM that can pair a device. */
+    @SerialName("not_a_server")
+    NOT_A_SERVER,
+
+    /** The server sends plain `http` on to `https`: its address is to be typed with `https://`. */
+    @SerialName("server_https")
+    SERVER_HTTPS,
 }
 
 /** The answer to [requestId]: its envelope ([Envelope]), then its [result]'s fields, a failure's code and detail. */

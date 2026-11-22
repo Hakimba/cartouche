@@ -38,6 +38,7 @@ class Result:
 	const GAP_OUT_OF_RANGE := &"gap_out_of_range"
 	const UNKNOWN_GAME := &"unknown_game"
 	const NO_FOLDER := &"no_folder"
+	const NO_ICON := &"no_icon"
 	const ACTIVITY_NOT_FOUND := &"activity_not_found"
 	const PERMISSION_DENIED := &"permission_denied"
 	const FOLDER_UNAVAILABLE := &"folder_unavailable"
@@ -45,6 +46,10 @@ class Result:
 	const NO_IMAGE := &"no_image"
 	const UNREADABLE_IMAGE := &"unreadable_image"
 	const UNEXPECTED := &"unexpected"
+	const BAD_ADDRESS := &"bad_address"
+	const SERVER_UNREACHABLE := &"server_unreachable"
+	const NOT_A_SERVER := &"not_a_server"
+	const SERVER_HTTPS := &"server_https"
 	## Without the plugin.
 	const UNAVAILABLE := &"unavailable"
 	## A launch rehearsed.
@@ -259,6 +264,67 @@ class LabelVariant:
 		path = item.get("path", "")
 		has_failure = item.has("failure")
 		failure = item.get("failure", &"")
+
+
+class ServerDownloads:
+	var games: Array[ServerFetch] = []
+
+	func _init(item: Dictionary = {}) -> void:
+		for each: Dictionary in item.get("games", []):
+			games.append(ServerFetch.new(each))
+
+
+class ServerFetch:
+	var id: int
+	var title: String
+	var platform_id: String
+	var state: StringName
+	var done: int
+	var extension: String
+	var has_why: bool
+	var why: StringName
+	var file: String
+	var askable: bool
+	var puttable: bool
+
+	func _init(item: Dictionary = {}) -> void:
+		id = item.get("id", 0)
+		title = item.get("title", "")
+		platform_id = item.get("platform_id", "")
+		state = item.get("state", &"")
+		done = item.get("done", 0)
+		extension = item.get("extension", "")
+		has_why = item.has("why")
+		why = item.get("why", &"")
+		file = item.get("file", "")
+		askable = item.get("askable", false)
+		puttable = item.get("puttable", false)
+
+
+class ServerProgress:
+	var id: int
+	var platform_id: String
+	var done: int
+
+	func _init(item: Dictionary = {}) -> void:
+		id = item.get("id", 0)
+		platform_id = item.get("platform_id", "")
+		done = item.get("done", 0)
+
+
+class ServerArrivals:
+	var unseen: Dictionary[String, PackedStringArray] = {}
+	var announced: Dictionary[String, PackedStringArray] = {}
+	var consoles: PackedStringArray
+
+	func _init(item: Dictionary = {}) -> void:
+		var raw_unseen: Dictionary = item.get("unseen", {})
+		for key: String in raw_unseen:
+			unseen[key] = AndroidWire._strings(raw_unseen, key)
+		var raw_announced: Dictionary = item.get("announced", {})
+		for key: String in raw_announced:
+			announced[key] = AndroidWire._strings(raw_announced, key)
+		consoles = AndroidWire._strings(item, "consoles")
 
 
 class Pick extends Result:
@@ -546,11 +612,14 @@ class SettingsAnswer extends Result:
 	var backdrop: StringName
 	var pixel_veil: bool
 	var games_in_line: bool
+	var notifications: bool
+	var after_download: StringName
 	var button_styles: PackedStringArray
 	var edge_smoothings: PackedStringArray
 	var preferred_regions: PackedStringArray
 	var languages: PackedStringArray
 	var backdrops: PackedStringArray
+	var after_downloads: PackedStringArray
 
 	func _init(item: Dictionary = {}) -> void:
 		super(item)
@@ -567,11 +636,14 @@ class SettingsAnswer extends Result:
 		backdrop = item.get("backdrop", &"light")
 		pixel_veil = item.get("pixel_veil", true)
 		games_in_line = item.get("games_in_line", false)
+		notifications = item.get("notifications", true)
+		after_download = item.get("after_download", &"wait")
 		button_styles = AndroidWire._strings(item, "button_styles")
 		edge_smoothings = AndroidWire._strings(item, "edge_smoothings")
 		preferred_regions = AndroidWire._strings(item, "preferred_regions")
 		languages = AndroidWire._strings(item, "languages")
 		backdrops = AndroidWire._strings(item, "backdrops")
+		after_downloads = AndroidWire._strings(item, "after_downloads")
 
 
 class LabelVariants extends Result:
@@ -620,3 +692,107 @@ class ArtAnswer extends Result:
 		super(item)
 		var raw_art: Dictionary = item.get("art", {})
 		art = Art.new(raw_art)
+
+
+class ServerShelf extends Result:
+	var games: Array[ServerGame] = []
+
+	func _init(item: Dictionary = {}) -> void:
+		super(item)
+		for each: Dictionary in item.get("games", []):
+			games.append(ServerGame.new(each))
+
+
+class ServerGame:
+	var id: int
+	var title: String
+	var platform_id: String
+	var regions: PackedStringArray
+	var has_cover: bool
+	var cover: String
+	var has_back: bool
+	var back: String
+	var has_spine: bool
+	var spine: String
+	var has_label: bool
+	var label: String
+	var has_cover_large: bool
+	var cover_large: String
+	var has_back_large: bool
+	var back_large: String
+	var has_spine_large: bool
+	var spine_large: String
+
+	func _init(item: Dictionary = {}) -> void:
+		id = item.get("id", 0)
+		title = item.get("title", "")
+		platform_id = item.get("platform_id", "")
+		regions = AndroidWire._strings(item, "regions")
+		has_cover = item.has("cover")
+		cover = item.get("cover", "")
+		has_back = item.has("back")
+		back = item.get("back", "")
+		has_spine = item.has("spine")
+		spine = item.get("spine", "")
+		has_label = item.has("label")
+		label = item.get("label", "")
+		has_cover_large = item.has("cover_large")
+		cover_large = item.get("cover_large", "")
+		has_back_large = item.has("back_large")
+		back_large = item.get("back_large", "")
+		has_spine_large = item.has("spine_large")
+		spine_large = item.get("spine_large", "")
+
+
+class ServerLink extends Result:
+	var state: StringName
+	var server: String
+	var plain: bool
+	var user_code: String
+	var page: String
+	var approve: String
+	var games: int
+
+	func _init(item: Dictionary = {}) -> void:
+		super(item)
+		state = item.get("state", &"")
+		server = item.get("server", "")
+		plain = item.get("plain", false)
+		user_code = item.get("user_code", "")
+		page = item.get("page", "")
+		approve = item.get("approve", "")
+		games = item.get("games", 0)
+
+
+class ServerConsoles extends Result:
+	var consoles: Array[ServerConsole] = []
+
+	func _init(item: Dictionary = {}) -> void:
+		super(item)
+		for each: Dictionary in item.get("consoles", []):
+			consoles.append(ServerConsole.new(each))
+
+
+class ServerConsole:
+	var slug: String
+	var name: String
+	var has_platform_id: bool
+	var platform_id: String
+	var games: int
+	var stands: StringName
+
+	func _init(item: Dictionary = {}) -> void:
+		slug = item.get("slug", "")
+		name = item.get("name", "")
+		has_platform_id = item.has("platform_id")
+		platform_id = item.get("platform_id", "")
+		games = item.get("games", 0)
+		stands = item.get("stands", &"")
+
+
+class ServerIcon extends Result:
+	var path: String
+
+	func _init(item: Dictionary = {}) -> void:
+		super(item)
+		path = item.get("path", "")

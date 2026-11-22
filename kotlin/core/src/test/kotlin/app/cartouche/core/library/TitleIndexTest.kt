@@ -32,6 +32,24 @@ class TitleIndexTest {
     }
 
     @Test
+    fun `a name alone is the disc it finds, or the one disc whose serials the release it names has, never one of several`() {
+        val gc = titles("gc")
+        // `(Europe)` where the list writes `(Europe, Australia)`: a release by its name, one disc by its serials.
+        gc
+            .identifyByName(
+                "Mario Kart - Double Dash!! (Europe) (En,Fr,De,Es,It)",
+            ).shouldBeSome()
+            .shouldBeInstanceOf<Identification.Release>()
+        gc.discNamed("Mario Kart - Double Dash!! (Europe) (En,Fr,De,Es,It)").shouldBeSome().disc.text shouldBe
+            "Mario Kart - Double Dash!! (Europe, Australia) (En,Fr,De,Es,It)"
+        gc.discNamed("Legend of Zelda, The - The Wind Waker (Europe) (En,Fr,De,Es,It)").shouldBeSome().disc.text shouldBe
+            "Legend of Zelda, The - The Wind Waker (Europe) (En,Fr,De,Es,It)"
+        // Two discs share the serial of the release `(Rev 2)` names.
+        val list = TitleIndex.parse("Okage (USA)\tSLUS-1\nOkage (USA) (Rev 1)\tSLUS-1\n")
+        list.discNamed("Okage (USA) (Rev 2)") shouldBe None
+    }
+
+    @Test
     fun `every shipped list writes each entry once, so a name written as one finds only it`() {
         Shipped.lists("titles").values.forEach { text ->
             val names = text.lines().filter(String::isNotBlank).map { it.substringBefore('\t') }

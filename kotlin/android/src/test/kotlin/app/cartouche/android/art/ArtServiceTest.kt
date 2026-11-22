@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.cartouche.android.art
 
+import android.graphics.Color
 import android.net.ConnectivityManager
 import app.cartouche.android.DebugOptions
 import app.cartouche.android.Reference
+import app.cartouche.android.SERVER_ART_SIGNAL
 import app.cartouche.android.Table
 import app.cartouche.android.TableFiles
 import app.cartouche.android.Threads
@@ -14,6 +16,7 @@ import app.cartouche.android.storage.FactsStore
 import app.cartouche.android.storage.Folders
 import app.cartouche.android.storage.LibraryStore
 import app.cartouche.android.tableTexts
+import app.cartouche.core.FileName
 import app.cartouche.core.art.ArtVersion
 import app.cartouche.core.art.Candidate
 import app.cartouche.core.art.Day
@@ -21,11 +24,15 @@ import app.cartouche.core.art.ExtractGame
 import app.cartouche.core.art.Identity
 import app.cartouche.core.art.extract
 import app.cartouche.core.art.web
+import app.cartouche.core.files.FileFacts
 import app.cartouche.core.library.ArtSource
 import app.cartouche.core.library.Game
 import app.cartouche.core.library.LabelChoice
 import app.cartouche.core.library.LabelRegion
 import app.cartouche.core.library.Library
+import app.cartouche.core.library.ListedFile
+import app.cartouche.core.library.Scan
+import app.cartouche.core.library.TitleIndex
 import app.cartouche.core.library.game
 import app.cartouche.core.platforms.Catalog
 import app.cartouche.core.platforms.DefinitionSource
@@ -34,6 +41,8 @@ import app.cartouche.core.platforms.definition
 import app.cartouche.core.platforms.playerJson
 import app.cartouche.core.regions.PreferredRegion
 import app.cartouche.core.serialName
+import app.cartouche.core.server.ServerGame
+import app.cartouche.core.uri
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option
@@ -44,6 +53,7 @@ import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.assertions.arrow.core.shouldBeSome
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -97,6 +107,8 @@ class ArtServiceTest {
         val scope: TestScope = TestScope(StandardTestDispatcher()),
         extract: String = "",
         textureTable: String = "",
+        titles: String = "",
+        boxArt: String = "",
         val fetch: Fetch = FakeFetch(emptyMap()),
         textures: Textures = Textures.NONE,
         planning: CoroutineDispatcher? = null,
@@ -104,7 +116,17 @@ class ArtServiceTest {
     ) {
         val store = ArtStore(File(context.filesDir, "art"))
         val signals = mutableListOf<Pair<String, String>>()
-        var reference = Reference(catalog, files = tableTexts(Table.ART to ps2 to extract, Table.TEXTURES to ps2 to textureTable))
+        var reference =
+            Reference(
+                catalog,
+                files =
+                    tableTexts(
+                        Table.ART to ps2 to extract,
+                        Table.TEXTURES to ps2 to textureTable,
+                        Table.TITLES to ps2 to titles,
+                        Table.BOX_ART to ps2 to boxArt,
+                    ),
+            )
         var preferred: Option<PreferredRegion> = None
 
         init {
@@ -131,6 +153,7 @@ class ArtServiceTest {
                 fetch,
                 textures,
                 { context.getSystemService(ConnectivityManager::class.java) },
+                ArtStore(File(context.filesDir, "art/boxes")),
                 scraperDecoding,
             ) { signal, payload -> signals += signal to payload }
 
@@ -176,6 +199,351 @@ class ArtServiceTest {
     private val b = european("B")
     private val c = european("C")
     private val d = european("D")
+
+    @Test
+    fun `a server game whose file is a release the sources know gets its box's faces, kept, and an unknown one none`() {
+        // A cover scanned larger than the shelf shows it, the other faces not.
+        val faces =
+            listOf("box-2D", "box-2D-back", "box-2D-side").associate {
+                "ss:58:1:$it(eu)" to if (it == "box-2D") png(1200, 1600) else png(60, 80)
+            }
+        val fetch = FakeFetch(faces)
+        val rig = Rig(textureTable = textures("Okage"), titles = "Okage (Europe)\tSCES-50001\n", fetch = fetch)
+        val okage = ServerGame(7, "Okage", ps2, listOf("Europe"))
+        val other = ServerGame(8, "Other", ps2, listOf("Europe"))
+
+        fun printed() = rig.signals.filter { it.first == SERVER_ART_SIGNAL }.map { Json.parseToJsonElement(it.second).jsonObject }
+
+        rig.art.printBoxes(listOf(okage to "Okage (Europe)", other to "Other (Europe)"))
+        rig.run()
+        val sent = printed().single()
+        sent.getValue("id").jsonPrimitive.content shouldBe "7"
+
+        fun path(face: String) = sent.getValue(face).jsonPrimitive.content
+        listOf("cover", "back", "spine", "cover_large").forEach { face -> File(path(face)).isFile shouldBe true }
+        (path("cover_large") != path("cover")) shouldBe true
+        listOf("back", "spine").forEach { face -> path("${face}_large") shouldBe path(face) }
+        // Shown again, the box is printed from what was kept.
+        rig.art.printBoxes(listOf(okage to "Okage (Europe)"))
+        rig.run()
+        printed().size shouldBe 2
+        fetch.served shouldBe faces.mapValues { 1 }
+        rig.scope.cancel()
+    }
+
+    @Test
+    fun `a guessed country's back and spine are asked only once its cover was had, and then before the zone's`() {
+        val faces = listOf("box-2D", "box-2D-back", "box-2D-side")
+
+        // Okage's and Other's boxes, the table's games 1 and 2, each kept in the one store of the test.
+        fun asked(game: ServerGame, table: Int, regions: List<String>): List<String> {
+            val fetch = FakeFetch(faces.flatMap { face -> regions.map { "ss:58:$table:$face($it)" } }.associateWith { png(60, 80) })
+            val rig =
+                Rig(
+                    textureTable = textures("Okage", "Other"),
+                    titles = "Okage (Europe)\tSCES-50001\nOther (Europe)\tSCES-50002\n",
+                    fetch = fetch,
+                )
+            rig.preferred = Some(PreferredRegion.FRANCE)
+            // Asked twice: France's cover, answered missing, is remembered so.
+            repeat(2) {
+                rig.art.printBoxes(listOf(game to "${game.title} (Europe)"))
+                rig.run()
+            }
+            rig.scope.cancel()
+            return fetch.asked
+        }
+        asked(ServerGame(7, "Okage", ps2, listOf("Europe")), 1, listOf("eu")) shouldBe
+            listOf("ss:58:1:box-2D(fr)", "ss:58:1:box-2D(eu)", "ss:58:1:box-2D-back(eu)", "ss:58:1:box-2D-side(eu)")
+        asked(ServerGame(8, "Other", ps2, listOf("Europe")), 2, listOf("fr", "eu")) shouldBe
+            listOf("ss:58:2:box-2D(fr)", "ss:58:2:box-2D-back(fr)", "ss:58:2:box-2D-side(fr)")
+    }
+
+    @Test
+    fun `a box printed keeps its kept face while a scan before it cannot be had now, and takes that scan once it can`() {
+        val faces = listOf("box-2D", "box-2D-back", "box-2D-side")
+        val okage = ServerGame(7, "Okage", ps2, listOf("Europe"))
+        val fetch = FakeFetch(faces.flatMap { listOf("ss:58:1:$it(us)", "ss:58:1:$it(eu)") }.associateWith { png(60, 80) })
+
+        fun Rig.cover() = signals
+            .filter { it.first == SERVER_ART_SIGNAL }
+            .map { Json.parseToJsonElement(it.second).jsonObject.getValue("cover").jsonPrimitive.content }
+
+        // Printed first from its US scans, the only ones the sources had.
+        val before = Rig(textureTable = "# 2026-10-18\nOkage (Europe)\t1\tus\n", titles = "Okage (Europe)\tSCES-50001\n", fetch = fetch)
+        before.art.printBoxes(listOf(okage to "Okage (Europe)"))
+        before.run()
+        val kept = before.cover().single()
+        before.scope.cancel()
+        // Its European scans come first now; offline, the box keeps what it showed, nothing downloaded.
+        fetch.online = false
+        val after = Rig(textureTable = "# 2026-10-18\nOkage (Europe)\t1\teu us\n", titles = "Okage (Europe)\tSCES-50001\n", fetch = fetch)
+        after.art.printBoxes(listOf(okage to "Okage (Europe)"))
+        after.run()
+        after.cover() shouldBe listOf(kept)
+        fetch.online = true
+        after.art.printBoxes(listOf(okage to "Okage (Europe)"))
+        after.run()
+        (after.cover().last() != kept) shouldBe true
+        fetch.served.getValue("ss:58:1:box-2D(eu)") shouldBe 1
+        after.scope.cancel()
+    }
+
+    /** LaunchBox's box scans of Okage: its European cover, and its American one, of another region than the release's. */
+    private val okageBoxArt = "# 2026-11-23\nOkage\t\tEurope=okage-eu.jpg;North America=okage-na.jpg\t\t\n"
+
+    private val launchBox = "https://images.launchbox-app.com/"
+
+    /** The cover each box was last printed with, by game id. */
+    private fun Rig.covers() = signals
+        .filter { it.first == SERVER_ART_SIGNAL }
+        .map { Json.parseToJsonElement(it.second).jsonObject }
+        .associate { it.getValue("id").jsonPrimitive.content to it.getValue("cover").jsonPrimitive.content }
+
+    @Test
+    fun `a box takes LaunchBox's cover of its own region before ScreenScraper's, and one LaunchBox lacks is printed as before`() {
+        val faces = listOf("box-2D", "box-2D-back", "box-2D-side")
+        val fetch =
+            FakeFetch(
+                faces.flatMap { face -> listOf("ss:58:1:$face(eu)", "ss:58:2:$face(eu)") }.associateWith { png(60, 80) } +
+                    listOf("okage-eu.jpg", "okage-na.jpg").associate { "$launchBox$it" to png(1200, 1600) },
+            )
+        val rig =
+            Rig(
+                textureTable = textures("Okage", "Other"),
+                titles = "Okage (Europe)\tSCES-50001\nOther (Europe)\tSCES-50002\n",
+                boxArt = okageBoxArt,
+                fetch = fetch,
+            )
+        rig.art.printBoxes(listOf(ServerGame(7, "Okage", ps2, listOf("Europe")) to "Okage (Europe)"))
+        rig.run()
+        rig.art.printBoxes(listOf(ServerGame(8, "Other", ps2, listOf("Europe")) to "Other (Europe)"))
+        rig.run()
+        fetch.asked shouldBe
+            listOf("${launchBox}okage-eu.jpg", "ss:58:1:box-2D-back(eu)", "ss:58:1:box-2D-side(eu)") +
+            faces.map { "ss:58:2:$it(eu)" }
+        val okage = Json.parseToJsonElement(rig.signals.first { it.first == SERVER_ART_SIGNAL }.second).jsonObject
+        // LaunchBox's scan is larger than the shelf shows: printed for the shelf and for the close-up.
+        listOf("cover", "cover_large").forEach { face -> File(okage.getValue(face).jsonPrimitive.content).isFile shouldBe true }
+        (okage.getValue("cover_large") != okage.getValue("cover")) shouldBe true
+        rig.scope.cancel()
+    }
+
+    @Test
+    fun `a box keeps the face it showed while LaunchBox's scan before it cannot be had now, and takes it once it can`() {
+        val okage = ServerGame(7, "Okage", ps2, listOf("Europe"))
+        val fetch =
+            FakeFetch(
+                listOf("box-2D", "box-2D-back", "box-2D-side").associate { "ss:58:1:$it(eu)" to png(60, 80) } +
+                    ("${launchBox}okage-eu.jpg" to png(1200, 1600)),
+            )
+
+        fun rig(boxArt: String) =
+            Rig(textureTable = textures("Okage"), titles = "Okage (Europe)\tSCES-50001\n", boxArt = boxArt, fetch = fetch)
+        val before = rig("")
+        before.art.printBoxes(listOf(okage to "Okage (Europe)"))
+        before.run()
+        val kept = before.covers().getValue("7")
+        before.scope.cancel()
+        fetch.online = false
+        val after = rig(okageBoxArt)
+        after.art.printBoxes(listOf(okage to "Okage (Europe)"))
+        after.run()
+        after.covers().getValue("7") shouldBe kept
+        fetch.online = true
+        after.art.printBoxes(listOf(okage to "Okage (Europe)"))
+        after.run()
+        (after.covers().getValue("7") != kept) shouldBe true
+        fetch.served.getValue("${launchBox}okage-eu.jpg") shouldBe 1
+        after.scope.cancel()
+    }
+
+    /** Okage's file arriving from the server, as its download makes it; and as the scan of the console finds it once put in. */
+    private val okageTitles = "Okage (Europe)\tSCES-50001\n"
+    private val arrivingOkage =
+        ListedFile(FileName("Okage (Europe).iso"), uri("content://p/document/Okage (Europe).iso.ready"), None, Some(9))
+    private val okagePutIn =
+        Scan.named(ps2, TitleIndex.parse(okageTitles), arrivingOkage.copy(uri = uri("content://p/document/Okage (Europe).iso")))
+
+    /** A rig whose fetch serves each candidate of [game]'s label, in [preferred]'s order, as an image of its own. */
+    private fun labelRig(
+        fetch: FakeFetch,
+        game: Game = okagePutIn,
+        extract: String = "",
+        textureTable: String = textures("Okage"),
+        preferred: Option<PreferredRegion> = None,
+    ) = Rig(game, extract = extract, textureTable = textureTable, titles = okageTitles, fetch = fetch).also { rig ->
+        rig.preferred = preferred
+        fetch.images =
+            rig.reference
+                .sources(ps2, preferred)
+                .requestFor(game)
+                .toList()
+                .flatMap { request -> request.candidates }
+                .withIndex()
+                .associate { (n, candidate) ->
+                    candidate.identity.value to
+                        scan(diameter = 40, margin = 4, colour = Color.rgb(n % 256, 0, 255))
+                }
+    }
+
+    private val okageOnServer = ServerGame(7, "Okage", ps2, listOf("Europe"))
+
+    private fun Rig.labelsTold() = signals
+        .filter { it.first == SERVER_ART_SIGNAL }
+        .map { Json.parseToJsonElement(it.second).jsonObject }
+        .filter { it.getValue("id").jsonPrimitive.content == "7" }
+        .map { File(it.getValue("label").jsonPrimitive.content) }
+
+    private class LabelAhead(
+        val arriving: ListedFile,
+        val facts: Option<FileFacts>,
+        val putIn: Game,
+        val extract: String = "",
+        val textureTable: String = "",
+        val preferred: Option<PreferredRegion> = None,
+    )
+
+    @Test
+    fun `a server game's label fetched while its file arrives is the very image its games' look then keeps, with no second download`() {
+        val shadowKing =
+            ListedFile(FileName("Shadow King (Europe).iso"), uri("content://p/document/Shadow King (Europe).iso.ready"), None, Some(9))
+        val serial = FileFacts.Serial("SCES_500.01")
+        val shadowKingPutIn =
+            Scan.named(
+                ps2,
+                TitleIndex.parse(okageTitles),
+                shadowKing.copy(uri = uri("content://p/document/Shadow King (Europe).iso")),
+                Some(serial),
+            )
+        listOf(
+            // By its file's name.
+            LabelAhead(arrivingOkage, None, okagePutIn, textureTable = textures("Okage")),
+            // By its disc's serial, as the scan will, whatever its file's name.
+            LabelAhead(shadowKing, Some(serial), shadowKingPutIn, textureTable = textures("Okage")),
+            // A European game, in the region the player prefers, of two sources.
+            LabelAhead(
+                arrivingOkage,
+                None,
+                okagePutIn,
+                extract = extractOf(ExtractGame("Okage", emptySet(), listOf("Europe=eu.png", "USA=na.png"))),
+                textureTable = "# 2026-10-18\nOkage (Europe)\t1\teu us\n",
+                preferred = Some(PreferredRegion.FRANCE),
+            ),
+        ).forEach { case ->
+            context.filesDir.listFiles().orEmpty().forEach { it.deleteRecursively() }
+            val fetch = FakeFetch(emptyMap())
+            val rig = labelRig(fetch, case.putIn, case.extract, case.textureTable, case.preferred)
+            rig.art.labelAhead(okageOnServer, case.arriving, case.facts)
+            rig.run()
+            val told = rig.labelsTold().single()
+            // Asked again, as its box comes near on the shelf: told again, nothing downloaded.
+            rig.art.labelAhead(okageOnServer, case.arriving, case.facts)
+            rig.run()
+            rig.labelsTold() shouldBe listOf(told, told)
+            rig.art.lookForArt()
+            rig.run()
+            // The medium dropping into the games shows the very label the games then show.
+            fetch.asked.first() shouldBe
+                rig.reference.sources(ps2, case.preferred).requestFor(case.putIn).shouldBeSome().candidates.first().identity.value
+            rig.store.stored(case.putIn.id).shouldBeSome().file.readBytes() shouldBe told.readBytes()
+            fetch.served.values.sum() shouldBe 1
+            rig.scope.cancel()
+        }
+    }
+
+    @Test
+    fun `a server game's label identified by what its whole file holds replaces the one by its name still under way`() {
+        val titles = okageTitles + "Shadow King (Europe)\tSCES-50002\n"
+        val arriving =
+            ListedFile(FileName("Shadow King (Europe).iso"), uri("content://p/document/Shadow King (Europe).iso.ready"), None, Some(9))
+        val serial = FileFacts.Serial("SCES_500.01")
+        val putIn =
+            Scan.named(
+                ps2,
+                TitleIndex.parse(titles),
+                arriving.copy(uri = uri("content://p/document/Shadow King (Europe).iso")),
+                Some(serial),
+            )
+        val served = FakeFetch(emptyMap())
+        val byName = CompletableDeferred<Unit>()
+        val fetch =
+            Fetch { candidate, progress, image ->
+                if (candidate.identity.value.startsWith("ss:58:2:")) byName.await()
+                served.get(candidate, progress, image)
+            }
+        val rig = Rig(putIn, textureTable = textures("Okage", "Shadow King"), titles = titles, fetch = fetch)
+        val sources = rig.reference.sources(ps2, None)
+        val named = Scan.named(ps2, TitleIndex.parse(titles), arriving)
+        served.images =
+            listOf(putIn to Color.RED, named to Color.BLUE)
+                .flatMap { (game, colour) ->
+                    sources.requestFor(game).shouldBeSome().candidates.map {
+                        it.identity.value to
+                            scan(diameter = 40, margin = 4, colour = colour)
+                    }
+                }.toMap()
+        rig.art.labelAhead(okageOnServer, arriving, None)
+        rig.run()
+        rig.art.labelAhead(okageOnServer, arriving, Some(serial))
+        rig.run()
+        byName.complete(Unit)
+        rig.run()
+        val told = rig.labelsTold().single()
+        rig.art.lookForArt()
+        rig.run()
+        rig.store.stored(putIn.id).shouldBeSome().file.readBytes() shouldBe told.readBytes()
+        served.served.keys.none { it.startsWith("ss:58:2:") } shouldBe true
+        rig.scope.cancel()
+    }
+
+    @Test
+    fun `a server game's whole file that tells nothing more than its name leaves the label ahead under way alone`() {
+        val served = FakeFetch(emptyMap())
+        val gate = CompletableDeferred<Unit>()
+        var started = 0
+        val fetch =
+            Fetch { candidate, progress, image ->
+                started++
+                gate.await()
+                served.get(candidate, progress, image)
+            }
+        val rig = Rig(okagePutIn, textureTable = textures("Okage"), titles = okageTitles, fetch = fetch)
+        served.images =
+            rig.reference
+                .sources(ps2, None)
+                .requestFor(okagePutIn)
+                .shouldBeSome()
+                .candidates
+                .associate { it.identity.value to scan(diameter = 40, margin = 4) }
+        rig.art.labelAhead(okageOnServer, arrivingOkage, None)
+        rig.run()
+        rig.art.labelAhead(okageOnServer, arrivingOkage, Some(FileFacts.Silent))
+        rig.run()
+        gate.complete(Unit)
+        rig.run()
+        started shouldBe 1
+        rig.labelsTold().size shouldBe 1
+        rig.scope.cancel()
+    }
+
+    @Test
+    fun `a server game's label not downloaded for want of a network is not given up, and found once the game is in its games`() {
+        val fetch = FakeFetch(emptyMap())
+        val rig = labelRig(fetch)
+        fetch.online = false
+        rig.art.labelAhead(okageOnServer, arrivingOkage, None)
+        rig.run()
+        rig.labelsTold() shouldBe emptyList()
+        rig.reference.sources(ps2, None).requestFor(okagePutIn).shouldBeSome().candidates.forEach {
+            rig.store.isMissing(it, version) shouldBe false
+        }
+        fetch.online = true
+        rig.art.lookForArt()
+        rig.run()
+        rig.store.stored(okagePutIn.id).shouldBeSome()
+        rig.scope.cancel()
+    }
 
     @Test
     fun `INV-17 background and chooser downloads share one ScreenScraper gate and its quota closure`() {

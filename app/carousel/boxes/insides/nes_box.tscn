@@ -1,0 +1,66 @@
+[gd_scene format=4]
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_daxne"]
+_surfaces = [{
+"aabb": AABB(-0.66629, 0.92179, -0.12629001, 1.33258, 1e-05, 0.25258002),
+"attribute_data": PackedByteArray("AAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAA"),
+"format": 34359742495,
+"index_count": 12,
+"index_data": PackedByteArray("AAABAAIAAAACAAMAAAADAAQAAAAEAAEA"),
+"name": "shade",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 5,
+"vertex_data": PackedByteArray("AAAAAG76az8AAAAA+5Eqv276az8rUgG++5EqP276az8rUgG++5EqP276az8rUgE++5Eqv276az8rUgE+/3///////7//f///////v/9///////+//3///////7//f///////vw==")
+}, {
+"aabb": AABB(-0.55, 0.92228997, -0.11429001, 1.1, 1e-05, 0.016000003),
+"attribute_data": PackedByteArray("AAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAA"),
+"format": 34359742495,
+"index_count": 12,
+"index_data": PackedByteArray("AAABAAIAAAACAAMAAAADAAQAAAAEAAEA"),
+"name": "paper",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 5,
+"vertex_data": PackedByteArray("AAAAADIbbD+Urtm9zcwMvzIbbD/hEOq9zcwMPzIbbD/hEOq9zcwMPzIbbD9FTMm9zcwMvzIbbD9FTMm9/3///////7//f///////v/9///////+//3///////7//f///////vw==")
+}]
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_p7hpk"]
+_surfaces = [{
+"aabb": AABB(-0.60599995, 0.92228997, -0.108, 1.2119999, 1e-05, 0.216),
+"attribute_data": PackedByteArray("AAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAA"),
+"format": 34359742495,
+"index_count": 48,
+"index_data": PackedByteArray("AAABAAIAAAACAAMAAAADAAQAAAAEAAEABQAGAAcABQAHAAgABQAIAAkABQAJAAYACgALAAwACgAMAA0ACgANAA4ACgAOAAsADwAQABEADwARABIADwASABMADwATABAA"),
+"name": "sleeve",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 20,
+"vertex_data": PackedByteArray("AAAAADIbbD89Cte90CIbvzIbbD8bL9290CIbPzIbbD8bL9290CIbPzIbbD9g5dC90CIbvzIbbD9g5dC9AAAAADIbbD89Ctc90CIbvzIbbD9g5dA90CIbPzIbbD9g5dA90CIbPzIbbD8bL9090CIbvzIbbD8bL909Nl4avzIbbD8AAAAA0CIbvzIbbD9g5dC9mZkZvzIbbD9g5dC9mZkZvzIbbD9g5dA90CIbvzIbbD9g5dA9NV4aPzIbbD8AAAAAmZkZPzIbbD9g5dC90CIbPzIbbD9g5dC90CIbPzIbbD9g5dA9mZkZPzIbbD9g5dA9/3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////vw==")
+}]
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_8kamr"]
+_surfaces = [{
+"aabb": AABB(-0.65999997, -0.0005, 0, 1.3199999, 1e-05, 0.24),
+"attribute_data": PackedByteArray("AAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAAAAAA/wAAAAAAAAAA"),
+"format": 34359742495,
+"index_count": 12,
+"index_data": PackedByteArray("AAACAAEAAAADAAIAAAAEAAMAAAABAAQA"),
+"name": "board",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 5,
+"vertex_data": PackedByteArray("AAAAAG8SA7qPwvU9wvUov28SA7oAAAAAwvUoP28SA7oAAAAAwvUoP28SA7qPwnU+wvUov28SA7qPwnU+/38AAP///7//fwAA////v/9/AAD///+//38AAP///7//fwAA////vw==")
+}]
+
+[node name="NesBoxInside" type="Node3D" unique_id=826803468]
+
+[node name="Body" type="MeshInstance3D" parent="." unique_id=525019102]
+mesh = SubResource("ArrayMesh_daxne")
+
+[node name="BodySeat" type="MeshInstance3D" parent="." unique_id=38311276]
+mesh = SubResource("ArrayMesh_p7hpk")
+metadata/normal = Vector3(0, 1, 0)
+
+[node name="Lid" type="MeshInstance3D" parent="." unique_id=1408325956]
+mesh = SubResource("ArrayMesh_8kamr")

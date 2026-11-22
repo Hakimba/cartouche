@@ -4,6 +4,7 @@ package app.cartouche.core.library
 import app.cartouche.core.files.FileFacts
 import arrow.core.Option
 import arrow.core.Some
+import arrow.core.filterIsInstance
 import arrow.core.filterOption
 import arrow.core.firstOrNone
 import arrow.core.getOrElse
@@ -69,6 +70,25 @@ public class TitleIndex private constructor(
      */
     public fun identifyByName(text: String, name: GameName = GameName.parse(text)): Option<Identification> =
         byText.getOrNone(text).fold({ judge(name) }) { Some(disc(it)) }
+
+    /**
+     * The disc a file named [text] is when its name is all that is known of it, as of a game server's file: the one
+     * [identifyByName] finds, or, for a release, the one disc its serials name, as that disc's own content would tell
+     * ([identifyByContent]).
+     */
+    public fun discNamed(text: String): Option<Identification.Disc> {
+        val name = GameName.parse(text)
+        return identifyByName(text, name).flatMap { known ->
+            when (known) {
+                is Identification.Disc -> Some(known)
+                is Identification.Release ->
+                    known.serials
+                        .firstOrNone()
+                        .flatMap { identifyByContent(FileFacts.Serial(it), name) }
+                        .filterIsInstance<Identification.Disc>()
+            }
+        }
+    }
 
     /**
      * The disc or cartridge that [facts] name, whatever [file]'s name says. Versions sharing them are

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name NoConsole
 extends Page
-## Nothing set up yet: one thing to do, add a console. Y opens the settings, as on the consoles
-## screen. It answers `add` or `settings`.
+## Nothing set up yet: one thing to do, add a console, by the form or from the RomM server's consoles. Y opens the
+## settings, as on the consoles screen. It answers `add`, `server` or `settings`.
 
 @onready var _add: Button = %Add
 
@@ -25,3 +25,8 @@ func _open(_request: Variant) -> void:
 func _on_add_pressed() -> void:
 	Sounds.play(SoundEffects.Cue.SELECT)
 	done.emit(&"add")
+
+
+## Silent: the way up to the server's consoles plays its own sound.
+func _on_server_pressed() -> void:
+	done.emit(&"server")

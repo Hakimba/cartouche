@@ -209,6 +209,8 @@ func test_inv_20_on_every_screen_where_something_is_chosen_exactly_one_control_o
 	await Fixtures.joypad(self, JOY_BUTTON_A)
 	await Fixtures.resume(self)
 	await Fixtures.wander(self, carousel, "NoConsole", random)
+	# Up to its first button, "Add a console", from wherever the wander left the focus.
+	await Fixtures.action(self, &"ui_up")
 	await Fixtures.joypad(self, JOY_BUTTON_A)
 	await Fixtures.wander(self, carousel, "AddConsole", random)
 	# Back from the form, the focus is on the button that opened it.

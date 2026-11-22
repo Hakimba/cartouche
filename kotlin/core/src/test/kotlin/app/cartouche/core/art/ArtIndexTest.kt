@@ -299,13 +299,25 @@ class ArtIndexTest {
     fun `every shipped extract is dated and reads whole`() {
         val extracts = Shipped.lists("art")
         extracts.keys shouldContainAll listOf(PlatformId("ps2"), PlatformId("gba"))
-        extracts.values.forEach { text ->
-            val index = ArtIndex.parse(text)
+        // A box extract's platforms are the art extracts'.
+        Shipped.lists("box_art").keys shouldBe extracts.keys
+        val read =
+            extracts.values.map { it to ArtIndex.parse(it) } + Shipped.lists("box_art").values.map { it to BoxExtract(Some(it)).index }
+        read.forEach { (text, index) ->
             index.version shouldBe Some(ArtVersion(text.lines().first().removePrefix("# ")))
             index.size shouldBe text.lines().count { it.isNotBlank() && !it.startsWith("#") }
             // The smallest complete extract, the GameCube's, has about 800 games: the floor only catches a truncated file.
             index.size shouldBeGreaterThan 500
         }
+    }
+
+    @Test
+    fun `an extract of several fields gives each field's scans of the one game matched, and skips a line of another count`() {
+        val index = ArtIndex.parse("# 2026-11-23\nOkage\t\tEurope=c.jpg\t\tJapan=s.jpg\nOther\t\tEurope=o.jpg\n", 3)
+        index.size shouldBe 1
+        (0..3).map { files(index.scansOf("Okage", listOf("Europe"), it)) } shouldBe
+            listOf(listOf("c.jpg"), emptyList(), listOf("s.jpg"), emptyList())
+        index.scansOf("Other", emptyList(), 0).shouldBeEmpty()
     }
 
     private val umbrellas = listOf("North America", "Europe", "Japan")

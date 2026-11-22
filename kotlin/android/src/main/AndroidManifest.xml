@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Stops an emulator left in the background so it loads the new game (effective up to Android 13,
          see Launcher.stopBackgroundInstance). -->
@@ -13,6 +14,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- A game downloads from the player's server while an emulator has the screen (TransferService). Android 13 and
+         later show its notification only once the player allows notifications; the download runs either way. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Emulators all have a launcher entry, which is all the package visibility Cartouche needs to
          tell whether one is installed. -->
     <queries>
@@ -22,7 +29,16 @@
         </intent>
     </queries>
 
-    <application>
+    <!-- Plain http for the game server only (cartouche_network_security); its token never leaves the device
+         (cartouche_data_extraction). -->
+    <application
+        android:dataExtractionRules="@xml/cartouche_data_extraction"
+        android:networkSecurityConfig="@xml/cartouche_network_security"
+        tools:targetApi="31">
+        <service
+            android:name="app.cartouche.android.server.TransferService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <meta-data
             android:name="org.godotengine.plugin.v2.${godotPluginName}"
             android:value="app.cartouche.android.CartouchePlugin" />

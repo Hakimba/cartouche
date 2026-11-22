@@ -117,6 +117,10 @@ class Backing:
 		RenderingServer.canvas_item_set_transform(_item, Transform2D(0.0, quad.position))
 		RenderingServer.canvas_item_add_rect(_item, Rect2(Vector2.ZERO, quad.size), Color.WHITE)
 
+	## Drawn [param alpha] opaque, under what its owner's opacity already is.
+	func fade(alpha: float) -> void:
+		RenderingServer.canvas_item_set_modulate(_item, Color(1.0, 1.0, 1.0, alpha))
+
 	## Draws nothing until placed again.
 	func clear() -> void:
 		_placed = false

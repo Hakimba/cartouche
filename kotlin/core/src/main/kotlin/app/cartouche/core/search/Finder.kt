@@ -11,8 +11,8 @@ import arrow.core.firstOrNone
 import arrow.core.getOrElse
 import arrow.core.getOrNone
 
-/** How the index orders a shelf: by the letters of its titles, or by region. */
-public enum class Order { TITLE, REGION }
+/** How the index orders a shelf: by the letters of its titles, by region, or by state (what the device holds of it). */
+public enum class Order { TITLE, REGION, STATE }
 
 /** The shown games from position [start] on that share a [label]: a letter, [TitleLetter.OTHERS], a region. */
 public data class Group(public val label: String, public val start: Int)
@@ -32,11 +32,14 @@ public data class View(public val games: List<Int>, public val groups: List<Grou
  * is made. Total; what it found for the words typed lately is kept to answer the next keys sooner, which changes no
  * answer.
  */
-public class Finder private constructor(private val titles: List<Title>) {
+public class Finder private constructor(private val titles: List<Title>, private val states: List<String>) {
     /** How many games the shelf has. */
     public val size: Int get() = titles.size
 
-    private class Title(val words: List<Word>, val letter: Char, val region: String)
+    private class Title(val words: List<Word>, val letter: Char, val region: String, val state: String)
+
+    /** A game searched: its [title], the one shown ([shown]), its [regions] and its [state] among the finder's. */
+    public data class Entry(val title: String, val shown: String, val regions: List<String>, val state: String = "")
 
     @Volatile private var recent: Map<String, View> = emptyMap()
 
@@ -52,16 +55,23 @@ public class Finder private constructor(private val titles: List<Title>) {
         View(regions, groups(regions.map { titles[it].region }), emptyMap())
     }
 
+    private val byState: View by lazy {
+        val found = states.flatMap { state -> titles.indices.filter { titles[it].state == state } }
+        View(found, groups(found.map { titles[it].state }), emptyMap())
+    }
+
     /**
      * The whole shelf, in [order], with its groups. By title (the shelf's order: titles that start
      * with a digit or a sign before the A, other scripts after the Z, both under
      * [TitleLetter.OTHERS]), the keys are those a search could start with; a letter brings the
      * carousel to its first game, or to the next letter's, or round to the first game; a digit, to
-     * the first game under [TitleLetter.OTHERS]. By region, no key: nothing is typed.
+     * the first game under [TitleLetter.OTHERS]. By region or by state (in the finder's order of states), no key:
+     * nothing is typed.
      */
     public fun index(order: Order): View = when (order) {
         Order.TITLE -> byTitle
         Order.REGION -> byRegion
+        Order.STATE -> byState
     }
 
     /**
@@ -124,10 +134,19 @@ public class Finder private constructor(private val titles: List<Title>) {
         private const val KEY_CODES = 128
 
         /** The finder of [games], in their shelf's order. */
-        public fun of(games: List<Game>): Finder = Finder(
-            games.map { game ->
-                Title(Words.of(game.shownTitle), TitleLetter.of(game.title), Regions.umbrellaOf(game.regions).getOrElse { WORLD })
+        public fun of(games: List<Game>): Finder = of(games.map { Entry(it.title, it.shownTitle, it.regions) })
+
+        /** The finder of [entries], in their shelf's order, its index by state in the order of [states]. */
+        public fun of(entries: List<Entry>, states: List<String> = emptyList()): Finder = Finder(
+            entries.map { entry ->
+                Title(
+                    Words.of(entry.shown),
+                    TitleLetter.of(entry.title),
+                    Regions.umbrellaOf(entry.regions).getOrElse { WORLD },
+                    entry.state,
+                )
             },
+            states,
         )
 
         private fun letterStart(groups: List<Group>, key: Char): Int {

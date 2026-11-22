@@ -56,3 +56,14 @@ func test_a_faded_hint_takes_no_tap() -> void:
 		await await_idle_frame()
 	assert_bool(carousel.is_shown()).is_true()
 	assert_object(Fixtures.shown_screen(carousel)).is_null()
+
+
+func test_the_chip_by_the_clock_tapped_on_the_games_screen_goes_up_to_the_shelf_of_boxes() -> void:
+	var carousel := await Fixtures.shown(self, Fixtures.past_first_launch(self, {"ps2": 3}))
+	await Fixtures.press_to(self, carousel, JOY_BUTTON_A, Carousel.Screen.GAMES)
+	await Fixtures.settled(self, carousel)
+	var chip: Control = carousel.get_node("%ShelfChip")
+	assert_bool(chip.is_visible_in_tree()).is_true()
+	await Fixtures.touch(self, [_centre(chip)])
+	await Fixtures.on_screen(self, carousel, Carousel.Screen.SHELF)
+	assert_bool(chip.is_visible_in_tree()).is_false()

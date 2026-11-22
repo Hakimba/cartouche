@@ -121,8 +121,8 @@ class ReferenceTest {
     /** What is asked of a platform, and the tables it reads. */
     private enum class Ask(val reads: Set<Table>) {
         TITLES(setOf(Table.TITLES, Table.PRINTS)),
-        SOURCES(setOf(Table.ART, Table.TEXTURES)),
-        VERSION(setOf(Table.ART, Table.TEXTURES)),
+        SOURCES(setOf(Table.ART, Table.TEXTURES, Table.BOX_ART)),
+        VERSION(setOf(Table.ART, Table.TEXTURES, Table.BOX_ART)),
         ;
 
         fun of(reference: Reference, platform: PlatformId): Any = when (this) {

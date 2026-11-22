@@ -52,6 +52,11 @@ var _kind := LabelKind.NONE
 var _blur := 0.0
 
 
+## The seed of the made-up artwork of [param title] (`demo_label.gdshader`): the same for its label and its box.
+static func demo_seed(title: String) -> float:
+	return fposmod(title.hash() / 1000.0, 1.0)
+
+
 func _init(model: PackedScene) -> void:
 	alive += 1
 	instance = model.instantiate()
@@ -137,7 +142,7 @@ func draw_label(title: String, look: ShelfRow.LabelLook) -> void:
 		if not _demo_art:
 			_demo_art = ShaderMaterial.new()
 			_demo_art.shader = _DEMO_ART
-		_demo_art.set_shader_parameter(&"seed", fposmod(title.hash() / 1000.0, 1.0))
+		_demo_art.set_shader_parameter(&"seed", demo_seed(title))
 		_background.material = _demo_art
 	else:
 		_background.material = null

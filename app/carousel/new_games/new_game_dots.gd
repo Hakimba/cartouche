@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name NewGameDots
 extends Control
-## A small glowing dot over each game of the row not seen yet ([NewGames]), breathing slowly: it comes in a moment after
-## the game is known to be new, and goes out once the user has left the game. It follows each game's place and size on
-## the screen and fades with it; as the app rests ([Resting]), it stops breathing.
+## A small glowing dot over each game of a row not seen yet, breathing slowly: over the games row's new games
+## ([NewGames]), or over the shelf's boxes of the server's ([NewServerGames]). It comes in a moment after the game is
+## known to be new, and goes out once the user has left the game. It follows each game's place and size on the screen
+## and fades with it; as the app rests ([Resting]), it stops breathing.
 
 const SIZE_PX := 14.0
 const GLOW_PX := 16.0
@@ -26,8 +27,8 @@ static var _shine := _radial([0.0, 0.85, 1.0], [Color.WHITE, Color(Color.WHITE, 
 static var _glow := _radial([0.0, 0.25, 0.5, 0.75, 1.0],
 	[Color.WHITE, Color(Color.WHITE, 0.5625), Color(Color.WHITE, 0.25), Color(Color.WHITE, 0.0625), Color(Color.WHITE, 0.0)])
 
-var row: ShelfRow
-var new_games: NewGames
+var row: SearchedRow
+var new_games: NewMarks
 ## How fast it breathes, from 1 down to 0, still ([Resting]).
 var pace := 1.0
 var _clock_s := 0.0
@@ -35,7 +36,7 @@ var _breath_s := 0.0
 ## When each game drawn new was first drawn so (s of [member _clock_s]); how strong the dot of each one left still is.
 var _since: Dictionary[String, float] = {}
 var _out: Dictionary[String, float] = {}
-var _drawn: Array[ShelfRow.Drawn] = []
+var _drawn: Array[SearchedRow.Drawn] = []
 
 
 func _ready() -> void:
@@ -57,18 +58,18 @@ func _process(delta: float) -> void:
 	if not new_games.has_new() and _out.is_empty():
 		_since.clear()
 	elif row.is_visible_in_tree():
-		_drawn = row.drawn(func(id: String) -> bool: return new_games.is_new(id) or _since.has(id) or _out.has(id))
+		_drawn = row.drawn(func(key: String) -> bool: return new_games.is_new(key) or _since.has(key) or _out.has(key))
 	var changing := not _out.is_empty()
 	for drawn in _drawn:
-		var id := drawn.game.id
-		if new_games.is_new(id):
-			_out.erase(id)
-			if not _since.has(id):
-				_since[id] = _clock_s
-			changing = changing or _clock_s - _since[id] < IN_AFTER_S + IN_S
-		elif _since.has(id):
-			_out[id] = _strength(id)
-			_since.erase(id)
+		var key := drawn.key
+		if new_games.is_new(key):
+			_out.erase(key)
+			if not _since.has(key):
+				_since[key] = _clock_s
+			changing = changing or _clock_s - _since[key] < IN_AFTER_S + IN_S
+		elif _since.has(key):
+			_out[key] = _strength(key)
+			_since.erase(key)
 			changing = true
 	if not _drawn.is_empty() and (pace > 0.0 or changing):
 		_breath_s += delta * pace
@@ -88,7 +89,7 @@ func _draw() -> void:
 		return
 	var breath := sin(TAU * _breath_s / PERIOD_S)
 	for drawn in _drawn:
-		var strength := _strength(drawn.game.id) * drawn.presence
+		var strength := _strength(drawn.key) * drawn.presence
 		if strength <= 0.01:
 			continue
 		var k := drawn.height / tallest

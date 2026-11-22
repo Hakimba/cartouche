@@ -34,6 +34,20 @@ static func past_first_launch(suite: GdUnitTestSuite, consoles: Dictionary[Strin
 	return made
 
 
+## A carousel on [param device] (a PS2 and a GameCube library by default, whose games the demo server holds too),
+## gone up from the first console's games to the shelf of their boxes, the climb over.
+static func on_shelf(suite: GdUnitTestSuite, device: NewDevice = null) -> Carousel:
+	if device == null:
+		device = past_first_launch(suite, {"ps2": 3, "gc": 2})
+	var carousel := fresh_carousel(suite, device)
+	await wait(suite, func() -> bool: return alive(carousel))
+	await joypad(suite, JOY_BUTTON_A)
+	await on_screen(suite, carousel, Carousel.Screen.GAMES)
+	await with_r1(suite, JOY_BUTTON_DPAD_UP)
+	await wait(suite, func() -> bool: return carousel.screen() == Carousel.Screen.SHELF and not carousel._climb.is_moving())
+	return carousel
+
+
 ## Once the consoles and the ring putting the consoles in order have stopped moving: the
 ## selected console's shelf is shown behind.
 static func settled_consoles(suite: GdUnitTestSuite, carousel: Carousel) -> void:
@@ -162,6 +176,19 @@ static func until(suite: GdUnitTestSuite, condition: Callable) -> bool:
 	return condition.call()
 
 
+## [method until] for what a worker thread reads, in the machine's time while a headless run's frames go faster:
+## twelve seconds at most of both the game's time and the machine's.
+static func until_read(suite: GdUnitTestSuite, condition: Callable) -> bool:
+	var waited := 0.0
+	var end := Time.get_ticks_msec() + 12000
+	while waited < 12.0 or Time.get_ticks_msec() < end:
+		if condition.call():
+			return true
+		await suite.await_idle_frame()
+		waited += suite.get_process_delta_time()
+	return condition.call()
+
+
 ## Forty moves drawn by [param random] on [param carousel]'s screen [param screen_name], once it
 ## shows and nothing of the carousel shows over it (the page is one the under-page oracle evaluates): after each,
 ## exactly one control of that screen has the focus, visible and whole in view (INV-20).
@@ -185,7 +212,8 @@ static func wander(suite: GdUnitTestSuite, carousel: Carousel, screen_name: Stri
 
 ## Whether a person can act on [param carousel] now (INV-20): the focus is on a control seen (no ancestor fully
 ## faded) that takes presses, inside the screen in front when one shows, and the screen holding no press;
-## or no screen is in front and the carousel, shown, no game in the air and processing, or its ring takes the presses.
+## or no screen is in front and the carousel, shown, no game in the air nor being put in and processing, or its ring
+## takes the presses.
 static func alive(carousel: Carousel) -> bool:
 	if not (carousel.get_node("Backdrop") as CanvasLayer).visible:
 		return false
@@ -193,8 +221,9 @@ static func alive(carousel: Carousel) -> bool:
 	var focused := carousel.get_viewport().gui_get_focus_owner()
 	if focused != null and focused.is_visible_in_tree() and focused.can_process() and ScreenAgreement.seen(focused):
 		return screen == null or (screen.is_ancestor_of(focused) and not screen.call(&"holds_presses"))
-	return screen == null and ((carousel.is_shown() and not carousel._toss.is_busy() and carousel.is_visible_in_tree()
-		and carousel.can_process()) or carousel._order.is_open())
+	return screen == null and ((carousel.is_shown() and not carousel._toss.is_busy() and not carousel._put_in.is_busy()
+		and not carousel._close_up.is_moving() and not carousel._ring_climb.is_moving() and not carousel._loot.is_playing()
+		and carousel.is_visible_in_tree() and carousel.can_process()) or carousel._order.is_open())
 
 
 ## What [param carousel] still draws of its own screens while a page is in front of it and settled (INV-20): the rail (any
@@ -266,6 +295,20 @@ static func joypad(suite: GdUnitTestSuite, button: JoyButton) -> void:
 	var event := InputEventJoypadButton.new()
 	event.button_index = button
 	await _press(suite, event)
+
+
+## Joypad [param button] pressed while R1 is held, as the shelf of boxes is gone up to (up) and left (down).
+static func with_r1(suite: GdUnitTestSuite, button: JoyButton) -> void:
+	await hold_r1(suite)
+	await joypad(suite, button)
+	await hold_r1(suite, false)
+
+
+## R1 held down, or let go when not [param pressed]; returns a frame on.
+static func hold_r1(suite: GdUnitTestSuite, pressed := true) -> void:
+	var held := InputEventJoypadButton.new()
+	held.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	await _send(suite, held, pressed)
 
 
 ## A press of [param name], through the whole input path (focus navigation included).
@@ -385,6 +428,9 @@ class NewDevice extends CarouselFixtures.Scripted:
 	## The backdrop and whether its pixel veil moves, as the plugin reads them at start: a fresh install's by default.
 	var chosen_backdrop := &"light"
 	var pixel_veil := true
+	## The two settings of the server's games, as stored.
+	var notifications := true
+	var after_download := &"wait"
 	## The regions the plugin takes, as the settings send them.
 	var preferred_regions := PackedStringArray(["Europe", "North America", "Japan"])
 	## The language stored (empty: the device's) and those the plugin takes, as the settings send them.
@@ -424,6 +470,8 @@ class NewDevice extends CarouselFixtures.Scripted:
 	## `{"region", "source", "source_name", "path"?}`.
 	var variants: Array[Dictionary] = []
 	var art_focus_calls: Array[PackedStringArray] = []
+	## The boxes whose pictures were asked for, each ask's games as `platform/id`.
+	var server_art_calls: Array[PackedStringArray] = []
 	## The images chosen for a label, in order, each as `source/region`.
 	var chosen_labels: Array[String] = []
 	## The picture of the user's own [method pick_label_picture] answers with: this size, drawn in
@@ -455,6 +503,7 @@ class NewDevice extends CarouselFixtures.Scripted:
 	var _revision := 0
 
 	func _init() -> void:
+		super()
 		catalog = AndroidServices.CatalogSummary.new(DesktopPlugin.demo("catalog"))
 
 	func _ready() -> void:
@@ -466,8 +515,11 @@ class NewDevice extends CarouselFixtures.Scripted:
 	## A frame after it is asked for, as the plugin answers: after the scene's first frame.
 	func settings() -> AndroidServices.SettingsAnswer:
 		await _frames(1)
+		# The desktop stand-in puts a download in by itself as the plugin does, by the stored setting.
+		_plugin.call(&"saveSetting", 0, "after_download", String(after_download))
 		var answer := {"ok": true, "first_launch": first_launch, "games_float": games_float, "pixel_veil": pixel_veil,
-			"games_in_line": games_in_line, "preferred_regions": preferred_regions, "languages": languages}
+			"games_in_line": games_in_line, "preferred_regions": preferred_regions, "languages": languages,
+			"notifications": notifications, "after_download": after_download}
 		if button_style:
 			answer["button_style"] = button_style
 		if preferred_region:
@@ -497,6 +549,16 @@ class NewDevice extends CarouselFixtures.Scripted:
 	func curtain_allowed() -> bool:
 		return curtain
 
+	## The made-up server's consoles, those of [member consoles] on the device.
+	func server_consoles() -> AndroidServices.ServerConsoles:
+		var answer := await super()
+		for console in answer.consoles:
+			if console.has_platform_id and console.platform_id in consoles:
+				console.stands = &"on_device"
+			elif console.stands == &"on_device":
+				console.stands = &"addable"
+		return answer
+
 	func request_curtain_permission() -> AndroidServices.Result:
 		setting_opened = true
 		return AndroidServices.Result.new(await _answer(Request.CURTAIN))
@@ -520,7 +582,7 @@ class NewDevice extends CarouselFixtures.Scripted:
 		placed.append([platform_id, gap])
 		var others := Array(order).filter(func(id: String) -> bool: return id != platform_id)
 		var answer := {"ok": true}
-		if consoles.get(platform_id, 0) == 0:
+		if platform_id not in consoles:
 			answer = {"ok": false, "code": "not_in_library", "detail": "No console %s in the library to place" % platform_id}
 		elif gap < 0 or gap > others.size():
 			answer = {"ok": false, "code": "gap_out_of_range", "detail": "No gap %d among %d other consoles" % [gap, others.size()]}
@@ -603,6 +665,12 @@ class NewDevice extends CarouselFixtures.Scripted:
 		for selected in games_on_screen:
 			ids.append(selected.id)
 		art_focus_calls.append(ids)
+
+	func server_art(boxes: Array[AndroidServices.ServerGame]) -> void:
+		var keys := PackedStringArray()
+		for game in boxes:
+			keys.append("%s/%d" % [game.platform_id, game.id])
+		server_art_calls.append(keys)
 
 	func select_game(_game: AndroidServices.Game) -> AndroidServices.Result:
 		return AndroidServices.Result.new({"ok": true})
@@ -756,8 +824,8 @@ class NewDevice extends CarouselFixtures.Scripted:
 					game["original_title"] = game["title"]
 					game["title"] = names[id]
 				listed.append(game)
-			if not indices.is_empty():
-				shelves.append({"platform_id": platform_id, "game_indexes": indices, "selected": 0})
+			# A console set up stands on the ring with no game too, as the core has it.
+			shelves.append({"platform_id": platform_id, "game_indexes": indices, "selected": 0})
 		var made := {"setups": sent, "games": listed, "shelves": shelves, "selected_shelf": 0, "console_variants": console_variants}
 		_sent = JSON.stringify(made)
 		return made

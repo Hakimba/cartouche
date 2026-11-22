@@ -7,6 +7,7 @@ import app.cartouche.core.library.Game
 import app.cartouche.core.library.GameId
 import app.cartouche.core.library.LabelChoice
 import app.cartouche.core.library.LabelRegion
+import app.cartouche.core.library.TitleIndex
 import app.cartouche.core.library.game
 import app.cartouche.core.platforms.ArtKind
 import app.cartouche.core.platforms.Catalog
@@ -24,6 +25,7 @@ import arrow.core.None
 import arrow.core.Option
 import arrow.core.Some
 import arrow.core.getOrNone
+import arrow.core.nonEmptyListOf
 import io.kotest.assertions.arrow.core.shouldBeNone
 import io.kotest.assertions.arrow.core.shouldBeSome
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -44,6 +46,7 @@ import io.kotest.property.arbitrary.set
 import io.kotest.property.checkAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
+import io.kotest.matchers.maps.shouldBeEmpty as mapShouldBeEmpty
 
 class ArtSourcesTest {
     private val index = ArtIndex.parse(extract(listOf(ExtractGame("Okage", emptySet(), listOf("USA=na.png", "Japan=jp.png")))))
@@ -64,7 +67,8 @@ class ArtSourcesTest {
         index: ArtIndex = this.index,
         bySerial: Option<SerialScans> = None,
         textures: TextureTable = TextureTable.EMPTY,
-    ) = ArtSources(kind, PS2_MEDIA, index, bySerial, textures)
+        boxes: BoxExtract = BoxExtract(None),
+    ) = ArtSources(kind, PS2_MEDIA, index, bySerial, textures, boxes)
 
     /** A candidate as the tests name it: a scan's file, a texture's identity. */
     private fun names(candidates: List<Candidate>) = candidates.map { it.identity.value.substringAfterLast('/') }
@@ -240,6 +244,179 @@ class ArtSourcesTest {
             listOf("ss:58:1234:support-texture(us)", "na.png")
     }
 
+    @Test
+    fun `a server's file known exactly gets its box's cover, back and spine at ScreenScraper, its region first, and any other none`() {
+        val titles = TitleIndex.parse("Okage (USA)\tSCUS-97129\nOkage (Europe)\tSCES-50001\n")
+        val faces = sources(textures = table).boxOf("Okage (USA)", titles).faces
+        faces.mapValues { (_, candidates) -> names(candidates) } shouldBe
+            mapOf(
+                BoxFace.COVER to listOf("ss:58:1234:box-2D(us)", "ss:58:1234:box-2D(jp)"),
+                BoxFace.BACK to listOf("ss:58:1234:box-2D-back(us)", "ss:58:1234:box-2D-back(jp)"),
+                BoxFace.SPINE to listOf("ss:58:1234:box-2D-side(us)", "ss:58:1234:box-2D-side(jp)"),
+            )
+        // Known to the reference list but not to the table, or to neither.
+        sources(textures = table).boxOf("Okage (Europe)", titles).faces.mapShouldBeEmpty()
+        sources(textures = table).boxOf("Unknown Game (USA)", titles).faces.mapShouldBeEmpty()
+    }
+
+    @Test
+    fun `a European game's box is asked first in the preferred country of its zone, though its textures name none, and in no other`() {
+        val release = "Mario Kart (Europe)"
+        val textures = TextureTable.parse("$release\t4754\teu jp us\n", ps2)
+        val titles = TitleIndex.parse("$release\tDL-DOL-GM4P\n")
+
+        fun box(preferred: Option<PreferredRegion>) = sources(textures = textures).preferring(preferred).boxOf(release, titles)
+
+        fun cover(preferred: Option<PreferredRegion>) = names(box(preferred).faces.getValue(BoxFace.COVER))
+        cover(Some(PreferredRegion.FRANCE)) shouldBe
+            listOf("ss:58:4754:box-2D(fr)", "ss:58:4754:box-2D(eu)", "ss:58:4754:box-2D(us)", "ss:58:4754:box-2D(jp)")
+        box(Some(PreferredRegion.FRANCE)).guessed shouldBe Some(PreferredRegion.FRANCE)
+        cover(None).first() shouldBe "ss:58:4754:box-2D(eu)"
+        cover(Some(PreferredRegion.EUROPE)).contains("ss:58:4754:box-2D(fr)") shouldBe false
+        // A country outside the game's zone asks nothing more.
+        cover(Some(PreferredRegion.NORTH_AMERICA)).contains("ss:58:4754:box-2D(fr)") shouldBe false
+        box(Some(PreferredRegion.NORTH_AMERICA)).guessed shouldBe None
+    }
+
+    @Test
+    fun `a country the textures already name is asked once and not guessed, and a release with no textures guesses none`() {
+        val release = "Mario Kart (Europe)"
+        val titles = TitleIndex.parse("$release\tDL-DOL-GM4P\n")
+        val named = sources(textures = TextureTable.parse("$release\t4754\teu fr us\n", ps2)).preferring(Some(PreferredRegion.FRANCE))
+        names(named.boxOf(release, titles).faces.getValue(BoxFace.COVER)) shouldBe
+            listOf("ss:58:4754:box-2D(fr)", "ss:58:4754:box-2D(eu)", "ss:58:4754:box-2D(us)")
+        named.boxOf(release, titles).guessed shouldBe None
+        val bare = sources(textures = TextureTable.parse("$release\t4754\t\n", ps2)).preferring(Some(PreferredRegion.FRANCE))
+        bare.boxOf(release, titles) shouldBe BoxCandidates(emptyMap(), None)
+    }
+
+    @Test
+    fun `a box's every face is asked once per region of the release's textures, the file's own region first`() = runBlocking<Unit> {
+        val codes = TextureTable.REGIONS.keys.toList()
+        // The regions a release's name gives.
+        val named = listOf("us", "eu", "jp", "fr", "de", "sp", "it", "kr", "au", "br")
+        checkAll(Arb.set(Arb.element(codes), 1..6), Arb.element(named)) { textured, own ->
+            val region = TextureTable.REGIONS.getValue(own)
+            val release = "Okage ($region)"
+            val textures = TextureTable.parse("$release\t1234\t${textured.joinToString(" ")}\n", ps2)
+            val faces = sources(textures = textures).boxOf(release, TitleIndex.parse("$release\tSCUS-97129\n")).faces
+            faces.keys shouldBe BoxFace.entries.toSet()
+            faces.forEach { (face, candidates) ->
+                candidates.map { it.identity.value }.toSet() shouldBe textured.map { "ss:58:1234:${face.media}($it)" }.toSet()
+                if (own in textured) Regions.isOwn(listOf(region), candidates.head.region) shouldBe true
+            }
+        }
+    }
+
+    /** A box extract of Okage, its cover's, back's and spine's scans each `region=file` pairs, then [others]' lines. */
+    private fun okageBoxes(cover: String, back: String = "", spine: String = "", others: String = "") =
+        BoxExtract(Some("# 2026-11-23\nOkage\t\t$cover\t$back\t$spine\n$others"))
+
+    @Test
+    fun `a box's faces take LaunchBox's scans of the release's own region first, then ScreenScraper's as before, on their own too`() {
+        val titles = TitleIndex.parse("Okage (USA)\tSCUS-97129\nOkage (Europe)\tSCES-50001\n")
+        val boxes = okageBoxes("Japan=c-jp.jpg;North America=c-na.jpg;=c-none.jpg;Europe=c-eu.jpg", "United States=b-us.jpg")
+        sources(textures = table, boxes = boxes).boxOf("Okage (USA)", titles).faces.mapValues { (_, candidates) ->
+            names(candidates)
+        } shouldBe
+            mapOf(
+                BoxFace.COVER to listOf("c-na.jpg", "ss:58:1234:box-2D(us)", "ss:58:1234:box-2D(jp)"),
+                BoxFace.BACK to listOf("b-us.jpg", "ss:58:1234:box-2D-back(us)", "ss:58:1234:box-2D-back(jp)"),
+                BoxFace.SPINE to listOf("ss:58:1234:box-2D-side(us)", "ss:58:1234:box-2D-side(jp)"),
+            )
+        // A release the table lacks has LaunchBox's faces alone: its cover, no back or spine of its region.
+        sources(textures = table, boxes = boxes).boxOf("Okage (Europe)", titles) shouldBe
+            BoxCandidates(
+                mapOf(
+                    BoxFace.COVER to
+                        nonEmptyListOf(Candidate.Web(ArtUrl("https://images.launchbox-app.com/c-eu.jpg"), "Europe", ArtSource.LAUNCHBOX)),
+                ),
+                None,
+            )
+    }
+
+    @Test
+    fun `a box face takes LaunchBox's scans of its own region alone, before ScreenScraper's of that region, after no other region's`() =
+        runBlocking<Unit> {
+            val named = listOf("USA", "Europe", "Japan", "France", "Germany", "Korea", "Australia", "Brazil", "World", "USA, Europe")
+            val preferences = listOf(None) + PreferredRegion.entries.map(::Some)
+            checkAll(Arb.element(named), Arb.list(regionNames, 0..6), Arb.element(preferences)) { own, scanned, preferred ->
+                val release = "Okage ($own)"
+                val titles = TitleIndex.parse("$release\tSCUS-97129\n")
+                val regions = titles.discNamed(release).shouldBeSome().regions
+                val field = { face: String -> scanned.withIndex().joinToString(";") { (n, region) -> "$region=$face$n.jpg" } }
+                val textures = TextureTable.parse("$release\t1234\tus eu jp fr\n", ps2)
+                val country = preferred.filter { Regions.preferredOwn(regions, it) }
+                val owned =
+                    scanned.filter {
+                        Regions.isOwn(regions, it) ||
+                            country.isSome { country ->
+                                Regions.same(it) == country.region
+                            }
+                    }
+                val with = sources(textures = textures, boxes = okageBoxes(field("c"), field("b"), field("s"))).preferring(preferred)
+                val without = sources(textures = textures).preferring(preferred).boxOf(release, titles).faces
+                val isOwn = { candidate: Candidate ->
+                    Regions.isOwn(regions, candidate.region) || country.isSome { Regions.same(candidate.region) == it.region }
+                }
+                with.boxOf(release, titles).faces.forEach { (face, candidates) ->
+                    val sharp = candidates.filterIsInstance<Candidate.Web>()
+                    sharp.map { it.region } shouldContainExactlyInAnyOrder owned
+                    candidates.filterNot { it is Candidate.Web } shouldBe without.getOrNone(face).fold({ emptyList() }) { it.toList() }
+                    // The region before the size: no other region's scan stands before an own one, and for one region
+                    // LaunchBox's comes before ScreenScraper's.
+                    candidates.dropWhile(isOwn).none(isOwn) shouldBe true
+                    sharp.forEach { scan ->
+                        candidates.takeWhile { it != scan }.none {
+                            it !is Candidate.Web &&
+                                Regions.same(
+                                    it.region,
+                                ) == Regions.same(scan.region)
+                        } shouldBe
+                            true
+                    }
+                }
+            }
+        }
+
+    @Test
+    fun `a country's small back goes with its cover rather than its zone's large one`() {
+        val titles = TitleIndex.parse("Okage (Europe)\tSCES-50001\n")
+        val textures = TextureTable.parse("Okage (Europe)\t1234\teu fr\n", ps2)
+        val boxes = okageBoxes("France=c-fr.jpg", "Europe=b-eu.jpg")
+        val faces =
+            sources(
+                textures = textures,
+                boxes = boxes,
+            ).preferring(Some(PreferredRegion.FRANCE)).boxOf("Okage (Europe)", titles).faces
+        names(faces.getValue(BoxFace.COVER)).first() shouldBe "c-fr.jpg"
+        names(faces.getValue(BoxFace.BACK)).take(2) shouldBe listOf("ss:58:1234:box-2D-back(fr)", "b-eu.jpg")
+    }
+
+    @Test
+    fun `a European game's box takes LaunchBox's scan of the preferred country of its zone first, and never another country's`() {
+        val titles = TitleIndex.parse("Okage (Europe)\tSCES-50001\n")
+        val boxes = okageBoxes("Germany=c-de.jpg;Europe=c-eu.jpg;France=c-fr.jpg")
+
+        fun cover(preferred: Option<PreferredRegion>) =
+            names(sources(boxes = boxes).preferring(preferred).boxOf("Okage (Europe)", titles).faces.getValue(BoxFace.COVER))
+        cover(Some(PreferredRegion.FRANCE)) shouldBe listOf("c-fr.jpg", "c-eu.jpg")
+        cover(None) shouldBe listOf("c-eu.jpg")
+        cover(Some(PreferredRegion.NORTH_AMERICA)) shouldBe listOf("c-eu.jpg")
+    }
+
+    @Test
+    fun `INV-16 a box takes no LaunchBox scan for a title its extract names twice or not at all`() {
+        val titles = TitleIndex.parse("Okage (USA)\tSCUS-97129\nOther (USA)\tSCUS-97130\n")
+        val boxes = okageBoxes("North America=c-na.jpg", others = "Okage\t\tNorth America=c-other.jpg\t\t\n")
+        listOf("Okage (USA)", "Other (USA)").forEach { release ->
+            sources(
+                textures = table,
+                boxes = boxes,
+            ).boxOf(release, titles).faces.values.flatten().filterIsInstance<Candidate.Web>().shouldBeEmpty()
+        }
+    }
+
     /** A disc platform `p` whose profile names the PS2's ScreenScraper system when [system]. */
     private fun catalog(system: Boolean): Catalog {
         val named = if (system) """, "screenScraperSystem": 58""" else ""
@@ -251,14 +428,25 @@ class ArtSourcesTest {
     fun `INV-17 the sources' version is their dated files', the same read from their first lines alone, and none without any`() =
         runBlocking<Unit> {
             val p = PlatformId("p")
-            checkAll(Arb.boolean(), Arb.boolean(), Arb.boolean()) { withExtract, withTable, withSystem ->
+            checkAll(Arb.boolean(), Arb.boolean(), Arb.boolean(), Arb.boolean()) { withExtract, withTable, withSystem, withBoxes ->
                 val extract = Some(extract(emptyList(), "2026-09-28")).filter { withExtract }
                 val table = Some("# 2026-10-18\nOkage (USA)\t1234\tus\n").filter { withTable }
+                val boxes = Some("# 2026-11-23\nOkage\t\tNorth America=f.jpg\t\t\n").filter { withBoxes }
                 val catalog = catalog(withSystem)
-                val dates = listOfNotNull("2026-09-28".takeIf { withExtract }, "2026-10-18".takeIf { withTable && withSystem })
+                val dates =
+                    listOfNotNull(
+                        "2026-09-28".takeIf { withExtract },
+                        "2026-10-18".takeIf { withTable && withSystem },
+                        "2026-11-23".takeIf { withBoxes },
+                    )
                 val expected = if (dates.isEmpty()) None else Some(ArtVersion(dates.joinToString(" ")))
-                ArtSources.of(catalog, p, PlatformTables(art = extract, textures = table)).version shouldBe expected
-                val firstLines = PlatformTables(art = extract.map { it.lines().first() }, textures = table.map { it.lines().first() })
+                ArtSources.of(catalog, p, PlatformTables(art = extract, textures = table, boxes = boxes)).version shouldBe expected
+                val firstLines =
+                    PlatformTables(
+                        art = extract.map { it.lines().first() },
+                        textures = table.map { it.lines().first() },
+                        boxes = boxes.map { it.lines().first() },
+                    )
                 ArtSources.versionOf(catalog, p, firstLines) shouldBe expected
             }
             ArtSources.versionOf(catalog(true), PlatformId("other"), PlatformTables(art = Some("# 2026-09-28\n"))).shouldBeNone()

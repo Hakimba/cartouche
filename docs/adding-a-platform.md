@@ -10,7 +10,7 @@ model ([adding-a-console.md](adding-a-console.md)).
 | [1. Definition and players](#1-the-definition-and-its-players) | `app/data/platforms/daijishou/` or `app/data/platforms/cartouche/` | always |
 | [2. Profile](#2-the-profile) | `app/data/platforms/profiles.json` | always |
 | [3. Titles and prints](#3-titles-and-prints) | `app/data/titles/<platform>.tsv`, `app/data/prints/<platform>.tsv` | to identify games; prints for cartridges |
-| [4. Art](#4-art) | `app/data/art/<platform>.tsv`, `app/data/screenscraper/<platform>.tsv` | to get labels |
+| [4. Art](#4-art) | `app/data/art/<platform>.tsv`, `app/data/box_art/<platform>.tsv`, `app/data/screenscraper/<platform>.tsv` | to get labels and boxes |
 | [5. Curtain time](#5-curtain-time) | `app/data/launch/curtains.json` | slow emulators only |
 | [6. Check](#6-check) | | always |
 
@@ -114,6 +114,13 @@ scripts/dat_titles.py --prints "Nintendo - Game Boy Advance.dat" > app/data/prin
   ```sh
   scripts/launchbox_art.py Metadata.zip "Sony Playstation 2" > app/data/art/ps2.tsv
   scripts/launchbox_art.py Metadata.zip "Nintendo Game Boy Advance" --type "Cart - Front" > app/data/art/gba.tsv
+  ```
+
+  and its boxes' scans, for the server shelf, the cover, back and spine in that order:
+
+  ```sh
+  scripts/launchbox_art.py Metadata.zip "Sony Playstation 2" --type "Box - Front" --type "Box - Back" \
+      --type "Box - Spine" > app/data/box_art/ps2.tsv
   ```
 
 - **ScreenScraper.** The texture table `app/data/screenscraper/<platform>.tsv` is rebuilt by the project with its

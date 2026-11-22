@@ -43,7 +43,7 @@ func _found(model: SearchModel, shown: PackedInt32Array) -> PackedInt32Array:
 	var regions: Array = _recorded["regions"]
 	var positions := PackedInt32Array()
 	for position in regions.size():
-		if not model.by_region or regions[position] == regions[shown[0]]:
+		if not model.grouped or regions[position] == regions[shown[0]]:
 			positions.append(position)
 	return positions
 
@@ -65,10 +65,10 @@ func test_whatever_is_pressed_the_row_shows_the_games_found_and_the_place_of_eac
 			for at in walk.shown.size():
 				if model.shown_position(at) != walk.shown[at]:
 					wrong = "the game at %d is told at %d, shown from %d" % [at, model.shown_position(at), walk.shown[at]]
-			if model.by_region and not model.typed.is_empty():
+			if model.grouped and not model.typed.is_empty():
 				wrong = "keys typed by region"
 			# A region tapped shows that region's games, as the core grouped them.
-			if walk.done == "tap" and model.by_region:
+			if walk.done == "tap" and model.grouped:
 				tapped_regions += 1
 				var regions := Recorded.browse(_recorded, &"region", "")
 				var region := walk.tapped
@@ -77,7 +77,7 @@ func test_whatever_is_pressed_the_row_shows_the_games_found_and_the_place_of_eac
 					wrong = "the region %d tapped shows %s" % [region, walk.shown]
 			# Keys that would find nothing are skipped: the cursor is on one that leads somewhere while any does.
 			var lit := Recorded.browse(_recorded, &"title", model.typed).keys
-			if model.open and not model.by_region and not lit.is_empty() and SearchModel.KEYS[model.cursor] not in lit:
+			if model.open and not model.grouped and not lit.is_empty() and SearchModel.KEYS[model.cursor] not in lit:
 				wrong = "the cursor is on '%s', which finds nothing" % SearchModel.KEYS[model.cursor]
 			# Opened on the whole shelf, or back from the regions, it is on the letter of the game shown.
 			var title: String = titles[walk.shown[walk.index]]
@@ -86,7 +86,7 @@ func test_whatever_is_pressed_the_row_shows_the_games_found_and_the_place_of_eac
 				wrong = "the cursor is on '%s', the game shown is %s" % [SearchModel.KEYS[model.cursor], title]
 			assert_str(wrong).override_failure_message("%s, step %d, %s: %s" % [shelf_name, i, walk.done, wrong]).is_empty()
 			seen["typed"] += int(not model.typed.is_empty())
-			seen["by region"] += int(model.by_region)
+			seen["by region"] += int(model.grouped)
 			seen["kept"] += int(model.is_filtered() and not model.open)
 		for state in seen:
 			assert_int(seen[state]).override_failure_message("%s: %s for %d steps" % [shelf_name, state, seen[state]]) \
@@ -110,7 +110,7 @@ func test_b_out_of_the_ribbon_goes_back_where_it_opened_and_up_start_and_a_by_re
 				checked["back"] += 1
 				if on != opened_on or model.is_filtered() or walk.shown.size() != walk.size:
 					wrong = "B left the ribbon on %d of %d games, opened on %d" % [on, walk.shown.size(), opened_on]
-			elif walk.was_open and (walk.done in ["ui_up", "form_submit"] or (walk.done == "ui_accept" and model.by_region)):
+			elif walk.was_open and (walk.done in ["ui_up", "form_submit"] or (walk.done == "ui_accept" and model.grouped)):
 				checked["kept"] += 1
 				if model.open or on != walk.was_on or walk.shown.size() != walk.was_showing \
 						or model.is_filtered() != walk.was_filtered:
@@ -200,7 +200,7 @@ func test_a_view_of_another_library_is_set_aside_and_the_index_by_title_is_asked
 	assert_array(model.press(&"ui_accept", 0)).is_empty()
 	assert_str(model.typed).is_empty()
 	assert_array(model.press(&"ui_down", 0)).is_empty()
-	assert_bool(model.by_region).is_false()
+	assert_bool(model.grouped).is_false()
 	model.press(&"screen_back", 0)
 	assert_int(_indexes_asked).is_equal(1)
 	# Once the answers are for the shelf again, the index is asked for again.
@@ -275,7 +275,7 @@ class Walk:
 		was_on = shown[index]
 		var effects: Array[SearchModel.Effect] = []
 		var drawn := random.randf()
-		var may_type := model.by_region or model.typed.length() < DEPTH
+		var may_type := model.grouped or model.typed.length() < DEPTH
 		if not model.open:
 			if drawn < 0.5:
 				done = "open"
@@ -292,7 +292,7 @@ class Walk:
 		elif drawn < 0.35:
 			if may_type:
 				done = "tap"
-				var keys := model.view.groups.size() if model.by_region else SearchModel.KEYS.length()
+				var keys := model.view.groups.size() if model.grouped else SearchModel.KEYS.length()
 				tapped = random.randi_range(0, keys - 1)
 				effects = model.tap(tapped, index)
 		else:

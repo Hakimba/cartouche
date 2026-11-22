@@ -1,0 +1,9 @@
+{
+ "inside": "xbox",
+ "of": "xbox_case",
+ "floor_mm": -6.45,
+ "seat_mm": [0.0, -2.0, -3.85],
+ "hinge_mm": [-68.25, 0.0, 7.949999809265137],
+ "generic": true,
+ "why": "what the case holds inside; every height is an estimate"
+}

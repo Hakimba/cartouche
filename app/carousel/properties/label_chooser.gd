@@ -15,7 +15,7 @@ signal picture_read(picture: Texture2D)
 ## How fast the stick moves a picture being framed, in label widths a second, and how many times
 ## closer L1 / R1 frame it in a second.
 const _FRAMING_SPEED := 0.6
-const _ZOOM_SPEED := 1.8
+const ZOOM_SPEED := 1.8
 
 var row: ShelfRow
 var art: GameArt
@@ -44,8 +44,7 @@ var _picture_reader := ImageReader.new()
 var _picture: AndroidServices.LabelPicture
 var _picture_texture: Texture2D
 var _framing := LabelFraming.new()
-## The last pinch counted: its frame, place and factor.
-var _pinched: Array = []
+var _pinch := Pinch.new()
 
 
 func _init(strip: LabelStrip, prompt: Label) -> void:
@@ -176,7 +175,7 @@ func frame(delta: float) -> void:
 	if push.is_zero_approx() and is_zero_approx(zoom):
 		return
 	_follow(push * _FRAMING_SPEED * delta)
-	_framing.zoom_by(pow(_ZOOM_SPEED, zoom * delta), _picture.size)
+	_framing.zoom_by(pow(ZOOM_SPEED, zoom * delta), _picture.size)
 	_preview_framed()
 
 
@@ -186,14 +185,9 @@ func move_picture(by: Vector2) -> void:
 	_preview_framed()
 
 
-## Pinching zooms the picture being framed. Godot hands the same pinch over twice in a frame: only
-## the first counts.
+## Pinching zooms the picture being framed.
 func pinch(event: InputEventMagnifyGesture) -> void:
-	var seen := [Engine.get_process_frames(), event.position, event.factor]
-	if seen == _pinched:
-		return
-	_pinched = seen
-	_framing.zoom_by(event.factor, _picture.size)
+	_framing.zoom_by(_pinch.factor(event), _picture.size)
 	_preview_framed()
 
 

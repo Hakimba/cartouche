@@ -3,9 +3,11 @@ package app.cartouche.core.art
 
 import app.cartouche.core.intOrNone
 import app.cartouche.core.platforms.ScreenScraperSystem
+import app.cartouche.core.regions.PreferredRegion
 import arrow.core.None
 import arrow.core.Option
 import arrow.core.filterOption
+import arrow.core.firstOrNone
 import arrow.core.getOrElse
 import arrow.core.getOrNone
 import arrow.core.raise.ensure
@@ -31,6 +33,27 @@ public class TextureTable private constructor(
      * no request.
      */
     public fun texturesOf(release: String): List<Candidate.Texture> = byRelease.getOrElse(release) { emptyList() }
+
+    /**
+     * [country], when [release]'s textures are of other regions alone: ScreenScraper keeps a country's box (a French one
+     * of a European game) that the table, made from the textures, does not name.
+     */
+    public fun guessed(release: String, country: Option<PreferredRegion>): Option<PreferredRegion> {
+        val regions = texturesOf(release).map { it.region }
+        return country.filter { regions.isNotEmpty() && it.region !in regions }
+    }
+
+    /**
+     * The scans of [release]'s box's [face], one per region its textures are of, in the table's order, then one of the
+     * country [guessed] for it: ScreenScraper files a box under the game its textures are of.
+     */
+    public fun boxOf(release: String, face: BoxFace, guessed: Option<PreferredRegion>): List<Candidate.Texture> {
+        val textures = texturesOf(release).distinctBy { it.region }
+        val asked = textures + guessed.flatMap { country -> textures.firstOrNone().map { it.copy(region = country.region) } }.toList()
+        return asked.flatMap { texture ->
+            CODES.getOrNone(texture.region).map { texture.copy(media = TextureMedia("${face.media}($it)")) }.toList()
+        }
+    }
 
     public companion object {
         public val EMPTY: TextureTable = TextureTable(None, emptyMap())
@@ -84,6 +107,8 @@ public class TextureTable private constructor(
                 "mor" to "Middle East",
                 "afr" to "Africa",
             )
+
+        private val CODES: Map<String, String> = REGIONS.entries.associate { (code, region) -> region to code }
 
         /**
          * Reads a table for the platform ScreenScraper numbers [system]; lines that are not `release<TAB>game

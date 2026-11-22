@@ -11,7 +11,9 @@ import app.cartouche.core.art.Candidate
 import app.cartouche.core.art.LabelCut
 import app.cartouche.core.platforms.ArtKind
 import arrow.core.Either
+import arrow.core.None
 import arrow.core.Option
+import arrow.core.Some
 import arrow.core.flatMap
 import arrow.core.toOption
 import kotlinx.coroutines.sync.Semaphore
@@ -29,13 +31,20 @@ internal enum class Unusable {
     NO_SHAPE,
 }
 
+/** A box's face as [ArtImages.face] prints it: for the shelf, and for the close-up when the scan has more pixels than that. */
+internal class Face(val shelf: ByteArray, val large: Option<ByteArray>)
+
 /**
- * Turns a downloaded image into what a model's label shows: a JPEG of at most [LARGEST] pixels on its longer side, cut to the medium first
- * (the transparent margin removed). A disc is a square covering its face, transparent turned black; a cartridge's front is its label
- * alone, cut by [LabelCut]; a texture is the label as printed.
+ * Turns a downloaded image into what a model's label or a box's face shows: a JPEG of at most [LARGEST] pixels on its longer side
+ * (a box's face, brought close, up to [FACE_LARGEST] too), cut to the medium first (the transparent margin removed). A disc is a
+ * square covering its face, transparent turned black; a cartridge's front is its label alone, cut by [LabelCut]; a texture is the
+ * label as printed.
  */
 internal object ArtImages {
     const val LARGEST = 1024
+
+    /** A box's face is read brought close to the screen, its small print included; the shelf shows it at [LARGEST]. */
+    const val FACE_LARGEST = 2048
 
     private const val QUALITY = 90
 
@@ -56,7 +65,7 @@ internal object ArtImages {
                     val medium = opaquePart(bitmap)
                     cut.on(candidate, medium.width(), medium.height()).toEither { Unusable.NO_SHAPE }.map { label ->
                         val part = Rect(label.left, label.top, label.right, label.bottom).apply { offset(medium.left, medium.top) }
-                        drawn(bitmap, part, cut.kind)
+                        drawn(bitmap, part, square = cut.kind == ArtKind.Disc, largest = LARGEST)
                     }
                 } finally {
                     bitmap.recycle()
@@ -64,13 +73,33 @@ internal object ArtImages {
             }
         }
 
-    private fun drawn(bitmap: Bitmap, part: Rect, kind: ArtKind): ByteArray {
+    /**
+     * A face of a box as [image], a scan of it, prints it: the transparent margin round the scan cut away, so that the
+     * picture covers the face edge to edge. The shelf's copy is small, so that a shelf going by decodes little; the
+     * close-up's is made only when the scan has more pixels than it.
+     */
+    suspend fun face(image: File, decoding: Semaphore): Either<Unusable, Face> = decoding.withPermit {
+        decoded(image).toEither { Unusable.NOT_AN_IMAGE }.map { bitmap ->
+            try {
+                val part = opaquePart(bitmap)
+                val large = maxOf(part.width(), part.height()) > LARGEST
+                Face(
+                    drawn(bitmap, part, square = false, largest = LARGEST),
+                    if (large) Some(drawn(bitmap, part, square = false, largest = FACE_LARGEST)) else None,
+                )
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
+    private fun drawn(bitmap: Bitmap, part: Rect, square: Boolean, largest: Int): ByteArray {
         val longest = maxOf(part.width(), part.height())
-        val scale = minOf(1f, LARGEST.toFloat() / longest)
+        val scale = minOf(1f, largest.toFloat() / longest)
         val width = maxOf(1, (part.width() * scale).roundToInt())
         val height = maxOf(1, (part.height() * scale).roundToInt())
-        // A disc's face is shown on a square; a cartridge's label fills its own rectangle.
-        val (labelWidth, labelHeight) = if (kind == ArtKind.Disc) maxOf(width, height).let { it to it } else width to height
+        // A disc's face is shown on a square; a cartridge's label and a box's face fill their own rectangle.
+        val (labelWidth, labelHeight) = if (square) maxOf(width, height).let { it to it } else width to height
         val label = Bitmap.createBitmap(labelWidth, labelHeight, Bitmap.Config.ARGB_8888)
         try {
             Canvas(label).apply {

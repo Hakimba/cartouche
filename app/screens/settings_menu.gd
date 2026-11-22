@@ -46,7 +46,10 @@ const ROWS: Dictionary[StringName, Dictionary] = {
 		&"note": "The games stand in a straight line instead of an arc", &"arc": true},
 	&"region": {&"label": "Preferred region of images", &"kind": Kind.CHOICE_BELOW},
 	&"sounds": {&"label": "Sounds", &"kind": Kind.LEVEL},
+	&"notifications": {&"label": "Notifications", &"kind": Kind.SWITCH, &"note": "A finished game tells you, on every screen"},
+	&"after_download": {&"label": "After a download", &"kind": Kind.CHOICE_BELOW},
 	&"language": {&"label": "Language", &"kind": Kind.CHOICE_BELOW},
+	&"server": {&"label": "RomM server", &"kind": Kind.CHOICE_BELOW},
 }
 const _ROW := preload("res://screens/settings_row.tscn")
 
@@ -468,7 +471,7 @@ func _open(request: Variant) -> void:
 		state = State.OPEN
 		_closing = false
 		_clock.stand(DURATION_S)
-	show_choices(shown.region, shown.language)
+	show_choices(shown.region, shown.language, shown.after_download)
 	_first = 0
 	_show_rows()
 	_rows_of[nearest_shown(shown.row, _keys)].grab_focus()
@@ -482,13 +485,17 @@ func _open(request: Variant) -> void:
 
 
 ## The choices' lines show what is in use: the button style, the edges' smoothing, the backdrop, and the preferred
-## [param region] (empty for none) and [param language] (empty for the device's).
-func show_choices(region: String, language: String) -> void:
+## [param region] (empty for none), the [param language] (empty for the device's) and what becomes of a game
+## downloaded ([param after_download]).
+func show_choices(region: String, language: String, after_download: StringName) -> void:
 	_rows_of[&"button_style"].show_value(Controls.style_name())
 	_rows_of[&"graphics"].show_value(tr(EdgeSmoothingScreen.NAMES[EdgeSmoothingScreen.of(get_viewport())]))
 	_rows_of[&"backdrop"].show_value(tr(Backdrop.NAMES[Backdrop.choice]))
 	_rows_of[&"region"].show_value(region_name(region))
 	_rows_of[&"language"].show_value(Locale.name_of(language))
+	_rows_of[&"after_download"].show_value(tr("Put in by itself") if after_download == &"put_in" else tr("Wait for me to put it in"))
+	# A value turned on the card itself shows at once.
+	_ink.queue_redraw()
 
 
 ## How the settings name [param region] (empty: none).
@@ -505,19 +512,21 @@ func _on_row_pressed(choice: StringName) -> void:
 	done.emit(choice)
 
 
-## What the card is opened for: the row that takes the focus (a key of [constant ROWS]), the preferred region and
-## the language to show.
+## What the card is opened for: the row that takes the focus (a key of [constant ROWS]), the preferred region, the
+## language and what becomes of a game downloaded to show.
 class Shown:
 	extends RefCounted
 
 	var row: StringName
 	var region: String
 	var language: String
+	var after_download: StringName
 
-	func _init(focused: StringName, preferred: String, spoken: String) -> void:
+	func _init(focused: StringName, preferred: String, spoken: String, after: StringName) -> void:
 		row = focused
 		region = preferred
 		language = spoken
+		after_download = after
 
 
 ## A switch right of a line's note: its knob slid right and its track in the gel when on.

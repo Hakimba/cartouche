@@ -488,3 +488,263 @@ msgstr "Os jogos ficam em linha reta em vez de em arco"
 
 msgid "Your library could not be read. Add your consoles again."
 msgstr "Não foi possível ler a sua biblioteca. Adicione de novo as suas consolas."
+
+msgid "RomM games"
+msgstr "Jogos RomM"
+
+msgid "Download"
+msgstr "Transferir"
+
+msgid "Waiting"
+msgstr "Em espera"
+
+msgid "{percent} %"
+msgstr "{percent} %"
+
+msgid "Put in my games"
+msgstr "Guardar nos meus jogos"
+
+msgid "In your games"
+msgstr "Nos teus jogos"
+
+msgid "Already in your {console} games"
+msgstr "Já está nos teus jogos {console}"
+
+msgid "Failed"
+msgstr "Falhou"
+
+msgid "Retry"
+msgstr "Tentar de novo"
+
+msgid "Unavailable"
+msgstr "Indisponível"
+
+msgid "{extension} file unreadable"
+msgstr "Ficheiro {extension} ilegível"
+
+msgid "Console not added yet"
+msgstr "Consola ainda não adicionada"
+
+msgid "Console coming soon to Cartouche"
+msgstr "Consola em breve no Cartouche"
+
+msgid "Waiting. X to remove it."
+msgstr "Em espera. X para o tirar."
+
+msgid "Downloading. X to stop it."
+msgstr "A transferir. X para parar."
+
+
+
+msgid "State"
+msgstr "Estado"
+
+msgid "By download"
+msgstr "Por transferência"
+
+msgid "Downloaded games"
+msgstr "Transferidos"
+
+msgid "Games put in"
+msgstr "Guardados"
+
+msgid "Neither"
+msgstr "Nem um nem outro"
+
+msgid "Downloading"
+msgstr "A transferir"
+
+msgctxt "choice"
+msgid "Remove"
+msgstr "Retirar"
+
+msgid "Chosen: games to download"
+msgstr "Seleção: jogos a transferir"
+
+msgid "Chosen: games to put in"
+msgstr "Seleção: jogos a guardar"
+
+msgid "Deselect"
+msgstr "Desmarcar"
+
+msgid "Download the selection ({count})"
+msgstr "Transferir a seleção ({count})"
+
+msgid "Put the selection in ({count})"
+msgstr "Guardar a seleção ({count})"
+
+msgid "is downloaded · {console}"
+msgstr "está transferido · {console}"
+
+msgid "is in your games · {console}"
+msgstr "está nos teus jogos · {console}"
+
+msgid "could not be downloaded · {console}"
+msgstr "não foi possível transferir · {console}"
+
+msgid "{count} games downloaded"
+msgstr "{count} jogos transferidos"
+
+msgid "{count} games put in your games"
+msgstr "{count} jogos guardados nos teus jogos"
+
+msgid "{count} failures"
+msgstr "{count} falhas"
+
+msgid "Failed: {games}"
+msgstr "Falhou: {games}"
+
+msgid "Notifications"
+msgstr "Notificações"
+
+msgid "A finished game tells you, on every screen"
+msgstr "Um jogo terminado avisa-te, em todos os ecrãs"
+
+msgid "After a download"
+msgstr "Depois de uma transferência"
+
+msgid "Wait for me to put it in"
+msgstr "Esperar que eu guarde"
+
+msgid "Put in by itself"
+msgstr "Guardar sozinho"
+
+msgid "RomM server"
+msgstr "Servidor RomM"
+
+msgid "Not connected"
+msgstr "Não ligado"
+
+msgid "This address is not written right."
+msgstr "Este endereço não está bem escrito."
+
+msgid "No server answers at this address."
+msgstr "Nenhum servidor responde neste endereço."
+
+msgid "Unencrypted connection"
+msgstr "Ligação não encriptada"
+
+msgid "Connected to {server}"
+msgstr "Ligado a {server}"
+
+msgid "{server} cannot be reached: its games stay as last read."
+msgstr "{server} não está acessível: os seus jogos ficam como foram lidos da última vez."
+
+msgid "{server} no longer accepts Cartouche: pair it again."
+msgstr "{server} já não aceita o Cartouche: liga-o de novo."
+
+msgid "The code expired."
+msgstr "O código expirou."
+
+msgid "Disconnect"
+msgstr "Desligar"
+
+msgid "Pair again"
+msgstr "Ligar de novo"
+
+msgid "This server answers in https: type its address without http://."
+msgstr "Este servidor responde em https: escreve o endereço sem http://."
+
+msgid "RomM consoles"
+msgstr "Consolas RomM"
+
+msgid "Already added"
+msgstr "Já adicionada"
+
+msgid "{count} game on the server"
+msgid_plural "{count} games on the server"
+msgstr[0] "{count} jogo no servidor"
+msgstr[1] "{count} jogos no servidor"
+
+msgid "Coming soon to Cartouche"
+msgstr "Em breve no Cartouche"
+
+msgid "Not in Cartouche yet"
+msgstr "Ainda não está no Cartouche"
+
+msgid "Add this console"
+msgstr "Adicionar esta consola"
+
+msgid "Add: {console}"
+msgstr "Adicionar: {console}"
+
+msgid "Server games"
+msgstr "Jogos do servidor"
+
+msgid "Choose which"
+msgstr "Escolher quais"
+
+msgid "Download them all and put them in"
+msgstr "Transferir todos e guardá-los"
+
+msgid "None for now"
+msgstr "Nenhum por agora"
+
+msgid "An empty folder is fine: the server's games will arrive in it."
+msgstr "Uma pasta vazia serve: os jogos do servidor vão chegar lá."
+
+msgid "no game yet"
+msgstr "ainda sem jogos"
+
+msgid "The address of your RomM server, such as 192.168.1.20:8080"
+msgstr "O endereço do teu servidor RomM, por exemplo 192.168.1.20:8080"
+
+msgid "Scan this QR code with your phone, or open {page} and enter this code:"
+msgstr "Lê este código QR com o telemóvel, ou abre {page} e introduz este código:"
+
+msgid "Check the address and your connection, and Tailscale if you use it."
+msgstr "Verifica o endereço e a ligação, e o Tailscale se o usares."
+
+msgid "This address is not a RomM server's."
+msgstr "Este endereço não é de um servidor RomM."
+
+msgid "Check the address."
+msgstr "Verifica o endereço."
+
+msgid "The code expired: here is a new one."
+msgstr "O código expirou: aqui está um novo."
+
+msgid "The connection was refused in the web page."
+msgstr "A ligação foi recusada na página web."
+
+msgid "From my RomM server"
+msgstr "Do meu servidor RomM"
+
+msgid "Cursor"
+msgstr "Cursor"
+
+msgid "Close-up"
+msgstr "Grande plano"
+
+msgid "No games yet"
+msgstr "Ainda sem jogos"
+
+msgid "Copy games into its folder"
+msgstr "Copia jogos para a pasta dela"
+
+msgid "or"
+msgstr "ou"
+
+msgid "The connection was lost"
+msgstr "A ligação perdeu-se"
+
+msgid "The server refused"
+msgstr "O servidor recusou"
+
+msgid "The server no longer has this game"
+msgstr "O servidor já não tem este jogo"
+
+msgid "The server's answer could not be read"
+msgstr "Não foi possível ler a resposta do servidor"
+
+msgid "Not enough room on the device"
+msgstr "Espaço insuficiente no dispositivo"
+
+msgid "Cartouche can no longer write in the games folder"
+msgstr "O Cartouche já não consegue escrever na pasta dos jogos"
+
+msgid "A file named {name} is already there"
+msgstr "Já existe um ficheiro chamado {name}"
+
+msgid "{name} arrived damaged"
+msgstr "{name} chegou danificado"

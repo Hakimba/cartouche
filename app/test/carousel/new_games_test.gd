@@ -97,8 +97,8 @@ func test_the_shelf_keeps_its_middle_game_or_shows_the_one_now_at_its_place() ->
 	assert_str(carousel._row.selected_game().id).is_equal("ps2/2")
 
 
-## On the games screen, the console shown keeps a shelf (more games) or loses it: what shows settles to the games
-## screen, or to the consoles screen it goes back to.
+## On the games screen, the console shown gets more games or loses them all: it stays on the ring either way, and what
+## shows settles to its games screen, empty or not.
 func test_a_library_read_again_on_the_games_screen_settles_on_the_screen_it_leaves_the_carousel_on() -> void:
 	for kept: bool in [true, false]:
 		var device := ScreenFixtures.past_first_launch(self, {"ps2": 6, "gc": 1})
@@ -106,8 +106,8 @@ func test_a_library_read_again_on_the_games_screen_settles_on_the_screen_it_leav
 		await _on_games(carousel)
 		device.consoles["ps2"] = 8 if kept else 0
 		await ScreenFixtures.resume(self)
-		await ScreenFixtures.wait(self, func() -> bool: return carousel._shelves.size() == (2 if kept else 1))
-		assert_int(carousel.screen()).is_equal(Carousel.Screen.GAMES if kept else Carousel.Screen.CONSOLES)
+		await ScreenFixtures.wait(self, func() -> bool: return _shelf_size(carousel, "ps2") == (8 if kept else 0))
+		assert_int(carousel.screen()).is_equal(Carousel.Screen.GAMES)
 		assert_bool(await ScreenFixtures.until(self, func() -> bool: return ScreenAgreement.disagreement(carousel).is_empty())) \
 			.override_failure_message(ScreenAgreement.disagreement(carousel)).is_true()
 		carousel.free()
@@ -292,15 +292,17 @@ func test_an_edit_saved_marks_no_game_new() -> void:
 	assert_bool(carousel._new_games.has_new()).is_false()
 
 
-func test_a_library_read_again_with_no_game_left_shows_no_console() -> void:
+func test_a_library_read_again_with_no_game_left_keeps_the_console_on_the_ring_its_games_screen_empty() -> void:
 	var device := ScreenFixtures.past_first_launch(self, {"ps2": 2})
 	var carousel := await _carousel(device)
 	await _on_games(carousel)
 	device.consoles["ps2"] = 0
 	await ScreenFixtures.resume(self)
-	assert_bool(await ScreenFixtures.on(self, carousel, "NoConsole")).is_true()
-	assert_bool(carousel._new_games.has_library()).is_false()
-	assert_int(carousel.screen()).is_equal(Carousel.Screen.CONSOLES)
+	await ScreenFixtures.wait(self, func() -> bool: return _shelf_size(carousel, "ps2") == 0)
+	assert_object(ScreenFixtures.shown_screen(carousel)).is_null()
+	assert_int(carousel.screen()).is_equal(Carousel.Screen.GAMES)
+	assert_bool(carousel._row.has_games()).is_false()
+	assert_bool(ScreenFixtures.alive(carousel)).is_true()
 
 
 ## The games [param platform_id]'s shelf shows, as the library on screen has them.

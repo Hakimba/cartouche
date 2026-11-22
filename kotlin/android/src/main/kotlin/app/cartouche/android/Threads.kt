@@ -12,7 +12,7 @@ import java.util.concurrent.Executors
 /**
  * [library] runs every library call one at a time, [planning] plans the art looks one at a time in order,
  * [finders] makes the search finders at the lowest priority, [variants] downloads a label chooser's images a few at a
- * time, [fileReads] reads a scan's game files a few at a time.
+ * time, [fileReads] reads a scan's game files a few at a time, [transfer] downloads the server's games side by side.
  */
 internal class Threads(
     val scope: CoroutineScope,
@@ -21,8 +21,16 @@ internal class Threads(
     val variants: CoroutineDispatcher,
     val fileReads: CoroutineDispatcher,
     val finders: CoroutineDispatcher,
+    val transfer: CoroutineDispatcher = TRANSFER,
 ) {
     companion object {
+        /**
+         * Each download, and one stopped while it waits for its server, may hold a thread in a blocking call: they take
+         * threads of the shared pool as they need them, and the folders' changes are ordered by their lock, never by a
+         * count of threads that a stalled server could use up.
+         */
+        val TRANSFER: CoroutineDispatcher = Dispatchers.IO
+
         /** The variant downloads at once, and so the decodes of their images the chooser may hold. */
         const val VARIANT_DOWNLOADS = 3
 

@@ -34,12 +34,14 @@ class SettingsTest {
     }
 
     @Test
-    fun `a fresh install is on its first launch, smooths the edges 4x, leaves the games still on their arc, is Light with the veil on`() {
+    fun `a fresh install is on its first launch with its defaults, notifications on and games waiting to be put in`() {
         Settings().isFirstLaunch(Library()) shouldBe true
         Settings().edgeSmoothing shouldBe EdgeSmoothing.FOUR_TIMES
         Settings().gamesFloat shouldBe false
         Settings().backdrop shouldBe Backdrop.LIGHT
         Settings().pixelVeil shouldBe true
         Settings().gamesInLine shouldBe false
+        Settings().notifications shouldBe true
+        Settings().afterDownload shouldBe AfterDownload.WAIT
     }
 }

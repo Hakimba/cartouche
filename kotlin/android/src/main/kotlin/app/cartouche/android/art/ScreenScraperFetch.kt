@@ -155,14 +155,15 @@ internal class ScreenScraperFetch(
     suspend fun get(texture: Candidate.Texture, progress: Progress, image: File): Either<FetchFailure, Unit> {
         checkAccount()
         val sent = admitted().getOrElse { return it.left() }
+        val largest = if (texture.media.boxFace) ArtImages.FACE_LARGEST else ArtImages.LARGEST
         val url =
             url(
                 IMAGE,
                 "systemeid" to "${texture.system.id}",
                 "jeuid" to "${texture.game.id}",
                 "media" to texture.media.name,
-                "maxwidth" to "$SIZE",
-                "maxheight" to "$SIZE",
+                "maxwidth" to "$largest",
+                "maxheight" to "$largest",
             )
         return try {
             val body = TextureSink(image)
@@ -318,7 +319,6 @@ internal class ScreenScraperFetch(
         private const val API = "https://api.screenscraper.fr/api2/"
         private const val IMAGE = "mediaJeu.php"
         private const val USER = "ssuserInfos.php"
-        private const val SIZE = 1024
         private const val MINUTE = 60_000L
 
         /** How long the next request waits after a 429, from its arrival. */

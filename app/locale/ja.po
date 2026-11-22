@@ -485,3 +485,262 @@ msgstr "ゲームを弧ではなく一直線に並べます"
 
 msgid "Your library could not be read. Add your consoles again."
 msgstr "ライブラリを読み込めませんでした。ゲーム機をもう一度追加してください。"
+
+msgid "RomM games"
+msgstr "RomMのゲーム"
+
+msgid "Download"
+msgstr "ダウンロード"
+
+msgid "Waiting"
+msgstr "待機中"
+
+msgid "{percent} %"
+msgstr "{percent}%"
+
+msgid "Put in my games"
+msgstr "マイゲームに入れる"
+
+msgid "In your games"
+msgstr "ゲームに追加済み"
+
+msgid "Already in your {console} games"
+msgstr "すでに{console}のゲームにあります"
+
+msgid "Failed"
+msgstr "失敗"
+
+msgid "Retry"
+msgstr "再試行"
+
+msgid "Unavailable"
+msgstr "利用できません"
+
+msgid "{extension} file unreadable"
+msgstr "{extension}ファイルを読めません"
+
+msgid "Console not added yet"
+msgstr "ゲーム機がまだ追加されていません"
+
+msgid "Console coming soon to Cartouche"
+msgstr "ゲーム機はまもなくCartoucheに対応"
+
+msgid "Waiting. X to remove it."
+msgstr "待機中。Xで取り消し。"
+
+msgid "Downloading. X to stop it."
+msgstr "ダウンロード中。Xで中止。"
+
+
+
+msgid "State"
+msgstr "状態"
+
+msgid "By download"
+msgstr "ダウンロード別"
+
+msgid "Downloaded games"
+msgstr "ダウンロード済み"
+
+msgid "Games put in"
+msgstr "マイゲームに入れた"
+
+msgid "Neither"
+msgstr "どちらでもない"
+
+msgid "Downloading"
+msgstr "ダウンロード中"
+
+msgctxt "choice"
+msgid "Remove"
+msgstr "外す"
+
+msgid "Chosen: games to download"
+msgstr "選択中：ダウンロードするゲーム"
+
+msgid "Chosen: games to put in"
+msgstr "選択中：入れるゲーム"
+
+msgid "Deselect"
+msgstr "選択を解除"
+
+msgid "Download the selection ({count})"
+msgstr "選択をダウンロード（{count}）"
+
+msgid "Put the selection in ({count})"
+msgstr "選択を入れる（{count}）"
+
+msgid "is downloaded · {console}"
+msgstr "をダウンロードしました · {console}"
+
+msgid "is in your games · {console}"
+msgstr "をマイゲームに入れました · {console}"
+
+msgid "could not be downloaded · {console}"
+msgstr "をダウンロードできませんでした · {console}"
+
+msgid "{count} games downloaded"
+msgstr "{count}本のゲームをダウンロードしました"
+
+msgid "{count} games put in your games"
+msgstr "{count}本のゲームをマイゲームに入れました"
+
+msgid "{count} failures"
+msgstr "{count}件失敗"
+
+msgid "Failed: {games}"
+msgstr "失敗：{games}"
+
+msgid "Notifications"
+msgstr "通知"
+
+msgid "A finished game tells you, on every screen"
+msgstr "完了したゲームをどの画面でも知らせます"
+
+msgid "After a download"
+msgstr "ダウンロード後"
+
+msgid "Wait for me to put it in"
+msgstr "自分で入れるまで待つ"
+
+msgid "Put in by itself"
+msgstr "自動で入れる"
+
+msgid "RomM server"
+msgstr "RomMサーバー"
+
+msgid "Not connected"
+msgstr "未接続"
+
+msgid "This address is not written right."
+msgstr "アドレスの書き方が正しくありません。"
+
+msgid "No server answers at this address."
+msgstr "このアドレスで応答するサーバーがありません。"
+
+msgid "Unencrypted connection"
+msgstr "暗号化されていない接続"
+
+msgid "Connected to {server}"
+msgstr "{server}に接続済み"
+
+msgid "{server} cannot be reached: its games stay as last read."
+msgstr "{server}に接続できません: ゲームは前回読み込んだままです。"
+
+msgid "{server} no longer accepts Cartouche: pair it again."
+msgstr "{server}はCartoucheを受け付けなくなりました: もう一度接続してください。"
+
+msgid "The code expired."
+msgstr "コードの有効期限が切れました。"
+
+msgid "Disconnect"
+msgstr "接続を解除"
+
+msgid "Pair again"
+msgstr "もう一度接続"
+
+msgid "This server answers in https: type its address without http://."
+msgstr "このサーバーは https で応答します。http:// を付けずにアドレスを入力してください。"
+
+msgid "RomM consoles"
+msgstr "RomMのゲーム機"
+
+msgid "Already added"
+msgstr "追加済み"
+
+msgid "{count} game on the server"
+msgid_plural "{count} games on the server"
+msgstr[0] "サーバーに{count}件のゲーム"
+
+msgid "Coming soon to Cartouche"
+msgstr "Cartoucheに近日対応"
+
+msgid "Not in Cartouche yet"
+msgstr "Cartoucheはまだ未対応"
+
+msgid "Add this console"
+msgstr "このゲーム機を追加"
+
+msgid "Add: {console}"
+msgstr "追加：{console}"
+
+msgid "Server games"
+msgstr "サーバーのゲーム"
+
+msgid "Choose which"
+msgstr "選んで追加"
+
+msgid "Download them all and put them in"
+msgstr "すべてダウンロードしてマイゲームに入れる"
+
+msgid "None for now"
+msgstr "今はなし"
+
+msgid "An empty folder is fine: the server's games will arrive in it."
+msgstr "空のフォルダでも大丈夫です。サーバーのゲームはそこに届きます。"
+
+msgid "no game yet"
+msgstr "まだゲームがありません"
+
+msgid "The address of your RomM server, such as 192.168.1.20:8080"
+msgstr "RomMサーバーのアドレス（例：192.168.1.20:8080）"
+
+msgid "Scan this QR code with your phone, or open {page} and enter this code:"
+msgstr "スマホでこのQRコードを読み取るか、{page} を開いてこのコードを入力してください："
+
+msgid "Check the address and your connection, and Tailscale if you use it."
+msgstr "アドレスと接続を確認してください。Tailscaleを使っている場合はそれも。"
+
+msgid "This address is not a RomM server's."
+msgstr "このアドレスはRomMサーバーではありません。"
+
+msgid "Check the address."
+msgstr "アドレスを確認してください。"
+
+msgid "The code expired: here is a new one."
+msgstr "コードの有効期限が切れました。新しいコードです。"
+
+msgid "The connection was refused in the web page."
+msgstr "Webページで接続が拒否されました。"
+
+msgid "From my RomM server"
+msgstr "RomMサーバーから"
+
+msgid "Cursor"
+msgstr "カーソル"
+
+msgid "Close-up"
+msgstr "アップで見る"
+
+msgid "No games yet"
+msgstr "まだゲームがありません"
+
+msgid "Copy games into its folder"
+msgstr "フォルダにゲームをコピーしてください"
+
+msgid "or"
+msgstr "または"
+
+msgid "The connection was lost"
+msgstr "接続が切れました"
+
+msgid "The server refused"
+msgstr "サーバーに拒否されました"
+
+msgid "The server no longer has this game"
+msgstr "サーバーにこのゲームはもうありません"
+
+msgid "The server's answer could not be read"
+msgstr "サーバーの応答を読み取れませんでした"
+
+msgid "Not enough room on the device"
+msgstr "デバイスの空き容量が足りません"
+
+msgid "Cartouche can no longer write in the games folder"
+msgstr "Cartouche はゲームのフォルダに書き込めなくなりました"
+
+msgid "A file named {name} is already there"
+msgstr "{name} という名前のファイルが既にあります"
+
+msgid "{name} arrived damaged"
+msgstr "{name} は破損して届きました"

@@ -7,7 +7,7 @@ extends Control
 ## The pad's button each mark stands for; the others (directions, the stick) are no single press.
 const _PRESSES: Dictionary[StringName, JoyButton] = {
 	&"a": JOY_BUTTON_A, &"b": JOY_BUTTON_B, &"x": JOY_BUTTON_X, &"y": JOY_BUTTON_Y, &"start": JOY_BUTTON_START,
-	&"l1": JOY_BUTTON_LEFT_SHOULDER, &"r1": JOY_BUTTON_RIGHT_SHOULDER,
+	&"l1": JOY_BUTTON_LEFT_SHOULDER, &"r1": JOY_BUTTON_RIGHT_SHOULDER, &"r3": JOY_BUTTON_RIGHT_STICK,
 }
 
 ## The button, as [method Controls.mark] names it.
@@ -23,8 +23,7 @@ const _PRESSES: Dictionary[StringName, JoyButton] = {
 
 var _key := SatinPanel.Backing.new(self, StudioTokens.Look.KEY)
 var _label := StudioText.of(StudioTokens.Role.HINT, "")
-## The finger put down on the hint, -1 for none.
-var _finger := -1
+var _finger := FingerPress.new()
 
 
 func _ready() -> void:
@@ -55,28 +54,17 @@ func _draw() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	var touch := event as InputEventScreenTouch
-	if touch == null or not _shown_whole():
-		return
-	accept_event()
-	if touch.pressed:
-		_finger = touch.index
-		return
-	var lifted := touch.index == _finger and not touch.canceled and Rect2(Vector2.ZERO, size).has_point(touch.position)
-	_finger = -1
-	if lifted:
-		_press()
-
-
-## Pressed, then let go a frame later, as a real press is.
-func _press() -> void:
-	for down: bool in [true, false]:
+	if _shown_whole() and _finger.lifted(self, event):
 		var press := InputEventJoypadButton.new()
 		press.button_index = _PRESSES[button]
-		press.pressed = down
-		Input.parse_input_event(press)
-		if down:
-			await get_tree().process_frame
+		press.pressed = true
+		FingerPress.press(self, [press])
+
+
+## Drawn [param alpha] opaque, under what its row's opacity already is ([member HintRow.room]).
+func give_way(alpha: float) -> void:
+	self_modulate.a = alpha
+	_key.fade(alpha)
 
 
 ## Whether the hint shows whole: none of it or of what holds it faded.

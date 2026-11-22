@@ -9,6 +9,7 @@ import app.cartouche.core.art.PixelRect
 import app.cartouche.core.files.FileFacts
 import app.cartouche.core.files.Shell
 import app.cartouche.core.files.facts
+import app.cartouche.core.platforms.FileNamePattern
 import app.cartouche.core.platforms.PlatformId
 import arrow.core.None
 import arrow.core.Some
@@ -342,6 +343,16 @@ class ScanTest {
             Scan.of(ps2, FolderContents(files.shuffled(random), skipped.shuffled(random)), ps2Titles, grouping) shouldBe
                 Scan.of(ps2, FolderContents(files, skipped), ps2Titles, grouping)
         }
+    }
+
+    @Test
+    fun `INV-26 a download not put in yet is never a game, even for players that open any file`() {
+        val any = FileNamePattern.of(".*").shouldBeSome()
+        val open = ps2.copy(accepts = any, players = ps2.players.map { it.copy(accepts = any) })
+        val arriving = listOf("Game (Europe).iso.ready", "Game (Disc 1).chd.READY", "Game.cue.ready", "Game (Track 1).bin.ready")
+        val scan = Scan.of(open, contents(arriving.map { listed(it) } + listed("Other (Europe).iso")), ps2Titles, DiscGrouping.GROUPED)
+        scan.games.map { it.discs.head.file.name.value } shouldBe listOf("Other (Europe).iso")
+        scan.ignored.map { it.file.name.value }.toSet() shouldBe arriving.toSet()
     }
 
     @Test

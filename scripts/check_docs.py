@@ -19,7 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # Written at run time, never tracked: cited in the docs as what a run produces.
 GENERATED = ("build/", "app/addons/gdUnit4", "kotlin/local.properties", "user://")
-RUNTIME_FILES = {"snapshot.json", "start.pck", "start_next.pck", "console-variants.json"}
+RUNTIME_FILES = {"snapshot.json", "start.pck", "start_next.pck", "console-variants.json", "remote/transfers.json",
+                 "remote/arrivals.json"}
 EXTENSIONS = ("gd tscn tres kt kts json tsv py sh gdshader gdshaderinc md svg glb png cfg godot toml properties xml "
               "txt wav ogg html pck").split()
 SOURCES = ("*.gd", "*.kt", "*.c", "*.kts", "*.tscn", "*.tres", "*.json", "*.py", "*.sh", "*.cfg", "*.godot", "*.gdshader",

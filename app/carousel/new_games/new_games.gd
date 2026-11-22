@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name NewGames
-extends Node
+extends NewMarks
 ## The consoles' folders read again, and the games those re-reads brought that the user has not seen yet
 ## ([AndroidServices.Arrivals]). [method read_again] reads every folder of [member platforms] one console a request, so
 ## that a launch asked meanwhile waits for one console's read at most. A library a re-read changed waits in
@@ -9,9 +9,6 @@ extends Node
 ## place. The marks shown are those the plugin's latest answer told ([signal AndroidServices.arrivals_told]), less the
 ## consoles entered and the games left that it has not answered yet: an answer it sent before hearing of them must
 ## not bring a mark back.
-
-## The marks shown changed.
-signal changed
 
 var android: AndroidServices = Android
 ## The platforms whose folders [method read_again] reads, as the library last shown has them.
@@ -24,6 +21,8 @@ var _again := false
 ## The consoles entered and the games left whose answer has not come yet.
 var _entering: Dictionary[String, bool] = {}
 var _leaving: Dictionary[String, bool] = {}
+## Consoles to read again besides [member platforms], once ([method read_console]).
+var _also := PackedStringArray()
 
 
 func _ready() -> void:
@@ -47,6 +46,10 @@ func read_again() -> void:
 		_again = false
 		var started := Time.get_ticks_msec()
 		var read: PackedStringArray = platforms.call()
+		for platform_id in _also:
+			if platform_id not in read:
+				read.append(platform_id)
+		_also.clear()
 		for platform_id in read:
 			var answer := await android.refresh_platform(platform_id)
 			if not answer.ok:
@@ -59,9 +62,21 @@ func read_again() -> void:
 	_reading = false
 
 
+## Reads [param platform_id]'s console again, with every folder of [member platforms]: a game was put in it.
+func read_console(platform_id: String) -> void:
+	_also.append(platform_id)
+	read_again()
+
+
 ## Whether a library waits to show since [method take_library] last took it.
 func has_library() -> bool:
 	return _library != null
+
+
+## Whether a library waits to show with [param platform_id]'s console still on the ring.
+func waits_with(platform_id: String) -> bool:
+	return _library != null and _library.shelves.any(func(shelf: AndroidServices.Shelf) -> bool:
+		return shelf.platform_id == platform_id)
 
 
 ## The library waiting, taken once; none when the plugin wrote another since (a name given, a label chosen, the
@@ -82,9 +97,9 @@ func has_new() -> bool:
 	return not _arrivals.unseen.is_empty()
 
 
-## Whether [param game_id] is a game not seen yet.
-func is_new(game_id: String) -> bool:
-	return _arrivals.unseen.has(game_id) and not _leaving.has(game_id)
+## Whether [param key] is the id of a game not seen yet.
+func is_new(key: String) -> bool:
+	return _arrivals.unseen.has(key) and not _leaving.has(key)
 
 
 ## How many games of [param shelf] its console announces.

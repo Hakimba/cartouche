@@ -123,7 +123,9 @@ public value class ScreenScraperSystem(public val id: Int)
  * which an unknown file is not taken for a game ([minimumBytes]), what its scans show ([ArtKind]: none when its
  * games' images are not looked for), where its scans are named after their serial, if anywhere, and
  * the system ScreenScraper's textures of its games are asked under, when it has a texture table,
- * and what Cartouche corrects in its Daijishō players ([PlayerFix]), by player id.
+ * and what Cartouche corrects in its Daijishō players ([PlayerFix]), by player id; and the [romm] slugs a RomM server
+ * names it by (its platforms' `slug`, never the folder name its owner chose): several, as RomM keeps two names of one
+ * console (`snes` and `sfam`) apart.
  */
 @Serializable
 public data class PlatformProfile(
@@ -136,6 +138,7 @@ public data class PlatformProfile(
     public val players: Map<PlayerId, PlayerFix> = emptyMap(),
     @Serializable(with = FloorsSerializer::class)
     public val minimumBytesByExtension: Map<FileExtension, Long> = emptyMap(),
+    public val romm: List<String> = emptyList(),
 ) {
     /**
      * The size under which an unknown file named [name] is not a game: its format's own floor when the profile gives

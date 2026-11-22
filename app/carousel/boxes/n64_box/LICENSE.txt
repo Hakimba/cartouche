@@ -1,0 +1,13 @@
+Model Information:
+* title:	SNES SUPER MARIO WORLD BOX
+* source:	https://sketchfab.com/3d-models/snes-super-mario-world-box-18c44fb2ca494e95b62739da0c8d2a6d
+* author:	Frank Rennau (https://sketchfab.com/rennau)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+Changed: cut into the parts that open as the real box does, its sleeve laid as one printed sheet, the inside of each
+console's case built on its shell; the download's printed art is not kept.
+
+This work is based on "SNES SUPER MARIO WORLD BOX" (https://sketchfab.com/3d-models/snes-super-mario-world-box-18c44fb2ca494e95b62739da0c8d2a6d) by Frank Rennau (https://sketchfab.com/rennau) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

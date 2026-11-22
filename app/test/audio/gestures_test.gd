@@ -95,3 +95,20 @@ func test_left_and_right_on_the_sounds_line_turn_them_down_and_up_heard_at_their
 	assert_bool(AudioServer.is_bus_mute(bus)).is_false()
 	assert_object(ScreenFixtures.focus(self)).is_same(settings.row_of(&"sounds"))
 	Sounds.level = SoundEffects.LEVELS
+
+
+func test_a_notice_plays_its_cue_as_it_shows_never_while_it_cannot_and_a_game_joining_it_plays_none() -> void:
+	var notice: ServerNotice = auto_free(ServerNotice.new())
+	var allowed := [false]
+	notice.allowed = func() -> bool: return allowed[0]
+	add_child(notice)
+	_hush()
+	notice.tell(AndroidServices.ServerFetch.new({"title": "Okami", "platform_id": "ps2", "state": "ready"}))
+	await await_idle_frame()
+	assert_array(_heard()).is_empty()
+	allowed[0] = true
+	await await_idle_frame()
+	assert_array(_heard()).is_equal([Cue.NOTICE])
+	_hush()
+	notice.tell(AndroidServices.ServerFetch.new({"title": "Ico", "platform_id": "ps2", "state": "ready"}))
+	assert_array(_heard()).is_empty()

@@ -27,9 +27,10 @@ const BESIDE := Vector2(420.0, 0.0)
 const HELD_S := 0.7
 const _BUTTONS: Dictionary[String, JoyButton] = {
 	"LEFT": JOY_BUTTON_DPAD_LEFT, "RIGHT": JOY_BUTTON_DPAD_RIGHT, "DOWN": JOY_BUTTON_DPAD_DOWN, "A": JOY_BUTTON_A,
-	"B": JOY_BUTTON_B, "X": JOY_BUTTON_X, "Y": JOY_BUTTON_Y, "START": JOY_BUTTON_START,
+	"B": JOY_BUTTON_B, "X": JOY_BUTTON_X, "Y": JOY_BUTTON_Y, "START": JOY_BUTTON_START, "R3": JOY_BUTTON_RIGHT_STICK,
 }
-const _PADS: Array[String] = ["LEFT", "RIGHT", "UP", "DOWN", "A", "A", "A", "B", "X", "Y", "START"]
+const _PADS: Array[String] = ["LEFT", "RIGHT", "UP", "DOWN", "A", "A", "A", "B", "X", "Y", "START", "SHELF_UP",
+	"SHELF_DOWN"]
 const _FINGERS: Array[String] = ["TAP", "TAP_LEFT", "TAP_RIGHT", "LONG", "FLICK"]
 ## Dragged sideways past one step of the ring ([constant ConsoleOrder._DRAG_STEP]): only the placing's.
 const _DRAGS: Array[String] = ["DRAG_LEFT", "DRAG_RIGHT"]
@@ -52,11 +53,12 @@ const _COMMON: Array[ScreenModel.At] = [ScreenModel.At.CONSOLES, ScreenModel.At.
 	ScreenModel.At.PROPERTIES, ScreenModel.At.LABELS, ScreenModel.At.NAMING, ScreenModel.At.FORM,
 	ScreenModel.At.FORM_LIST, ScreenModel.At.SETTINGS, ScreenModel.At.SETTINGS_PAGE]
 const _NEEDED: Dictionary[int, Array] = {
-	0: [ScreenModel.At.NO_CONSOLE],
-	1: [],
-	2: [ScreenModel.At.ORDER, ScreenModel.At.ORDER_HOLDING],
+	0: [ScreenModel.At.NO_CONSOLE, ScreenModel.At.SERVER],
+	1: [ScreenModel.At.SHELF, ScreenModel.At.SERVER, ScreenModel.At.CLOSE_UP],
+	2: [ScreenModel.At.ORDER, ScreenModel.At.ORDER_HOLDING, ScreenModel.At.SHELF, ScreenModel.At.SERVER,
+		ScreenModel.At.CLOSE_UP],
 	3: [ScreenModel.At.ORDER, ScreenModel.At.ORDER_HOLDING, ScreenModel.At.PLACING, ScreenModel.At.CONFIRM,
-		ScreenModel.At.FORM_MODELS],
+		ScreenModel.At.FORM_MODELS, ScreenModel.At.SHELF, ScreenModel.At.SERVER, ScreenModel.At.CLOSE_UP],
 }
 
 
@@ -70,23 +72,23 @@ func after_test() -> void:
 # The walk may run several seeds (WALK_SEEDS): GdUnit's five minutes per test would cut it short.
 @warning_ignore("unused_parameter")
 func test_inv_20_a_walk_of_presses_from_no_console_never_leaves_a_dead_screen(timeout := 3600000) -> void:
-	await _walk({}, 360442)
+	await _walk({}, 361002)
 
 
 @warning_ignore("unused_parameter")
 func test_inv_20_a_walk_of_presses_from_one_console_never_leaves_a_dead_screen(timeout := 3600000) -> void:
-	await _walk({"ps2": 3}, 360413)
+	await _walk({"ps2": 3}, 361113)
 
 
 @warning_ignore("unused_parameter")
 func test_inv_20_a_walk_of_presses_from_two_consoles_never_leaves_a_dead_screen(timeout := 3600000) -> void:
-	await _walk({"ps2": 3, "gc": 2}, 360433)
+	await _walk({"ps2": 3, "gc": 2}, 361204)
 
 
 @warning_ignore("unused_parameter")
 func test_inv_20_a_walk_of_presses_from_three_consoles_never_leaves_a_dead_screen(timeout := 3600000) -> void:
-	# A seed whose walk comes to every screen it needs at least twice: 360414 comes to the naming once.
-	await _walk({"ps2": 3, "gc": 2, "gba": 2}, 360415)
+	# Seeds whose walks come to every screen they need at least twice (most seeds do not: 361302 never places).
+	await _walk({"ps2": 3, "gc": 2, "gba": 2}, 361311)
 
 
 ## The folder field pressed twice before the first picker answers asks for one picker only.
@@ -259,7 +261,7 @@ func _begin(consoles: Dictionary[String, int], walk_seed: int) -> Run:
 	run.carousel = Fixtures.fresh_carousel(self, device)
 	run.model.slow = device.slow
 	run.model.failing = device.failing
-	run.model.start(ScreenWatch.with_games(device))
+	run.model.start(ScreenWatch.on_ring(device))
 	await Fixtures.wait(self, func() -> bool: return Fixtures.alive(run.carousel))
 	return run
 
@@ -293,6 +295,12 @@ func _draw(run: Run) -> Array[String]:
 		var pad := _PADS[random.randi_range(0, _PADS.size() - 1)]
 		# A on the confirmation may be on Remove: B instead, unless a removal is allowed ([method _above_start]).
 		if pad == "A" and at == ScreenModel.At.CONFIRM and not _above_start(run, run.model.consoles):
+			pad = "B"
+		# The ribbon takes every press while it is open, R1 and up as two of its own: its model is not this one's.
+		if pad.begins_with("SHELF") and at in [ScreenModel.At.SEARCH, ScreenModel.At.SHELF_SEARCH]:
+			pad = "B"
+		# The boxes' ribbon finds games on the desktop (the games' finds none there): what it keeps is its own tests'.
+		if pad in ["A", "DOWN", "Y"] and at == ScreenModel.At.SHELF_SEARCH:
 			pad = "B"
 		# Up held spans frames, like the "+": a transition ending under it would open the ball by itself.
 		if pad == "UP":
@@ -333,14 +341,21 @@ func _errand(run: Run) -> Array[String]:
 	var ways: Array[Array] = []
 	match model.at:
 		ScreenModel.At.NO_CONSOLE:
-			ways = [["focus:Add", "A"], ["Y"]]
+			ways = [["focus:Add", "A"], ["Y"], ["focus:Add", "DOWN", "A"]]
 		ScreenModel.At.CONSOLES:
 			# Edit's swatches and confirmation lie two screens away: an errand also goes there in one go.
 			ways = [["A"], ["X"], ["X", "settle", "focus:Model", "A"], ["X", "settle", "focus:Cancel", "A"], ["DOWN"], ["Y"],
-				_plus()]
+				_plus(), ["SHELF_UP"]]
+		ScreenModel.At.SERVER:
+			ways = [["B"], ["SHELF_DOWN"], ["RIGHT", "B"], ["RIGHT", "LEFT", "SHELF_DOWN"]]
 		ScreenModel.At.GAMES:
-			ways = [["X"], ["DOWN"], ["Y"], ["B"], ["UP", "LET_UP"]]
-		ScreenModel.At.SEARCH:
+			ways = [["X"], ["DOWN"], ["Y"], ["B"], ["UP", "LET_UP"], ["SHELF_UP"]]
+		ScreenModel.At.SHELF:
+			ways = [["B"], ["SHELF_DOWN"], ["RIGHT", "B"], ["A", "X", "B"], ["RIGHT", "A", "A", "B"], ["DOWN"],
+				["X", "RIGHT", "X", "Y"], ["X", "B", "B"], ["R3"], ["R3", "B"], ["R3", "LEFT", "B", "B"]]
+		ScreenModel.At.CLOSE_UP:
+			ways = [["B"], ["X", "B"]]
+		ScreenModel.At.SEARCH, ScreenModel.At.SHELF_SEARCH:
 			ways = [["UP", "LET_UP"], ["B"], ["START"]]
 		ScreenModel.At.PROPERTIES:
 			ways = [["focus:Zone", "A"], ["focus:Name", "A"], ["B"]]
@@ -375,6 +390,8 @@ func _errand(run: Run) -> Array[String]:
 				["focus:GamesFloat", "A"], ["focus:GamesInLine", "A"], ["B"]]
 		ScreenModel.At.SETTINGS_PAGE:
 			ways = [["A"], ["RIGHT", "A"], ["B"]]
+		ScreenModel.At.PAIRING:
+			ways = [["B"]]
 	var presses: Array[String] = []
 	presses.assign(ways[run.random.randi_range(0, ways.size() - 1)])
 	return presses
@@ -392,12 +409,13 @@ func _filling(run: Run) -> Array[String]:
 
 
 ## The app put aside and brought back 0 to 12 frames later; two times in three, unless a console is being placed,
-## one console's folder changed meanwhile: a game copied in, or all its games deleted while another keeps some and the
-## consoles stay as many as the walk started with.
+## one console's folder changed meanwhile: a game copied in, or all its games deleted (the console staying on the ring,
+## empty for the rest of the walk) while another keeps some and the consoles stay as many as the walk started with.
 func _aside(run: Run) -> Array[String]:
 	var random := run.random
 	var tokens: Array[String] = ["pause"]
-	var with_games := ScreenWatch.with_games(run.device)
+	var with_games: Array[String] = []
+	with_games.assign(ScreenWatch.on_ring(run.device).filter(func(id: String) -> bool: return run.device.consoles[id] > 0))
 	if random.randi_range(0, 2) > 0 and not with_games.is_empty() and run.model.at != ScreenModel.At.PLACING:
 		var changed := with_games[random.randi_range(0, with_games.size() - 1)]
 		var emptied := _above_start(run, with_games) and with_games.size() > 1 and random.randi_range(0, 1) == 0
@@ -436,8 +454,9 @@ func _obey(run: Run, token: String) -> void:
 		"row":
 			_focus_row(run, what)
 		"pause":
+			var toss_waiting := run.carousel._toss.is_busy() and run.carousel._toss._clock_s < 0.0
 			await Fixtures.pause(self)
-			run.model.paused()
+			run.model.paused(toss_waiting)
 		"resume":
 			await Fixtures.resume(self)
 			run.model.resumed()
@@ -465,8 +484,18 @@ func _obey(run: Run, token: String) -> void:
 ## One press: what the app says of itself is read, compared when it takes presses, the press sent, then given to
 ## the model with what was read.
 func _press(run: Run, pressed: String) -> void:
+	# A on the server's consoles opens the form adding one, which server_consoles_test.gd walks.
+	if pressed == "A" and run.model.at == ScreenModel.At.SERVER:
+		return
+	# A chord is read as its direction lands, R1 held a frame before: the screen may change meanwhile.
+	var chord := pressed.begins_with("SHELF")
+	var toss_waiting := run.carousel._toss.is_busy() and run.carousel._toss._clock_s < 0.0
+	if chord:
+		await Fixtures.hold_r1(self)
 	var seen := _look(run)
 	if seen.phase == ScreenModel.Phase.LIVE and not _agree(run, seen):
+		if chord:
+			await Fixtures.hold_r1(self, false)
 		return
 	var point := run.carousel._selected_point()
 	match pressed:
@@ -488,6 +517,12 @@ func _press(run: Run, pressed: String) -> void:
 			await Fixtures.touch(self, [point, point - _DRAG])
 		"DRAG_RIGHT":
 			await Fixtures.touch(self, [point, point + _DRAG])
+		"SHELF_UP":
+			await Fixtures.joypad(self, JOY_BUTTON_DPAD_UP)
+			await Fixtures.hold_r1(self, false)
+		"SHELF_DOWN":
+			await Fixtures.joypad(self, JOY_BUTTON_DPAD_DOWN)
+			await Fixtures.hold_r1(self, false)
 		"BACK":
 			run.carousel.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 			for frame in 3:
@@ -495,6 +530,8 @@ func _press(run: Run, pressed: String) -> void:
 		_:
 			await Fixtures.joypad(self, _BUTTONS[pressed])
 	var sent := ScreenModel.Press.keys().find("B" if pressed == "BACK" else pressed) as ScreenModel.Press
+	# The toss gave way to the chord when it waited before and no longer flies.
+	seen.toss_waiting = chord and toss_waiting and not run.carousel._toss.is_busy()
 	run.row = run.model.press(sent, seen, _look(run))
 
 
@@ -503,7 +540,7 @@ func _release(run: Run, request: StringName) -> void:
 	if request not in run.device.slow:
 		return
 	run.device.let_go(request)
-	run.model.answered(request, ScreenWatch.with_games(run.device))
+	run.model.answered(request, ScreenWatch.on_ring(run.device))
 	await await_idle_frame()
 
 
@@ -579,10 +616,10 @@ func _settle(run: Run) -> void:
 		return
 	if not _agree(run, _look(run)):
 		return
-	var read_again := func() -> bool: return _look(run).consoles == ScreenWatch.with_games(run.device)
+	var read_again := func() -> bool: return _look(run).consoles == ScreenWatch.on_ring(run.device)
 	if run.model.due and run.model.at in _FREE and not await Fixtures.until(self, read_again):
 		_stop(run, "the folders read again never showed: %s on screen, %s on the device" % [_look(run).consoles,
-			ScreenWatch.with_games(run.device)])
+			ScreenWatch.on_ring(run.device)])
 		return
 	var still := func() -> bool:
 		var standing: bool = Fixtures.ScreenAgreement.shown(carousel)["still"]
@@ -691,7 +728,7 @@ class WalkDevice extends Fixtures.NewDevice:
 		return Request[String(request).to_upper()]
 
 	func place_console(platform_id: String, gap: int) -> AndroidServices.Placed:
-		order = PackedStringArray(ScreenWatch.with_games(self))
+		order = PackedStringArray(ScreenWatch.on_ring(self))
 		var answer := super(platform_id, gap)
 		if answer.ok:
 			var ordered: Dictionary[String, int] = {}

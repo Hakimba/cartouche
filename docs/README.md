@@ -70,6 +70,7 @@ Debug builds read arguments after `--` on a desktop (`$GODOT --path app -- --she
 | `--backdrop=dark` | desktop only: starts on that background (`light`, `dark`, `light_grey`, `anthracite`, `device`) |
 | `--pixel-veil=off` | desktop only: starts with the background's pixel veil still |
 | `--new-games=gba:2` | desktop only: those consoles get a folder, and their first re-read brings that many made-up games (`0`: the folder alone) |
+| `--new-server-games=ps2:2,wii` | desktop only: the made-up server's first two PS2 boxes are new (a dot on each, "+2" on the games' chip), and a console named alone is new on the server's consoles ("+1" on the consoles' chip) |
 | `--library-unreadable` | desktop only: starts as after a damaged library file, with no console and the message saying so |
 
 ## The engine template

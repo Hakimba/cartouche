@@ -59,6 +59,7 @@ Each state is one value with one owner. Read it there; never keep a copy or a fl
 | The search ribbon | `SearchModel`, a class with no node | A press changes it and answers what `GameSearch` then plays |
 | How the selected game stands | `SelectedStand`, told whole to `ShelfRow` | Posed, tossed, staged for its properties, or outside the row for a launch |
 | The background shown | `Backdrop.palette` | See [Studio](#studio) |
+| The downloads from the player's server | `Transfers` (plugin), its book in `remote/transfers.json` (`TransferBook`, core) | The queue is a `Downloads` (core); every change is kept before a file is touched, so a download cut by the app's end goes on at its next start |
 
 ## The core
 
@@ -81,6 +82,8 @@ Kotlin on Arrow, kotlinx.serialization and XZ for Java. The plugin is its only c
 | `shelves`, `search` | `Shelves.kt`, `Finder.kt`, `Words.kt`, `Query.kt`, `TitleLetter.kt` | One shelf per platform in title order, the `Selection` restored on it; the ribbon's index (by letter or region) and search |
 | `art`, `regions` | `ArtSources.kt`, `ArtIndex.kt`, `TextureTable.kt`, `Regions.kt`, `PreferredRegion.kt`, `Artwork.kt`, `LabelCut.kt`, `LabelFraming.kt`, `Scraping.kt`, `Absences.kt`, `ProvisionalArt.kt`, `ScreenScraper.kt` | Which images a game may get and in which order (`ArtSources.order`), closest region first; how a label is cut from a scan; a run's state; what no source has; ScreenScraper's availability and limits |
 | `settings`, `storage` | `Settings.kt`, `Setting.kt`, `VersionedJson.kt`, `DocumentPaths.kt` | The app's choices and their declarations; the versioned JSON of a small stored state; a document id as a path |
+| `server` | `Downloads.kt`, `Transfer.kt`, `TransferBook.kt`, `ServerShelf.kt`, `ServerSearch.kt`, `ServerArrivals.kt` | The games of the player's server; what its reads found new (`ServerArrivals`: never at the first read after a pairing, only games of the device's consoles and consoles it can add); the download queue (three at a time, the others waiting in the order asked); how a file resumes (`Resume.take`: a `Range` answer added only when it is exactly the rest), is checked (size, MD5) and is named while it arrives (`Arriving.kt`: `<name>.ready`, never a game for the scan) |
+| `input` | `PadMapping.kt` | A controller's mapping in the controller database's words: buttons as Android names them, sticks and triggers by the Android axes it has, numbered as Godot numbers them |
 
 ## The plugin
 
@@ -90,13 +93,14 @@ permission with its reason.
 | File | Responsibility |
 |---|---|
 | `CartouchePlugin.kt` | The only class Godot sees (the `CartoucheAndroid` singleton); its `@UsedByGodot` methods are the whole API. `onLibrary(requestId) { }` runs a call on the library thread and answers it, and `timed` (`Wire.kt`) traces how long a step took: a new method uses them, never its own threading |
-| `Threads.kt` | The coroutine scope and dispatchers: one library thread running library work in arrival order, a planning thread, a low-priority thread for the search finders, the variant downloads |
+| `Threads.kt` | The coroutine scope and dispatchers: one library thread running library work in arrival order, a planning thread, a low-priority thread for the search finders, the variant downloads, the server's downloads |
 | `Reference.kt` | What `loadCatalog` loads, as one immutable value. A platform's tables (titles, prints, art) are read from the APK's assets on first need, off Godot's thread; the art tables are let go once a label run is over |
 | `Sent.kt`, `Wire.kt` | [The wire](#the-wire) |
 | `LibraryService.kt` (package `library`) | Scans, counts, choices, removals, selections and launch lookups, one at a time. A scan reads the facts of new or changed files only (`FactsStore`). A re-read (`refreshPlatform`, as the app comes to the screen) writes the library only when it changed and marks the games it brought (`Arrivals`) |
-| Package `storage` | `AtomicText.kt`: every write is whole or not at all. `Folders.kt`: read access to picked folders, nothing more. `LibraryStore.kt`, `StateFile.kt`, `FactsStore.kt`, `DocumentBytes.kt` |
+| Package `server` | `ServerBridge.kt`: what the plugin answers and tells of the server (pairing, shelf, search, downloads), one signal path for the states and one for the progress. `ServerSession.kt`: the pairing and the catalogue. `ServerNews.kt`: what its reads found new, kept in `remote/arrivals.json`, told as a read changes it, cleared as the player sees it. `Transfers.kt`: the downloads, three games at once side by side on `threads.transfer`, the folder's changes (a file made or deleted, a put-in, a sweep) one at a time behind a lock, so that a slow connection holds no put-in back; a pause or a game taken back closes its connection; a download only creates files, renames and deletes only those it created, and fails on a name already there; it takes the MD5 as it writes, and belongs to one server; the folders are looked at again as a shelf of boxes opens, a file the player deleted making its game only on the server again. `GameFolder.kt`: a console's folder through its documents provider. `ServerHttp.kt`: the server's calls and the files' requests, one client: the token only to the paired origin, redirects never followed. `TransferService.kt`: the foreground service and its notification while a download runs |
+| Package `storage` | `AtomicText.kt`: every write is whole or not at all. `Folders.kt`: read access to picked folders, and write access to a console's folder once the player gives it for a download. `LibraryStore.kt`, `StateFile.kt`, `FactsStore.kt`, `DocumentBytes.kt` |
 | Package `launch` | `Launcher.kt`: `checkGame` starts nothing (INV-05), `start` starts the activity. `IntentMapper.kt`: the intent from a `LaunchSpec`. `LateStart.kt`: refuses a start past its deadline. `Curtain.kt`: the black window while the emulator starts (INV-07) |
-| Package `art` | `ArtService.kt` coordinates; `Scraper.kt` runs a run on a few workers and tells Godot; `Fetch.kt`, `ArtFetching.kt` and `ScreenScraperFetch.kt` download within the sources' limits, credentials never stored or traced (INV-19); `ArtImages.kt` cuts; `ArtStore.kt` stores whole images only (INV-18); `VariantDownloads.kt`, `LabelChoices.kt`, `OwnPictures.kt` serve the label chooser |
+| Package `art` | `ArtService.kt` coordinates; `Scraper.kt` runs a run on a few workers and tells Godot; `Fetch.kt`, `ArtFetching.kt` and `ScreenScraperFetch.kt` download within the sources' limits, credentials never stored or traced (INV-19); `ArtImages.kt` cuts (a box's face twice when its scan is larger than the shelf shows it: small for the shelf, large for the close-up); `ArtStore.kt` stores whole images only (INV-18); `VariantDownloads.kt`, `LabelChoices.kt`, `OwnPictures.kt` serve the label chooser; `LabelsAhead.kt` downloads the label of a server game while it arrives or waits to be put in, cuts it for the medium of its put-in, and keeps its image for the scraper to take with no download |
 | `PendingPick.kt`, `Battery.kt`, `NativeHeap.kt`, `DebugOptions.kt` | A system picker answered exactly once (INV-06); the battery; freed memory handed back to the system (`releaseMemory`); the debug arguments |
 
 ### The wire
@@ -109,7 +113,8 @@ call adds the library's `"revision"`. Keys are the properties' names in snake ca
 `app/adapters/android/android_wire.gd` (`AndroidWire`) is generated from those types by `WireScriptTest`, failure
 codes included; only what follows a class's `# By hand` line is edited. To change what is sent, change `Sent.kt`,
 then run `cd kotlin && ./gradlew :android:testDebugUnitTest --tests '*WireScriptTest' -Pwire.write=true`.
-`DesktopDemoTest` fails when `desktop.json` is out of date and writes the new one.
+`DesktopDemoTest` fails when `desktop.json` or `server.json` (the made-up RomM shelf) is out of date and writes the
+new one.
 
 ## The Godot shell
 
@@ -126,7 +131,8 @@ The main scene is `app/carousel/carousel.tscn`. Three autoloads start before it:
 | `app/carousel/media/`, `app/carousel/models/` | One folder per medium; `ModelShape`, `ShapedMesh`, `MeshBuilder` and the shared shaders. Models share `solid.gdshader`, `label.gdshader` and a few others, never standard materials: every distinct material is a shader the driver keeps |
 | `app/carousel/launch/` | `GameLaunch`: a launch from A to the carousel shown again (INV-21). `Insertion`: the motion of a medium into a console without its own animation |
 | `app/carousel/search/` | `GameSearch` (the ribbon), `SearchModel`, `title_marks.gd` |
-| `app/carousel/new_games/` | `NewGames` re-reads every console's folder as the app comes to the screen and shows a changed library once the carousel is free; `RailBadge` and `NewGameDots` mark the new games |
+| `app/carousel/new_games/` | `NewGames` re-reads every console's folder as the app comes to the screen and shows a changed library once the carousel is free; `NewServerGames` holds what the server's reads found new; `RailBadge` (also in `ShelfChip`, as "+N") and `NewGameDots` (over the games row and over the shelf's boxes, any `NewMarks`) mark them |
+| `app/carousel/server/` | The server shelf above a console's games: `BoxRow` (a fixed pool of `BoxPlace`s, each box drawn alone in a `MediaView`), `BoxPrint` (a box's printed faces), `BoxLook` (`app/data/boxes.json`), `ShelfClimb` (the way up and down), `BoxCloseUp` (R3: the middle box brought close to read, L1 / R1 or a pinch to zoom, B to send it back; its faces read whole and printed sharper for it alone), `ShelfChip` (R1 + up, by the clock, to the boxes or the server's consoles), `ServerConsolesView`, `RingClimb` and `ConsoleLoot` (the server's consoles above the ring, the way up to them, and a console added there dropping onto the ring), `ShelfStates` (each game's state, A on a box, the games chosen with X and acted on with Y), `ServerMarks` (the marks of the games' states, the middle one's before its title), `ServerNotice` (one notice at the bottom centre for every download ended). `BoxOpening` (how a box opens, from its model's note). The boxes are models of real ones in `app/carousel/boxes/<family>/` (`scripts/import_boxes.py`), with the inside of each console's case; the others are baked there by `scripts/bake_boxes.sh` |
 | `app/carousel/properties/` | `DiscProperties`: a game's label (the images on offer, a picture of the user's own and its framing) and name |
 | `app/studio/` | The shared look: [Studio](#studio) |
 | `app/dev/` | `Diagnostics`, `CarouselBench`, `FrameShots`, `StartTrace`, `DevSounds`, and the [debug bridge](debug-bridge.md), left out of release exports by `app/addons/cartouche_dev/` |

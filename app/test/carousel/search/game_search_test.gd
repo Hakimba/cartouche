@@ -83,7 +83,7 @@ func test_down_opens_the_ribbon_on_the_letter_shown_and_left_and_right_jump_the_
 	# Down again, by region: the carousel keeps the games of the shown game's region only, still on it,
 	# and each region's alone as the cursor moves.
 	Fixtures.press(carousel, &"ui_down")
-	assert_bool(carousel._search._model.by_region).is_true()
+	assert_bool(carousel._search._model.grouped).is_true()
 	assert_str(_shown(carousel)).is_equal("Ico")
 	assert_str(carousel._row.selected_game().regions[0]).is_equal("USA")
 	assert_array(_regions_shown(carousel)).is_equal(["USA"])
@@ -311,7 +311,7 @@ func test_a_stick_pushed_once_opens_the_ribbon_then_moves_its_cursor_one_letter_
 	for value in _PUSH:
 		_stick(carousel, JOY_AXIS_LEFT_Y, value)
 	assert_bool(carousel._search.is_open()).is_true()
-	assert_bool(carousel._search._model.by_region).is_false()
+	assert_bool(carousel._search._model.grouped).is_false()
 	var cursor := carousel._search._model.cursor
 	for value in _PUSH:
 		_stick(carousel, JOY_AXIS_LEFT_X, value)

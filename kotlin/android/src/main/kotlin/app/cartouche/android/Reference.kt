@@ -29,6 +29,7 @@ internal enum class Table(private val folder: String) {
     PRINTS("prints"),
     ART("art"),
     TEXTURES("screenscraper"),
+    BOX_ART("box_art"),
     ;
 
     /** Where [platform]'s file is, under the project's root (`res://`). */
@@ -77,7 +78,7 @@ internal class Reference(
 
     fun sources(platform: PlatformId, preferred: Option<PreferredRegion>): ArtSources = artSources
         .once(platform) {
-            loaded(platform, "art", setOf(Table.ART, Table.TEXTURES)) { tables ->
+            loaded(platform, "art", setOf(Table.ART, Table.TEXTURES, Table.BOX_ART)) { tables ->
                 timed(
                     "art",
                     { sources: ArtSources, took ->
@@ -100,7 +101,8 @@ internal class Reference(
     /** Read from the first lines of the platform's art tables alone: asked for each game, it indexes nothing. */
     fun artVersion(platform: PlatformId): Option<ArtVersion> = versions.once(platform) {
         fun firstLine(table: Table) = files.open(table, platform).flatMap { file -> file.bufferedReader().use { it.readLine().toOption() } }
-        ArtSources.versionOf(catalog, platform, PlatformTables(art = firstLine(Table.ART), textures = firstLine(Table.TEXTURES)))
+        val tables = PlatformTables(art = firstLine(Table.ART), textures = firstLine(Table.TEXTURES), boxes = firstLine(Table.BOX_ART))
+        ArtSources.versionOf(catalog, platform, tables)
     }
 
     /**
@@ -116,7 +118,7 @@ internal class Reference(
 
         fun text(table: Table) =
             if (table in wanted) files.open(table, platform).map { file -> file.bufferedReader().use { it.readText() } } else None
-        val tables = PlatformTables(text(Table.TITLES), text(Table.PRINTS), text(Table.ART), text(Table.TEXTURES))
+        val tables = PlatformTables(text(Table.TITLES), text(Table.PRINTS), text(Table.ART), text(Table.TEXTURES), text(Table.BOX_ART))
         val read = started.elapsedNow()
         return index(tables).also {
             trace("catalog") {

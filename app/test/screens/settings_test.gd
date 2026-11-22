@@ -146,7 +146,7 @@ func test_the_language_line_scrolls_into_the_card_and_its_page_offers_every_lang
 	assert_bool(await _settings_ready(carousel)).is_true()
 	# Six lines show; the last scrolls in, and the first out of sight, unseen and untouchable.
 	assert_float(menu.row_of(&"language").modulate.a).is_zero()
-	for step in 8:
+	for step in 10:
 		await Fixtures.action(self, &"ui_down")
 	assert_str(_focused()).is_equal("Language")
 	assert_float(menu.row_of(&"language").modulate.a).is_equal(1.0)
@@ -385,9 +385,9 @@ func test_inv_20_on_every_settings_screen_exactly_one_control_of_it_has_the_focu
 	var pages: Dictionary[String, String] = {"ButtonStyle": "ButtonStyle", "Graphics": "EdgeSmoothing", "Backdrop": "Backdrop",
 		"Region": "PreferredRegion", "Language": "Language"}
 	for line: String in pages:
-		for step in 8:
+		for step in 10:
 			await Fixtures.action(self, &"ui_up")
-		for step in 8:
+		for step in 10:
 			if _focused() == line:
 				break
 			await Fixtures.action(self, &"ui_down")

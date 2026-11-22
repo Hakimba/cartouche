@@ -1,0 +1,22 @@
+{
+ "family": "dvd_case",
+ "why": "Amaray keep case, PS2 / Wii / Xbox 360",
+ "size_mm": [135.0, 190.0, 14.0],
+ "kind": "case",
+ "spine": "left",
+ "print_mm": {
+  "back": [0, 0, 131.17, 181.0],
+  "spine": [133.17, 0, 14.0, 181.0],
+  "cover": [149.17, 0, 131.6, 181.0],
+  "flap": [0, 183.0, 4.0, 4.0],
+  "sheet": [280.76, 187.0]
+ },
+ "hinge_mm": [-67.5, 0.0, 7.0],
+ "spine_hinge_mm": [-67.5, 0.0, -7.0],
+ "hinge_axis": [0.0, 1.0, 0.0],
+ "opens_deg": 170.0,
+ "shell_colour": "#141518",
+ "seat_mm": null,
+ "floor_mm": 1.54,
+ "lid_floor_mm": 1.54
+}

@@ -3,15 +3,20 @@ package app.cartouche.android
 
 import android.app.Activity
 import android.graphics.ImageDecoder
+import android.net.Uri
 import android.os.Looper
+import android.provider.DocumentsContract
 import app.cartouche.android.art.OwnPictures
 import app.cartouche.android.art.png
+import app.cartouche.android.server.DirectoryDocuments
+import app.cartouche.android.server.installDirectory
 import app.cartouche.android.storage.AUTHORITY
 import app.cartouche.android.storage.LibraryStore
 import app.cartouche.android.storage.fileRow
 import app.cartouche.android.storage.installDocuments
 import app.cartouche.android.storage.rows
 import app.cartouche.core.FileName
+import app.cartouche.core.library.Arriving
 import app.cartouche.core.library.Disc
 import app.cartouche.core.library.Library
 import app.cartouche.core.library.ListedFile
@@ -20,6 +25,13 @@ import app.cartouche.core.library.game
 import app.cartouche.core.platforms.PlatformId
 import app.cartouche.core.platforms.definition
 import app.cartouche.core.platforms.playerJson
+import app.cartouche.core.server.Arrival
+import app.cartouche.core.server.Downloads
+import app.cartouche.core.server.LandedFile
+import app.cartouche.core.server.ServerKey
+import app.cartouche.core.server.Stage
+import app.cartouche.core.server.TransferBook
+import app.cartouche.core.server.TransferBookFormat
 import app.cartouche.core.settings.Setting
 import app.cartouche.core.settings.Settings
 import app.cartouche.core.settings.SettingsFormat
@@ -53,6 +65,7 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.godotengine.godot.Dictionary
 import org.godotengine.godot.Godot
 import org.godotengine.godot.GodotHost
@@ -78,7 +91,8 @@ import java.util.concurrent.Executor
 class CartouchePluginTest {
     private val context = RuntimeEnvironment.getApplication()
 
-    private inner class Plugin(coming: Array<String> = arrayOf()) {
+    /** The plugin, its catalog loaded as Godot starts unless [cold], as when the app comes to the screen first. */
+    private inner class Plugin(private val coming: Array<String> = arrayOf(), cold: Boolean = false) {
         val scope = TestScope(StandardTestDispatcher())
 
         // Godot's instance, made once, keeps the context of the first test: the plugin's files are there.
@@ -93,7 +107,10 @@ class CartouchePluginTest {
 
         // Planning never runs: no art is looked for, and nothing reaches the network.
         val plugin =
-            CartouchePlugin(godot, Threads(scope, scheduled, Executor { }.asCoroutineDispatcher(), scheduled, Dispatchers.IO, scheduled))
+            CartouchePlugin(
+                godot,
+                Threads(scope, scheduled, Executor { }.asCoroutineDispatcher(), scheduled, Dispatchers.IO, scheduled, scheduled),
+            )
 
         init {
             godot.renderView = queueReadingAnswers()
@@ -108,6 +125,10 @@ class CartouchePluginTest {
             plugin.pluginSignals.forEach { registered[it.name] = it }
             files.listFiles().orEmpty().forEach { it.deleteRecursively() }
             LibraryStore(File(files, "library.json")).save(Library(games = listOf(game("Okage")))).shouldBeRight()
+            if (!cold) loadCatalog()
+        }
+
+        fun loadCatalog() {
             val definitions = Dictionary().apply { definition(playerJson("p")).let { put(it.name, it.text) } }
             val profile = """{"media": "dvd", "medium": {"default": "ps2_dvd"}, "minimumGameBytes": 1}"""
             plugin.loadCatalog(definitions, """{"ps2": $profile}""", "", "", arrayOf("ps2"), coming)
@@ -136,8 +157,10 @@ class CartouchePluginTest {
                 check(method.name == "queueOnRenderThread") { "The plugin used ${method.name}" }
                 val event = args.single()
                 val captured = event.javaClass.declaredFields.map { it.apply { isAccessible = true }.get(event) }
-                (captured.filterIsInstance<Array<*>>().single().single() as String)
-                    .let { answers += Json.parseToJsonElement(it).jsonObject }
+                val signal = captured.filterIsInstance<Array<*>>()
+                // The server's signals make their text on the render thread: run there, they emit it.
+                if (signal.isEmpty()) (event as Runnable).run()
+                signal.forEach { answers += Json.parseToJsonElement(it.single() as String).jsonObject }
                 null
             } as GodotRenderView
 
@@ -332,6 +355,60 @@ class CartouchePluginTest {
             }
         late.text("code") shouldBe "too_late"
         shadowOf(activity).nextStartedActivity.shouldBeNull()
+        h.done()
+    }
+
+    @Test
+    fun `a game downloaded whose file the player deleted is told only on the server as soon as its shelf opens`() {
+        val h = Plugin()
+        val key = ServerKey(PlatformId("ps2"), 7)
+        val name = FileName("Okage (Europe).iso")
+        val folder = File(h.cache, "ps2-folder").apply { deleteRecursively() }
+        installDirectory(folder)
+        val ready = File(folder, Arriving.nameOf(name).value).apply { writeText("whole") }
+        val document = DocumentsContract.buildDocumentUriUsingTree(Uri.parse(DirectoryDocuments.TREE.value), ready.name)
+        val arrival = Arrival(key, DirectoryDocuments.TREE, landed = listOf(LandedFile(name, uri(document.toString()), Stage.CHECKED)))
+        val book = TransferBook.of(Downloads().askAll(listOf(key)).arrived(key), listOf(arrival), emptyList(), None, emptyMap())
+        File(h.files, "remote/transfers.json").apply { parentFile?.mkdirs() }.writeText(TransferBookFormat.encode(book))
+
+        fun told(): List<Long> = h.answers
+            .last {
+                "games" in it
+            }.getValue("games")
+            .jsonArray
+            .map { it.jsonObject.getValue("id").jsonPrimitive.long }
+        h.plugin.serverShelfOpened("ps2")
+        h.scope.runCurrent()
+        Json.parseToJsonElement(h.plugin.serverDownloads()).jsonObject.getValue("games").jsonArray.size shouldBe 1
+        ready.delete()
+        h.plugin.serverShelfOpened("ps2")
+        h.scope.runCurrent()
+        told().shouldBeEmpty()
+        h.done()
+    }
+
+    @Test
+    fun `a download the app's end cut goes on at a cold start, where the app comes to the screen before the catalog loads`() {
+        val h = Plugin(cold = true)
+        val key = ServerKey(PlatformId("ps2"), 7)
+        val book =
+            TransferBook.of(
+                Downloads().askAll(listOf(key)),
+                listOf(Arrival(key, DirectoryDocuments.TREE)),
+                emptyList(),
+                None,
+                emptyMap(),
+            )
+        File(h.files, "remote/transfers.json").apply { parentFile?.mkdirs() }.writeText(TransferBookFormat.encode(book))
+
+        fun state() = Json.parseToJsonElement(h.plugin.serverDownloads()).jsonObject.getValue("games").jsonArray.single().jsonObject
+
+        h.plugin.onMainResume()
+        h.scope.runCurrent()
+        h.loadCatalog()
+        h.scope.runCurrent()
+        // Its worker ran: no server paired here, so it failed, as a download that could not reach its server.
+        state().text("state") shouldBe "failed"
         h.done()
     }
 }

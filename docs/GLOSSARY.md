@@ -6,21 +6,34 @@ entry names the type or file that holds it.
 - **Absent**: a game no art source has, remembered per sources' version so it is not asked again (`Absences`).
 - **Approach**: the way a medium comes down to its seat in a console, a unit vector in the seat's frame
   (`ConsoleModel.approach`).
+- **Arriving file**: a file a download writes into a console's folder, named `<its name>.ready` until the player puts
+  the game in; a scan never takes it for a game (`Arriving`).
 - **Art**: a game's label image. Always a scan of its real disc or cartridge, never its box. A disc's art is its
   printed face. A cartridge's art is the label cut from a scan of its front (`LabelCut`).
 - **Art extract**: `app/data/art/<platform>.tsv`, one line per game of the LaunchBox Games Database with its names
-  and scans by region (`ArtIndex`).
+  and scans by region (`ArtIndex`). Its box extract, `app/data/box_art/<platform>.tsv`, holds each game's cover,
+  back and spine scans (`BoxExtract`).
 - **Blank**: how a game without art is drawn, its console's plain label. Once no source can have its art, the blank
   shows its title.
+- **Box**: how a game of the server shelf is shown: its console's case or card box at real size (`app/data/boxes.json`),
+  a model made from a real box (`app/carousel/boxes/<family>/`, copied by `scripts/import_boxes.py`) or else baked
+  (`scripts/bake_boxes.sh`), its back, spine and cover printed in one picture (`BoxPrint`), each face from LaunchBox's
+  scan of the game's own region, else ScreenScraper's (`ArtSources.boxOf`). It opens as the real one
+  does (`BoxOpening`): a keep case round its spine, a card box by its end flap, its tray sliding out with the
+  cartridge; the medium lies on the inside of the console's own case.
 - **Button style**: how button marks are drawn: Nintendo, Xbox or PlayStation (`Controls`). A setting.
 - **Candidate**: one image a game may get, a scan at a URL or a ScreenScraper texture, named by its `Identity`.
 - **Catalog**: every platform and player the definition files describe (`Catalog`).
+- **Close-up**: the middle box of the server shelf brought large and upright to the middle of the screen with R3, to
+  read its faces; the stick or a finger turns it, R1 / R1 or a pinch zoom it, B sends it back (`BoxCloseUp`, the screen
+  `CLOSE_UP`).
 - **Console**: a platform's 3D model on the consoles screen, or its medium when it has no model yet.
 - **Console folder**: everything of one console model, `app/carousel/consoles/<folder>/`: its manifest, scene,
   model, shape and launch steps.
 - **Console order**: the order the user put the consoles in on the ring (`Library.consoleOrder`). Consoles never
   placed follow in catalog order.
-- **Consoles screen**: the first screen, one console per platform with games (`ConsoleRow`).
+- **Consoles screen**: the first screen, one console per platform set up, with games or none yet (`ConsoleRow`,
+  `Library.onRing`).
 - **Cue**: one gesture as it sounds (`SoundEffects.Cue`), played with `Sounds.play`.
 - **Curtain**: a black window over every app while an emulator starts, so its own screens never show (`Curtain.kt`).
 - **Cyclorama**: the backdrop of every screen, a paper wall curving into a floor (`Cyclorama`).
@@ -94,7 +107,8 @@ entry names the type or file that holds it.
 - **Proud**: how far a button or switch of a console stands out of it at rest (`ConsoleModel.PROUD_MM` at most).
 - **Provisional**: a label found while ScreenScraper was skipped, looked for again later (`ProvisionalArt`).
 - **Re-read**: a scan the app runs on its own as it comes to the screen; the games it brings are new until seen
-  (`Arrivals`, `NewGames`).
+  (`Arrivals`, `NewGames`). A read of the RomM server marks its new games and consoles the same way (`ServerArrivals`,
+  `NewServerGames`).
 - **Reference list**: a platform's Redump or No-Intro titles and serials, `app/data/titles/<platform>.tsv`.
 - **Rest**: the app left alone: it draws only what changes, then nothing until the next press (`Resting`). The first
   press always wakes it and acts.
@@ -114,6 +128,14 @@ entry names the type or file that holds it.
 - **Selection**: the platform shown last and each platform's selected game, restored at start (`Selection`).
 - **Serial**: the id a disc boots (`SLES_524.95`), read from its `SYSTEM.CNF`, or a GameCube or Wii game code.
 - **Serial source**: a site naming disc scans after a game's serial (`SerialScans`).
+- **Server consoles**: the consoles of the player's game server, as tiles above the ring, only to add them
+  (`ServerCatalogue.consoles` in the core, `ServerConsolesView` and the screen `SERVER` in the app). R1 + up goes up
+  to them from the consoles screen, and "From my RomM server" from "No console" while the ring is empty; B or R1 +
+  down comes back; a console added there drops onto the ring (`ConsoleLoot`), with no game yet if its games are to
+  come from the server.
+- **Server shelf**: the games of the player's game server for one console, as boxes on a shelf above its games
+  (`ServerShelf` in the core, `BoxRow` and the screen `SHELF` in the app). R1 + up goes up to it, B or R1 + down
+  comes back.
 - **Settings**: the app's choices apart from the library: button style, edge smoothing, preferred region, games
   floating, sound level, language, backdrop and pixel veil (`Settings`).
 - **Setup**: what the user chose for a platform: folder, player, disc grouping, sub-folders (`PlatformSetup`).

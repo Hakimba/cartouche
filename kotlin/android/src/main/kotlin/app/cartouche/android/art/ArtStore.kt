@@ -21,6 +21,7 @@ import arrow.core.Option
 import arrow.core.Some
 import arrow.core.flatMap
 import arrow.core.getOrNone
+import arrow.core.raise.either
 import arrow.core.right
 import arrow.core.toOption
 import kotlinx.serialization.json.Json
@@ -45,7 +46,7 @@ internal value class Choices(val made: Long)
  * that it is not asked at every start. Images are written atomically: a file there is always a whole image. Safe to use from several
  * threads.
  */
-internal class ArtStore(private val folder: File) {
+internal class ArtStore(private val folder: File, private val variantsKept: Int = VARIANTS_KEPT) {
     private val absentGames =
         StateFile(
             File(folder, "absent.json"),
@@ -67,6 +68,15 @@ internal class ArtStore(private val folder: File) {
         StateFile(File(folder, "provisional.json"), ProvisionalArt(), { ProvisionalArt.decode(it).orUnreadable() }, ProvisionalArt::encode)
 
     private val variants = File(folder, "variants")
+
+    /** The larger copies of variants ([saveVariant]), for a box's face brought close. */
+    private val largeVariants = File(variants, "large")
+
+    /** The images of labels downloaded ahead of their games ([keepAhead]), as downloaded. */
+    private val ahead = File(folder, "ahead")
+
+    /** The labels cut from them, for their games' media until they are in the library. */
+    private val aheadLabels = File(ahead, "labels")
 
     /** The bodies being downloaded; those a stopped process left go as the store is made. */
     private val downloads = File(folder, "downloads").apply { deleteRecursively() }
@@ -298,28 +308,70 @@ internal class ArtStore(private val folder: File) {
     /** The image of [candidate] kept by [saveVariant], while it is among the latest ones. */
     fun variant(candidate: Candidate): Option<StoredArt> = Some(variantFile(candidate)).filter(File::isFile).map(::StoredArt)
 
+    /** The larger copy of [candidate]'s image kept by [saveVariant], while it is among the latest ones. */
+    fun largeVariant(candidate: Candidate): Option<StoredArt> = Some(largeFile(candidate)).filter(File::isFile).map(::StoredArt)
+
     /**
-     * Keeps [image], the image of [candidate], to be shown and chosen among a game's other images; only the
-     * [VARIANTS_KEPT] latest ones are kept, the others deleted.
+     * Keeps [image], the image of [candidate], to be shown and chosen among a game's other images, with its [large] copy
+     * when it has one; only the [variantsKept] latest ones are kept, the others deleted.
      */
     @Synchronized
-    fun saveVariant(candidate: Candidate, image: ByteArray): Either<StorageFailure, StoredArt> {
+    fun saveVariant(candidate: Candidate, image: ByteArray, large: Option<ByteArray> = None): Either<StorageFailure, StoredArt> {
         variants.mkdirs()
         val art = StoredArt(variantFile(candidate))
-        return AtomicFile(art.file).write(image).map {
-            // The newest kept, this one first; a file that cannot be deleted only stays until the next save.
-            variants
-                .listFiles()
-                .orEmpty()
-                .filter { NAME.matches(it.name) && it != art.file }
-                .sortedByDescending(File::lastModified)
-                .drop(VARIANTS_KEPT - 1)
-                .forEach(File::delete)
+        return either {
+            large.onSome { bytes ->
+                largeVariants.mkdirs()
+                AtomicFile(largeFile(candidate)).write(bytes).bind()
+                newest(largeVariants, variantsKept, largeFile(candidate))
+            }
+            AtomicFile(art.file).write(image).bind()
+            newest(variants, variantsKept, art.file)
             art
         }
     }
 
     private fun variantFile(candidate: Candidate): File = File(variants, "${sha1(candidate.identity.value)}.jpg")
+
+    private fun largeFile(candidate: Candidate): File = File(largeVariants, "${sha1(candidate.identity.value)}.jpg")
+
+    /** The label cut from [candidate]'s image kept ahead of its game ([keepAhead]), as the games row shows it. */
+    fun labelAhead(candidate: Candidate): Option<File> = Some(aheadLabel(candidate)).filter(File::isFile)
+
+    /**
+     * Keeps [image], [candidate]'s image as downloaded, for the game it is the label of, still arriving, and [label], the
+     * label cut from it: [takeAhead] gives the image to the look for that label, and [labelAhead] the label to the
+     * game's medium meanwhile. Only the [AHEAD_KEPT] latest are kept. False when they could not be kept.
+     */
+    @Synchronized
+    fun keepAhead(candidate: Candidate, image: File, label: ByteArray): Boolean {
+        aheadLabels.mkdirs()
+        val kept = aheadFile(candidate)
+        val cut = aheadLabel(candidate)
+        return (AtomicFile(cut).write(label).isRight() && image.renameTo(kept)).also {
+            if (it) {
+                newest(ahead, AHEAD_KEPT, kept)
+                newest(aheadLabels, AHEAD_KEPT, cut)
+            }
+        }
+    }
+
+    /** Moves [candidate]'s image kept ahead into [image]; false when none is kept. */
+    @Synchronized
+    fun takeAhead(candidate: Candidate, image: File): Boolean = aheadFile(candidate).renameTo(image)
+
+    private fun aheadFile(candidate: Candidate): File = File(ahead, "${sha1(candidate.identity.value)}.jpg")
+
+    private fun aheadLabel(candidate: Candidate): File = File(aheadLabels, "${sha1(candidate.identity.value)}.jpg")
+
+    /** Only the [count] newest images of [dir], [latest] first, stay; a file that cannot be deleted only stays until the next. */
+    private fun newest(dir: File, count: Int, latest: File) = dir
+        .listFiles()
+        .orEmpty()
+        .filter { NAME.matches(it.name) && it != latest }
+        .sortedByDescending(File::lastModified)
+        .drop(count - 1)
+        .forEach(File::delete)
 
     /** Only [kept]'s images stay, and only theirs are stored or looked for from now on (see [saveIfAbsent], [wants]). */
     @Synchronized
@@ -369,6 +421,9 @@ internal class ArtStore(private val folder: File) {
 
         /** Enough for a few screens of a game's images, a few megabytes. */
         const val VARIANTS_KEPT = 48
+
+        /** More than the games downloading together and those downloaded waiting to be put in, for most players. */
+        const val AHEAD_KEPT = 32
 
         /** Without `format`: made for every game at each start. */
         @OptIn(ExperimentalStdlibApi::class)

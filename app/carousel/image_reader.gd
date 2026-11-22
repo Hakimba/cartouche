@@ -38,13 +38,13 @@ func _exit_tree() -> void:
 		WorkerThreadPool.wait_for_task_completion(task)
 
 
-## Starts reading the image at [param path] as [param key], instead of what was asked as it;
-## [param title] says which in the traces.
-func request(key: String, path: String, title: String) -> void:
+## Starts reading the image at [param path] as [param key], instead of what was asked as it, made [param largest]
+## pixels on its longer side at most when it is larger (0: as large as it is); [param title] says which in the traces.
+func request(key: String, path: String, title: String, largest := 0) -> void:
 	cancel(key)
 	_next_ticket += 1
 	_asked[key] = _next_ticket
-	_tasks[_next_ticket] = WorkerThreadPool.add_task(_read.bind(key, path, title, _next_ticket))
+	_tasks[_next_ticket] = WorkerThreadPool.add_task(_read.bind(key, path, title, largest, _next_ticket))
 
 
 ## Whether what is asked as [param key] is still to be told.
@@ -69,13 +69,18 @@ func cancel_all() -> void:
 
 
 ## Runs on a worker thread; hands the image, or none, to the main thread.
-func _read(key: String, path: String, title: String, ticket: int) -> void:
+func _read(key: String, path: String, title: String, largest: int, ticket: int) -> void:
 	var started := Time.get_ticks_usec()
 	var image := Image.load_from_file(path)
 	if image and not image.is_empty():
 		# Godot's renderer would turn three-byte colours into four on the main thread.
 		if image.get_format() == Image.FORMAT_RGB8:
 			image.convert(Image.FORMAT_RGBA8)
+		var longer := maxi(image.get_width(), image.get_height())
+		if largest > 0 and longer > largest:
+			var by := float(largest) / longer
+			image.resize(maxi(1, roundi(image.get_width() * by)), maxi(1, roundi(image.get_height() * by)),
+				Image.INTERPOLATE_CUBIC)
 		image.generate_mipmaps()
 		var elapsed := (Time.get_ticks_usec() - started) / 1000.0
 		Diagnostics.trace("art", "%s read in %.1f ms" % [title, elapsed])

@@ -6,6 +6,7 @@ import app.cartouche.core.library.Game
 import app.cartouche.core.library.GameId
 import app.cartouche.core.library.LabelChoice
 import app.cartouche.core.library.LabelRegion
+import app.cartouche.core.library.TitleIndex
 import app.cartouche.core.platforms.ArtKind
 import app.cartouche.core.platforms.Catalog
 import app.cartouche.core.platforms.MediaRule
@@ -29,7 +30,8 @@ import arrow.core.toNonEmptyListOrNone
  * Where one platform's images are looked for: its LaunchBox extract by title, ScreenScraper's
  * texture table by reference name, and its [bySerial] source; each image shows a medium of its
  * [kind], read for a game of the medium its [media] give it (see [cutOf]), and they are tried in
- * the order of [order], for a user who prefers [preferred]'s images.
+ * the order of [order], for a user who prefers [preferred]'s images. A box's faces are looked for in
+ * its LaunchBox [boxes] extract and the texture table ([boxOf]).
  */
 public class ArtSources(
     private val kind: ArtKind,
@@ -37,10 +39,11 @@ public class ArtSources(
     private val index: ArtIndex,
     private val bySerial: Option<SerialScans>,
     private val textures: TextureTable,
+    private val boxes: BoxExtract = BoxExtract(None),
     private val preferred: Option<PreferredRegion> = None,
 ) {
-    /** The sources' version, which each request carries: the extract's and the table's dates. */
-    public val version: Option<ArtVersion> get() = ArtVersion.of(index.version, textures.version)
+    /** The sources' version, which each request carries: the extracts' and the table's dates. */
+    public val version: Option<ArtVersion> get() = ArtVersion.of(index.version, textures.version, boxes.version)
 
     /** How many games the extract knows. */
     public val size: Int get() = index.size
@@ -63,8 +66,37 @@ public class ArtSources(
             .map { ArtRequest(game.id, game.title, it, version, cutOf(game)) }
     }
 
+    /**
+     * Where to look for each face of the box of the game a file named [stem] holds, its name all that is known of it
+     * ([TitleIndex.discNamed]): the scans of the release's own regions, closest first, the preferred country's first
+     * for a game of its zone, and for one region LaunchBox's, much larger, before ScreenScraper's; then ScreenScraper's
+     * of the other regions as its label's textures would be tried ([order]). The region comes before the size: a box
+     * whose faces are of two countries is no one's box, so a country's small back goes with its cover rather than
+     * another's large one. LaunchBox's scan of another region than the release's is never taken. A face no source can
+     * have is left out: none for a game not known exactly.
+     */
+    public fun boxOf(stem: String, titles: TitleIndex): BoxCandidates =
+        titles.discNamed(stem).fold({ BoxCandidates(emptyMap(), None) }) { exact ->
+            val country = countryOf(exact.regions, preferred)
+            val guessed = textures.guessed(exact.disc.text, country)
+            val faces =
+                BoxFace.entries
+                    .flatMap { face ->
+                        val own = owned(exact.regions, country)
+                        val sharp = boxes.index.scansOf(exact.title.displayTitle, exact.regions, face.ordinal).filter(own)
+                        val plain =
+                            order(exact.regions, emptyList(), textures.boxOf(exact.disc.text, face, guessed), emptyList(), preferred)
+                        // The sort keeps LaunchBox's scan before ScreenScraper's of the same region.
+                        ((sharp + plain.filter(own)).sortedWith(closest(exact.regions, country)) + plain.filterNot(own))
+                            .toNonEmptyListOrNone()
+                            .map { face to it }
+                            .toList()
+                    }.toMap()
+            BoxCandidates(faces, guessed)
+        }
+
     /** The same sources, for a user who prefers [region]'s images: nothing is indexed again. */
-    public fun preferring(region: Option<PreferredRegion>): ArtSources = ArtSources(kind, media, index, bySerial, textures, region)
+    public fun preferring(region: Option<PreferredRegion>): ArtSources = ArtSources(kind, media, index, bySerial, textures, boxes, region)
 
     /** How [game]'s label is cut from a scan. */
     public fun cutOf(game: Game): LabelCut = LabelCut(kind, media.of(game.regions), game.shell)
@@ -131,6 +163,7 @@ public class ArtSources(
                         tables.art.fold({ ArtIndex.EMPTY }, ArtIndex::parse),
                         found.profile.scansBySerial,
                         tableOf(found.profile, tables).fold({ TextureTable.EMPTY }) { (text, system) -> TextureTable.parse(text, system) },
+                        BoxExtract(tables.boxes),
                     )
                 }
             }.getOrElse { NONE }
@@ -145,6 +178,7 @@ public class ArtSources(
                     ArtVersion.of(
                         tables.art.flatMap(ArtIndex::versionOf),
                         tableOf(found.profile, tables).flatMap { (text, _) -> ArtIndex.versionOf(text) },
+                        tables.boxes.flatMap(ArtIndex::versionOf),
                     )
                 }
             }
@@ -173,7 +207,26 @@ public class ArtSources(
             textures: List<Candidate.Texture>,
             bySerial: List<Candidate.Web>,
             preferred: Option<PreferredRegion> = None,
-        ): List<Candidate> = ranked(regions, textures, scans, bySerial, preferred, preferred.filter { Regions.preferredOwn(regions, it) })
+        ): List<Candidate> = ranked(regions, textures, scans, bySerial, preferred, countryOf(regions, preferred))
+
+        /** [preferred], when it is a country of a zone that is one of [regions] ([Regions.preferredOwn]). */
+        private fun countryOf(regions: List<String>, preferred: Option<PreferredRegion>): Option<PreferredRegion> =
+            preferred.filter { Regions.preferredOwn(regions, it) }
+
+        private fun ofCountry(country: Option<PreferredRegion>): (Candidate) -> Boolean =
+            { candidate -> country.isSome { Regions.same(candidate.region) == it.region } }
+
+        /** Whether an image is of a game of [regions]' own region ([Regions.isOwn]), or of [country]. */
+        private fun owned(regions: List<String>, country: Option<PreferredRegion>): (Candidate) -> Boolean {
+            val ofCountry = ofCountry(country)
+            return { candidate -> ofCountry(candidate) || Regions.isOwn(regions, candidate.region) }
+        }
+
+        /** [country]'s images first, then the closest to [regions] ([Regions.closestTo]). */
+        private fun closest(regions: List<String>, country: Option<PreferredRegion>): Comparator<Candidate> {
+            val ofCountry = ofCountry(country)
+            return compareBy<Candidate> { !ofCountry(it) }.then(compareBy<Candidate, String>(Regions.closestTo(regions)) { it.region })
+        }
 
         /** [order], [first]'s images before [second]'s at each stage, [country]'s images the game's own and first among them. */
         private fun ranked(
@@ -184,10 +237,8 @@ public class ArtSources(
             preferred: Option<PreferredRegion>,
             country: Option<PreferredRegion>,
         ): List<Candidate> {
-            val ofCountry = { candidate: Candidate -> country.isSome { Regions.same(candidate.region) == it.region } }
-            val own = { candidate: Candidate -> ofCountry(candidate) || Regions.isOwn(regions, candidate.region) }
-            val closest =
-                compareBy<Candidate> { !ofCountry(it) }.then(compareBy<Candidate, String>(Regions.closestTo(regions)) { it.region })
+            val own = owned(regions, country)
+            val closest = closest(regions, country)
             val certain = (first + second).filter { Regions.rank(regions, it.region) <= 1 }.map { Regions.same(it.region) }.toSet()
             val rest =
                 preferred.filter { certain.size != 1 }.fold({ closest }) { region ->
@@ -300,4 +351,13 @@ public data class ArtPlan(public val requests: List<ArtRequest>, public val unfo
  */
 internal fun SerialScans.scansOf(serials: List<String>): List<Candidate.Web> = serials.filter(serial::matches).distinct().map {
     Candidate.Web(ArtUrl(template.replace(SerialScans.PLACE, it)), "", ArtSource.PSXDATACENTER)
+}
+
+/**
+ * One platform's LaunchBox extract of box scans (`app/data/box_art`), of [BoxFace]'s fields: its [version] read from its
+ * first line, its [index] made at its first ask, as only a game server's boxes need it, never a label.
+ */
+public class BoxExtract(text: Option<String>) {
+    public val version: Option<ArtVersion> = text.flatMap(ArtIndex::versionOf)
+    public val index: ArtIndex by lazy { text.fold({ ArtIndex.EMPTY }) { ArtIndex.parse(it, BoxFace.entries.size) } }
 }

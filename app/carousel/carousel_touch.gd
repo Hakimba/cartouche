@@ -6,7 +6,8 @@ extends RefCounted
 ## it opens its properties, and a swipe anywhere moves one console; on the games screen, a tap beside the game in the
 ## middle moves one game, a long press on it opens its properties, a swipe beside it moves one game, however long or
 ## fast, a drag on it turns it, a flick up from it tosses it, and nothing launches but A. A drag over the properties
-## turns what they stage.
+## turns what they stage; on the shelf of boxes, and with its box brought close, a drag anywhere turns the box in the
+## middle.
 
 ## A tap on the console in the middle, or on the middle tile: the carousel goes into it.
 signal entered
@@ -24,6 +25,7 @@ const _SWIPE_PX := 80.0
 
 var _consoles: ConsoleRow
 var _row: ShelfRow
+var _boxes: BoxRow
 var _rail: ConsoleRail
 var _add_ball: AddBall
 var _finger := Finger.new()
@@ -31,9 +33,10 @@ var _on_selected := false
 var _swiped := false
 
 
-func _init(consoles: ConsoleRow, row: ShelfRow, rail: ConsoleRail, add_ball: AddBall) -> void:
+func _init(consoles: ConsoleRow, row: ShelfRow, boxes: BoxRow, rail: ConsoleRail, add_ball: AddBall) -> void:
 	_consoles = consoles
 	_row = row
+	_boxes = boxes
 	_rail = rail
 	_add_ball = add_ball
 
@@ -95,6 +98,9 @@ func _tap(screen: Carousel.Screen, selected: Vector2) -> void:
 func _drag(screen: Carousel.Screen) -> void:
 	if screen == Carousel.Screen.PROPERTIES or (screen == Carousel.Screen.GAMES and _on_selected):
 		_row.touch_turn(_finger.moved)
+		return
+	if screen in [Carousel.Screen.SHELF, Carousel.Screen.CLOSE_UP]:
+		_boxes.touch_turn(_finger.moved)
 		return
 	var swipe := _finger.start.x - _finger.at.x
 	if _swiped or absf(swipe) < _SWIPE_PX:

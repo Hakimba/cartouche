@@ -426,6 +426,10 @@
      "select"
     ],
     [
+     "A sur un modèle grisé, pas encore pris en charge",
+     "error"
+    ],
+    [
      "B : revenir",
      "back"
     ]
@@ -486,6 +490,10 @@
     [
      "choisir dans la liste",
      "select"
+    ],
+    [
+     "A sur une console grisée, pas encore prise en charge",
+     "error"
     ],
     [
      "B : quitter la liste",
@@ -596,6 +604,15 @@
      "error"
     ]
    ]
+  ],
+  [
+   "La notification des téléchargements (étagère, jeux, consoles, réglages)",
+   [
+    [
+     "elle arrive",
+     "notice"
+    ]
+   ]
   ]
  ],
  "cues": {
@@ -629,6 +646,7 @@
   "letters": "switch_off",
   "ring_open": "ring_open",
   "ring_close": "ring_close",
-  "toss": "toss"
+  "toss": "toss",
+  "notice": "succeeded"
  }
 }

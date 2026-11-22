@@ -317,6 +317,14 @@ func place(at: Transform3D, s: float) -> void:
 	_shade()
 
 
+## Measures the medium again, its parts as they now stand (a box's lid open): the view covers all of it from its next
+## [method place].
+func measure() -> void:
+	if _shown:
+		_box = Plinth.bounds(_holder.get_child(0) as Node3D, _holder)
+		_framed = false
+
+
 ## The view drawn on request (the medium, then its softened picture), for its size and how it is drawn.
 func view() -> SubViewport:
 	return _soft_view
@@ -363,6 +371,12 @@ func _frame(settled: bool) -> void:
 	var box := on_screen()
 	var margin := reach()
 	var wanted := Rect2(box.position - Vector2(margin.x, margin.y), box.size + Vector2(margin.x + margin.z, margin.y + margin.w))
+	var shown := camera.get_viewport().get_visible_rect().size
+	# A medium larger than the screen (a box zoomed in) holds pictures no larger than it. One only partly on it keeps
+	# its whole size: cut to the screen, it would grow at each step of its way in, its pictures made again each time.
+	var screen := Rect2(-Vector2(margin.x, margin.y), shown + Vector2(margin.x + margin.z, margin.y + margin.w))
+	if (wanted.size.x > screen.size.x or wanted.size.y > screen.size.y) and wanted.intersects(screen):
+		wanted = wanted.intersection(screen)
 	var scale_by := StudioTokens.window_scale(get_window())
 	var pixels := Vector2i((wanted.size * scale_by / _STEP_PX).ceil()) * _STEP_PX
 	var fitted := pixels if settled or not _framed else _view.size.max(pixels)
@@ -377,7 +391,6 @@ func _frame(settled: bool) -> void:
 	# Controls are drawn on whole pixels: the view stands on one and its camera carries the rest, so a
 	# medium moving by less than a pixel a frame (a float, a sway) moves smoothly instead of by steps.
 	global_position = ((wanted.get_center() - size / 2.0) * scale_by).round() / scale_by
-	var shown := camera.get_viewport().get_visible_rect().size
 	StageLens.narrow(camera, _camera, get_global_rect())
 	_view.msaa_3d = get_viewport().msaa_3d
 	# Off the screen, it is not drawn at all.

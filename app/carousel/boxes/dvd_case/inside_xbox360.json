@@ -1,0 +1,9 @@
+{
+ "inside": "xbox360",
+ "of": "dvd_case",
+ "floor_mm": -5.46,
+ "seat_mm": [0.0, -2.0, -2.86],
+ "hinge_mm": [-67.5, 0.0, 7.0],
+ "generic": true,
+ "why": "what the case holds inside; every height is an estimate"
+}

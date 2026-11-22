@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- A home game server is mostly plain http at an address the player types (192.168.1.20:8080), which no rule here
+     can name ahead: plain http is allowed, and only the game server's client (ServerHttp) uses it, to the paired
+     server's address alone, never following a redirect. Its address is the only place plain http is written in the
+     app's code (ServerAddress), which CleartextTest checks. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

@@ -18,7 +18,7 @@ const CACHE_FILES := {
 }
 ## Files read once as the app starts: a change reaches the app only by a restart.
 const START_FILES: Array[String] = ["res://data/platforms/", "res://data/titles/", "res://data/scan/", "res://data/launch/",
-	"res://data/art/", "res://data/prints/", "res://data/screenscraper/"]
+	"res://data/art/", "res://data/prints/", "res://data/screenscraper/", "res://data/box_art/"]
 ## A route replays this many times faster than it was recorded, so a reload is seen in about a second; while a
 ## direction is held it plays at the recorded speed, as a held direction repeats at most once a frame.
 const _REPLAY_SPEED := 8.0
@@ -350,6 +350,9 @@ func _reload_scene() -> Dictionary:
 	for item: Dictionary in route:
 		if item.has("locale"):
 			TranslationServer.set_locale(str(item["locale"]))
+			# The scene's start applies the language the settings hold: on the desktop, the route's.
+			if not android.is_available():
+				(android._plugin as DesktopPlugin).saveSetting(0, "language", str(item["locale"]))
 		if item.get("library") == "adding":
 			adding = true
 	if adding and _scene() is Carousel:

@@ -1,0 +1,22 @@
+{
+ "family": "gc_case",
+ "why": "the GameCube case: the keep case at its own size",
+ "size_mm": [133.5, 184.0, 12.9],
+ "kind": "case",
+ "spine": "left",
+ "print_mm": {
+  "back": [0, 0, 129.67, 175.75],
+  "spine": [131.67, 0, 12.9, 175.75],
+  "cover": [146.57, 0, 130.68, 175.75],
+  "flap": [0, 177.75, 4.0, 4.0],
+  "sheet": [277.26, 181.75]
+ },
+ "hinge_mm": [-66.75, 0.0, 6.45],
+ "spine_hinge_mm": [-66.75, 0.0, -6.45],
+ "hinge_axis": [0.0, 1.0, 0.0],
+ "opens_deg": 170.0,
+ "shell_colour": "#151517",
+ "seat_mm": null,
+ "floor_mm": 1.5,
+ "lid_floor_mm": 1.5
+}

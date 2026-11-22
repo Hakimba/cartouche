@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends RefCounted
 ## Whether what the carousel shows agrees with the screen it is on, once it stands still: the consoles in front on the
-## consoles' side, behind on the games' side; the rail, on its ground, and the console's name on the consoles screen
-## only; the games' logo, title pill and hints (but under the search ribbon) on the games screen only. The INV-20 walk
-## asserts it after every step, and the bridge's `state` tells it, so `verify` reads the same rule.
+## consoles' side, behind on the games' side (the shelf of boxes above the games included); the rail, on its ground,
+## and the console's name on the consoles screen only; the games' logo, title pill and hints (but under the search
+## ribbon) on the games screen only, the title pill not for a console with no game yet. The INV-20 walk asserts it after
+## every step, and the bridge's `state` tells it, so
+## `verify` reads the same rule.
 
 ## The parts only the games screen shows; the others of [method shown] only the consoles screen.
 const _GAMES_PARTS: Array[String] = ["games_logo", "title_pill", "games_hints"]
@@ -25,7 +27,7 @@ static func shown(carousel: Carousel) -> Dictionary:
 		"console_title": _shows(carousel._console_title),
 		"games_logo": _shows(carousel._games_logo),
 		"title_pill": _shows(carousel._pill),
-		"games_hints": _shows(carousel._games_hints),
+		"games_hints": _band_shows(carousel._games_hints),
 		"ribbon_open": carousel._search.is_open(),
 	}
 
@@ -47,14 +49,15 @@ static func disagreement(carousel: Carousel) -> String:
 	if not parts["still"]:
 		return ""
 	var screen := carousel.screen()
-	var games := screen in [Carousel.Screen.GAMES, Carousel.Screen.PROPERTIES]
+	var games := screen in [Carousel.Screen.GAMES, Carousel.Screen.PROPERTIES, Carousel.Screen.SHELF, Carousel.Screen.CLOSE_UP]
 	var wrong: Array[String] = []
 	if (parts["consoles"] == "behind") != games:
 		wrong.append("the consoles %s" % parts["consoles"])
 	if screen in [Carousel.Screen.CONSOLES, Carousel.Screen.GAMES]:
 		for part in _PARTS:
 			var shows: bool = parts[part] or (part == "games_hints" and parts["ribbon_open"])
-			if shows != (games == (part in _GAMES_PARTS)):
+			var owned := games == (part in _GAMES_PARTS) and (part != "title_pill" or carousel._row.has_games())
+			if shows != owned:
 				wrong.append("the %s %s" % [part.replace("_", " "), "shown" if shows else "hidden"])
 	return "" if wrong.is_empty() else "%s: %s" % [Carousel.Screen.keys()[screen], ", ".join(wrong)]
 
@@ -67,6 +70,12 @@ static func seen(item: CanvasItem) -> bool:
 			return false
 		node = node.get_parent()
 	return true
+
+
+## Whether the hint row [param row] shows, a notice passing in its place or not ([member HintRow.room], its own
+## opacity, is the notice's).
+static func _band_shows(row: CanvasItem) -> bool:
+	return row.is_visible_in_tree() and row.modulate.a > 0.0 and seen(row.get_parent() as CanvasItem)
 
 
 static func _shows(item: CanvasItem) -> bool:

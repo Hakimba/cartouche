@@ -29,10 +29,7 @@ public sealed interface VariantError {
     public data class Coming(public val platform: PlatformId, public val id: String) : VariantError
 }
 
-/**
- * Why a console was not placed. [NotInLibrary]: it is not set up, has no games yet or is not among the platforms
- * shown.
- */
+/** Why a console was not placed. [NotInLibrary]: it is not on the ring ([Library.onRing]) or not among the platforms shown. */
 public sealed interface PlacementError {
     public data class NotInLibrary(public val platform: PlatformId) : PlacementError
 
@@ -184,10 +181,7 @@ public data class Library(
         awaitingScan = awaitingScan - platform,
     )
 
-    /**
-     * Consoles shown in [order] from now on; those put somewhere before and not in it follow, in their order. A
-     * console without games is not shown ([shown]), so a position given to one only takes effect once it has games.
-     */
+    /** Consoles shown in [order] from now on; those put somewhere before and not in it follow, in their order. */
     public fun withConsoleOrder(order: List<PlatformId>): Library = copy(consoleOrder = (order + consoleOrder).distinct())
 
     /** [platforms] in the order the user put their consoles in: those put somewhere first, then the others as given. */
@@ -195,14 +189,16 @@ public data class Library(
         (consoleOrder.filter { it in platforms } + platforms).distinct()
 
     /**
-     * The consoles with games of [platforms] as the carousel shows them: [inConsoleOrder], those without games left
-     * out.
+     * Whether [platform]'s console stands on the ring: the player set it up, even with no game yet (one added from the
+     * server waits for its games there), or it has games.
      */
-    public fun shown(platforms: List<PlatformId>): List<PlatformId> =
-        inConsoleOrder(platforms).filter { platform -> games.any { it.platform == platform } }
+    public fun onRing(platform: PlatformId): Boolean = platform in setups || games.any { it.platform == platform }
+
+    /** The consoles of [platforms] as the carousel shows them: [inConsoleOrder], those not [onRing] left out. */
+    public fun shown(platforms: List<PlatformId>): List<PlatformId> = inConsoleOrder(platforms).filter(::onRing)
 
     /**
-     * [platform]'s console, which must be shown (set up, with games, among [platforms]), put between the consoles of
+     * [platform]'s console, which must be shown (set up, among [platforms]), put between the consoles of
      * [shown] ([platforms] as [inConsoleOrder] takes them) at `gap - 1` and `gap`, the others keeping their order;
      * [gap] counts from 0 to the number of the other consoles, which the end of the row reaches.
      */

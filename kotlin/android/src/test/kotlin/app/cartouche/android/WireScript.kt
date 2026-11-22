@@ -48,6 +48,9 @@ internal object WireScript {
             Root(Sent.ArtChange.serializer()),
             Root(Sent.LabelDownload.serializer()),
             Root(Sent.LabelVariant.serializer()),
+            Root(Sent.ServerDownloads.serializer()),
+            Root(Sent.ServerProgress.serializer()),
+            Root(Sent.ServerArrivals.serializer()),
             Root(Sent.Pick.serializer(), answer = true),
             Root(Sent.FolderList.serializer(), answer = true),
             Root(Sent.Placed.serializer(), answer = true),
@@ -61,6 +64,10 @@ internal object WireScript {
             Root(Sent.Renamed.serializer(), answer = true),
             Root(Sent.LabelPicture.serializer(), answer = true),
             Root(Sent.ArtAnswer.serializer(), answer = true),
+            Root(Sent.ServerShelf.serializer(), answer = true),
+            Root(Sent.ServerLink.serializer(), answer = true),
+            Root(Sent.ServerConsoles.serializer(), answer = true),
+            Root(Sent.ServerIcon.serializer(), answer = true),
         )
 
     /**

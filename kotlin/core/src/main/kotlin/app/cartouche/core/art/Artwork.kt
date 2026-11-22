@@ -4,6 +4,8 @@ package app.cartouche.core.art
 import app.cartouche.core.library.ArtSource
 import app.cartouche.core.library.LabelRegion
 import app.cartouche.core.platforms.ScreenScraperSystem
+import app.cartouche.core.regions.PreferredRegion
+import arrow.core.NonEmptyList
 import arrow.core.Option
 import arrow.core.toNonEmptyListOrNone
 import kotlinx.serialization.Serializable
@@ -27,8 +29,14 @@ public value class ArtVersion(public val date: String) {
 /** A game as ScreenScraper numbers it (`jeuid`). */
 @JvmInline public value class ScreenScraperGame(public val id: Int)
 
-/** A ScreenScraper media name, such as `support-texture(jp)[2]`: a texture of one region, of one disc of a multi-disc game. */
-@JvmInline public value class TextureMedia(public val name: String)
+/**
+ * A ScreenScraper media name, such as `support-texture(jp)[2]` (a texture of one region, of one disc of a multi-disc
+ * game) or `box-2D(eu)` (the cover of a box of one region).
+ */
+@JvmInline public value class TextureMedia(public val name: String) {
+    /** Whether it is a scan of a box's face ([BoxFace]) rather than a printed label. */
+    public val boxFace: Boolean get() = BoxFace.entries.any { it.media == name.substringBefore('(') }
+}
 
 /**
  * What names a candidate in the store, the traces and what is remembered of it: a scan's URL, a texture's
@@ -60,7 +68,8 @@ public sealed interface Candidate {
     }
 
     /**
-     * ScreenScraper's texture [media] of [game] on [system]: the printed label itself, downloaded with the app's key.
+     * ScreenScraper's [media] of [game] on [system], downloaded with the app's key: a texture is the printed label
+     * itself, a box's scan one of its faces ([BoxFace]).
      */
     public data class Texture(
         public val system: ScreenScraperSystem,
@@ -73,6 +82,19 @@ public sealed interface Candidate {
         override val source: ArtSource get() = ArtSource.SCREENSCRAPER
     }
 }
+
+/** A printed face of a game's box, and the ScreenScraper media scanned from it. */
+public enum class BoxFace(public val media: String) {
+    COVER("box-2D"),
+    BACK("box-2D-back"),
+    SPINE("box-2D-side"),
+}
+
+/**
+ * Where to look for each face of a game's box ([faces]), and the country among them that its textures do not name
+ * ([guessed], [TextureTable.guessed]): its back and spine are worth asking only once its cover was had.
+ */
+public data class BoxCandidates(public val faces: Map<BoxFace, NonEmptyList<Candidate>>, public val guessed: Option<PreferredRegion>)
 
 /** The image a source has for one [region] of a game. */
 public data class ArtVariant(public val region: LabelRegion, public val candidate: Candidate)

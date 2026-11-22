@@ -1100,7 +1100,8 @@
   "letters": "switch_off",
   "ring_open": "ring_open",
   "ring_close": "ring_close",
-  "toss": "toss"
+  "toss": "toss",
+  "notice": "succeeded"
  },
  "board": {
   "categories": [
@@ -1618,6 +1619,40 @@
     [
      "suppression ratée",
      "error"
+    ]
+   ]
+  ],
+  [
+   "Les consoles du serveur (L1 + ↑ sur l'anneau)",
+   [
+    [
+     "L1 + ↑ : monter aux consoles du serveur",
+     "open"
+    ],
+    [
+     "← → : une autre console",
+     "console"
+    ],
+    [
+     "A : « Ajouter cette console »",
+     "select"
+    ],
+    [
+     "B ou L1 + ↓ : redescendre à l'anneau",
+     "back"
+    ],
+    [
+     "une console ajoutée jaillit et descend sur l'anneau",
+     "place"
+    ]
+   ]
+  ],
+  [
+   "La notification des téléchargements (étagère, jeux, consoles, réglages)",
+   [
+    [
+     "elle arrive",
+     "notice"
     ]
    ]
   ]

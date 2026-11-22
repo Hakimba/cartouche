@@ -14,7 +14,7 @@ import io.kotest.property.arbitrary.enum
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.map
 
-/** Settings with or without a button style chosen, a preferred region and a language, with any edge smoothing, games floating or not, any sound level, any backdrop, the pixel veil on or off and the games in a line or not. */
+/** Settings with or without a button style chosen, a preferred region and a language, with any edge smoothing, games floating or not, any sound level, any backdrop, the pixel veil on or off, the games in a line or not, notifications or not, and either way after a download. */
 val settings: Arb<Settings> =
     Arb.bind(
         Arb.choice(Arb.enum<ButtonStyle>().map { Some(it) }, Arb.constant(None)),
@@ -26,5 +26,7 @@ val settings: Arb<Settings> =
         Arb.enum<Backdrop>(),
         Arb.boolean(),
         Arb.boolean(),
+        Arb.boolean(),
+        Arb.enum<AfterDownload>(),
         ::Settings,
     )

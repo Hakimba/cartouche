@@ -5,6 +5,7 @@ import app.cartouche.core.library.Game
 import app.cartouche.core.library.GameId
 import app.cartouche.core.library.Library
 import app.cartouche.core.library.LibraryFormat
+import app.cartouche.core.library.PlatformSetup
 import app.cartouche.core.library.game
 import app.cartouche.core.platforms.PlatformId
 import arrow.core.Some
@@ -146,6 +147,17 @@ class ShelvesTest {
         reordered shouldBeGreaterThan 18
         partly shouldBeGreaterThan 21
         moved shouldBeGreaterThan 4
+    }
+
+    @Test
+    fun `a console the player set up stands on the ring with no game yet, its shelf empty`() {
+        val gc = PlatformId("gc")
+        val library = Library(games = listOf(game("Okage", "ps2"))).withSetup(gc, PlatformSetup())
+        val shelves = Shelves.of(library, shelfPlatforms, Selection()).shouldBeSome().shelves
+        shelves.map { it.platform } shouldContainExactlyInAnyOrder listOf(gc, ps2)
+        shelves.single { it.platform == gc }.games shouldBe emptyList()
+        Shelves.of(Library().withSetup(gc, PlatformSetup()), shelfPlatforms, Selection()).shouldBeSome().shelves.single().platform shouldBe
+            gc
     }
 
     @Test

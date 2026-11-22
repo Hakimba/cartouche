@@ -49,7 +49,7 @@ class SettingTest {
     }
 
     @Test
-    fun `an empty name clears the region and the language, and a choice's names are the values it sends and the file stores`() =
+    fun `an empty name clears the region and the language, and a choice's names are what it sends and the file stores once changed`() =
         runBlocking<Unit> {
             val chosen = Settings(preferredRegion = Some(PreferredRegion.JAPAN), language = Some(Language.GERMAN))
             Setting.change(chosen, "preferred_region", "").shouldBeRight(chosen.copy(preferredRegion = None))
@@ -58,7 +58,8 @@ class SettingTest {
                 setting.names.forEach { name ->
                     val changed = setting.change(Settings(), name).shouldBeRight()
                     setting.valueIn(changed) shouldBe Some(SettingValue.Name(name))
-                    SettingsFormat.encode(changed) shouldContain "\"$name\""
+                    // A value left as a fresh install has it may not be stored (INV-15).
+                    if (changed != Settings()) SettingsFormat.encode(changed) shouldContain "\"$name\""
                 }
             }
             checkAll(settings) { settings ->

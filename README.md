@@ -63,6 +63,19 @@ later on an arm64 device with Vulkan, and the emulators of the consoles you want
    image of every source. When ScreenScraper cannot answer, the next image is taken and ScreenScraper is tried again
    at a later scan.
 
+## How a box's faces are found
+
+On the shelf of your RomM server's games, each box is printed with its cover, back and spine, face by face:
+
+1. **Which game.** The file's name, matched exactly against the No-Intro and Redump lists; without a certain match,
+   the box stays plain.
+2. **Which region.** Your country's edition first when it is in the game's zone, then the game's own region: a box
+   keeps to one country, so a French cover gets the French back.
+3. **Which scan.** For that region, LaunchBox's scan, much larger, else ScreenScraper's. A LaunchBox scan of another
+   region is never taken: another region's box is another box.
+4. **How sharp.** The shelf shows each face at 1024 px; brought close, at up to 2048 px. A small scan is enlarged with
+   a filter that keeps its letters' edges, so its captions read.
+
 ## Contributing
 
 Ideas, feedback and pull requests are welcome; open an issue to talk about a bigger change first. Help is most
@@ -110,7 +123,7 @@ Cartouche builds on these projects, and thanks their authors.
 |---|---|---|
 | [Daijishō](https://github.com/TapiocaFox/Daijishou) | Platform and emulator definitions (`app/data/platforms/daijishou/`) | MIT |
 | [libretro-database](https://github.com/libretro/libretro-database) | Redump and No-Intro game titles and serials (`app/data/titles/`), cartridge ROMs' CRC32 (`app/data/prints/`) | CC BY-SA 4.0 |
-| [LaunchBox Games Database](https://gamesdb.launchbox-app.com) | Which disc and cartridge scans each game has (`app/data/art/`), and the scans, downloaded on the device | Used with the database's public dump; images stay their owners' |
+| [LaunchBox Games Database](https://gamesdb.launchbox-app.com) | Which disc, cartridge and box scans each game has (`app/data/art/`, `app/data/box_art/`), and the scans, downloaded on the device | Used with the database's public dump; images stay their owners' |
 | [ScreenScraper](https://www.screenscraper.fr) | Which disc and cartridge images each release has (`app/data/screenscraper/`), and the images, downloaded on the device | Data under CC BY-NC-SA 4.0; images stay their owners' |
 | [PlayStation DataCenter](https://psxdatacenter.com) | PS2 disc scans by serial, downloaded on the device | Images stay their owners' |
 | [Fredoka](https://github.com/hafontia/Fredoka-One) | The font of the games' labels (`app/fonts/`) | SIL Open Font License 1.1 |
@@ -144,6 +157,14 @@ The consoles' 3D models are adapted from these downloads (CC-BY-4.0, licence tex
 - This work is based on "Sega Genesis Model 2 / Sega Mega Drive" (https://sketchfab.com/3d-models/sega-genesis-model-2-sega-mega-drive-d8feaa413cc847a599e6a484cc4ed2b6) by Zerescas (https://sketchfab.com/zerescas) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 - This work is based on "PS Vita" (https://sketchfab.com/3d-models/ps-vita-d0241d08cee04a169148c275cecc1a5b) by mxiv (https://sketchfab.com/mxiv) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 - This work is based on "Nintendo DS Lite" (https://sketchfab.com/3d-models/nintendo-ds-lite-ca529eb7208746e89b7a28fd2246659d) by Cianon (https://sketchfab.com/Cianon) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+The game boxes of the server shelf are adapted from these downloads (CC-BY-4.0, licence texts beside each box in
+`app/carousel/boxes/`):
+
+- This work is based on "DVD/PS2/Wii case" (https://sketchfab.com/3d-models/dvdps2wii-case-60c2e703f9764cd6885811452802b3aa) by MacDrawz (https://sketchfab.com/MacDrawz) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- This work is based on "Original Xbox Case Battlefront II" (https://sketchfab.com/3d-models/original-xbox-case-battlefront-ii-d5f7df5462b44a6d8340bf27bbde3dfe) by quentin.cdt (https://sketchfab.com/quentin.cdt) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- This work is based on "GAMEBOY TETRIS BOX" (https://sketchfab.com/3d-models/gameboy-tetris-box-067a53c4821047888aea55eadbafb3df) by Frank Rennau (https://sketchfab.com/rennau) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- This work is based on "SNES SUPER MARIO WORLD BOX" (https://sketchfab.com/3d-models/snes-super-mario-world-box-18c44fb2ca494e95b62739da0c8d2a6d) by Frank Rennau (https://sketchfab.com/rennau) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 
 ### Console logos
 

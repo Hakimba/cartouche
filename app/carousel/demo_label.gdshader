@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Made-up artwork for the labels of the demo library, so that trying the models shows colourful
 // labels like real ones: two colours blended across the label, soft shapes, and a dark band at the
-// bottom as on many discs. [seed] makes each game's different.
+// bottom as on many discs, from [band] down (none at 1, for a box's printing). [seed] makes each game's different.
 shader_type canvas_item;
 
 uniform float seed = 0.0;
+uniform float band = 0.82;
 
 vec3 hue(float h) {
 	return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
@@ -19,5 +20,5 @@ void fragment() {
 		float blob = 1.0 - smoothstep(0.0, 0.32, distance(UV, centre));
 		colour = mix(colour, hue(fract(seed + 0.6 + float(i) * 0.13)), blob * 0.55);
 	}
-	COLOR = vec4(mix(colour, vec3(0.06, 0.06, 0.08), step(0.82, UV.y)), 1.0);
+	COLOR = vec4(mix(colour, vec3(0.06, 0.06, 0.08), step(band, UV.y)), 1.0);
 }

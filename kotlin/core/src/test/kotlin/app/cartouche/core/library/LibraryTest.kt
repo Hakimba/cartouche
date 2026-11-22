@@ -280,15 +280,16 @@ class LibraryTest {
                         if (id in withGames) setUp.copy(games = setUp.games + game("g", platform = id.value)) else setUp
                     }
 
-                // Written from the rule, not from `shown`: the stored order first, then the catalog's, those with games.
+                // Written from the rule, not from `shown`: the stored order first, then the catalog's, those set up, with
+                // games or not.
                 fun shownBy(order: List<PlatformId>): List<PlatformId> =
-                    (order.filter { it in catalogOrder && it in withGames } + catalogOrder.filter { it in withGames }).distinct()
+                    (order.filter { it in catalogOrder && it in all } + catalogOrder.filter { it in all }).distinct()
                 val before = shownBy(known) - console
                 (0..before.size).forEach { gap ->
                     val saved = library.withConsoleAt(console, gap, catalogOrder).shouldBeRight()
                     val expected = before.take(gap) + console + before.drop(gap)
                     saved.shown(catalogOrder) shouldBe expected
-                    // The order is saved whole, and the positions stored for consoles hidden or without games stay, after it.
+                    // The order is saved whole, and the positions stored for consoles hidden stay, after it.
                     saved.consoleOrder.take(expected.size) shouldBe expected
                     saved.consoleOrder.drop(expected.size) shouldBe known.distinct().filter { it !in expected }
                     placed++
@@ -296,9 +297,6 @@ class LibraryTest {
                 library.withConsoleAt(console, -1, catalogOrder) shouldBeLeft PlacementError.GapOutOfRange(-1, before.size)
                 library.withConsoleAt(console, before.size + 1, catalogOrder) shouldBeLeft
                     PlacementError.GapOutOfRange(before.size + 1, before.size)
-                all.filter { it !in withGames }.forEach {
-                    library.withConsoleAt(it, 0, catalogOrder) shouldBeLeft PlacementError.NotInLibrary(it)
-                }
                 val unset = PlatformId("unset")
                 library
                     .copy(

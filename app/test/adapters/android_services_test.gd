@@ -139,10 +139,10 @@ func test_inv_21_a_start_is_asked_with_the_deadline_that_ends_before_the_carouse
 	assert_str(plugin.launch_requests[0]["game_id"]).is_equal("ps2/a")
 
 
-func test_without_the_plugin_and_without_a_form_story_the_form_s_operations_are_unavailable() -> void:
+func test_without_the_plugin_and_without_a_form_story_a_console_can_be_set_up_but_not_placed() -> void:
 	assert_bool((Android._plugin as DesktopPlugin).form().is_empty()).is_true()
-	assert_array(Android.installed_players("ps2")).is_empty()
-	assert_str((await Android.pick_folder()).code).is_equal("unavailable")
+	assert_array(Android.installed_players("ps2")).is_not_empty()
+	assert_bool((await Android.pick_folder()).ok).is_true()
 	assert_str((await Android.place_console("ps2", 0)).code).is_equal("unavailable")
 
 
@@ -160,7 +160,8 @@ func test_without_the_plugin_and_without_a_form_story_a_model_chosen_in_edit_is_
 	assert_bool(saved.ok).is_true()
 	assert_str(saved.library.console_variants.get("switch", "")).is_equal("switch_grey")
 	var shelves: Array = DesktopPlugin.demo("library")["shelves"]
-	assert_int(saved.library.on_ring().size()).is_equal(shelves.size())
+	for shelf: Dictionary in shelves:
+		assert_bool(shelf["platform_id"] in saved.library.on_ring()).is_true()
 
 
 func test_without_the_plugin_the_demo_on_one_shelf_has_every_game_on_that_console_alone() -> void:

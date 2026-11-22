@@ -3,7 +3,30 @@ class_name HintRow
 extends SatinPanel
 ## The one hint row of every screen: its [ButtonHint] children on a frost pill at a fixed place,
 ## bottom left, a thin line between each two, growing to the right only (the bottom right stays free).
-## Hints are laid at their exact x (a BoxContainer would round each to a whole pixel).
+## Hints are laid at their exact x (a BoxContainer would round each to a whole pixel). Every row is the bottom band,
+## which gives way to a notice passing over it ([ServerNotice]).
+
+## Every hint row.
+const GROUP := &"hint_rows"
+
+## How far right of its place it stands: room for another row before it.
+var shift := 0.0:
+	set(value):
+		shift = value
+		if is_inside_tree():
+			_pin()
+## How opaque it is under what its owners make it, from 1 (whole) to 0 (a notice in its place); faded, its hints take
+## no finger.
+var room := 1.0:
+	set(value):
+		if value == room:
+			return
+		room = value
+		self_modulate.a = value
+		_backing.fade(value)
+		for hint in get_children():
+			if hint is ButtonHint:
+				(hint as ButtonHint).give_way(value)
 
 
 func _init() -> void:
@@ -12,6 +35,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	set_notify_transform(true)
 	get_viewport().size_changed.connect(_pin)
 	_pin()
@@ -25,7 +49,7 @@ func _notification(what: int) -> void:
 
 ## Its fixed place on the screen, at its bottom left, wherever the screen's own parts start and wherever they move.
 func _pin() -> void:
-	var place := ScreenLayout.at(get_viewport()).bottom(StudioTokens.HINTS.position, ScreenLayout.Side.LEFT)
+	var place := ScreenLayout.at(get_viewport()).bottom(StudioTokens.HINTS.position + Vector2(shift, 0.0), ScreenLayout.Side.LEFT)
 	if global_position != place:
 		global_position = place
 

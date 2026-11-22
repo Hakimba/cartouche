@@ -5,6 +5,11 @@ extends Node
 ## still: it settles facing the front, flies up flipping twice about its horizontal axis, turns into the pick the first
 ## time it is seen edge-on, falls back, squashes a little and bounces back to its place among the pick's neighbours.
 ## Its neighbours and the title's [member pill] leave while it is up, the console's [member logo] while it rises.
+## Up pressed a moment before R1, both then held, is the way up to the shelf of boxes, never a toss: the pad's toss
+## waits that moment first; a finger's tosses at once.
+
+## R1 came while the toss waited, up still held: nothing tossed, the carousel reads up with R1 held.
+signal gave_way
 
 enum Part { POSE, NEIGHBOURS, LIFT, FLIP, SQUASH, PILL, LOGO }
 
@@ -12,6 +17,9 @@ enum Part { POSE, NEIGHBOURS, LIFT, FLIP, SQUASH, PILL, LOGO }
 const _REST: Dictionary[Part, float] = {
 	Part.POSE: 1.0, Part.NEIGHBOURS: 1.0, Part.LIFT: 0.0, Part.FLIP: 0.0, Part.SQUASH: 0.0, Part.PILL: 1.0, Part.LOGO: 1.0,
 }
+
+## How long up waits for R1 before it tosses: pressed together by hand, either may come first by a few frames.
+const _CHORD_S := 0.1
 
 var row: ShelfRow
 var pill: CanvasItem
@@ -37,7 +45,16 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _clock_s < 0.0 and Input.is_action_pressed(&"shelf_hold") and Input.is_action_pressed(&"ui_up"):
+		set_process(false)
+		gave_way.emit()
+		return
+	var waiting := _clock_s < 0.0
 	_clock_s += delta
+	if _clock_s < 0.0:
+		return
+	if waiting:
+		_start()
 	if _clock_s >= _length_s:
 		finish()
 		return
@@ -53,27 +70,37 @@ func is_busy() -> bool:
 	return is_processing()
 
 
-## Tosses the selected game, unless one is in the air or the row has no pick.
-func toss() -> void:
+## Tosses the selected game, unless one is in the air or the row has no pick; asked by the pad's up, [param chord], once
+## R1 has had its moment to come.
+func toss(chord: bool) -> void:
 	if is_busy() or not row.has_pick():
 		return
-	Sounds.play(SoundEffects.Cue.TOSS)
 	row.read_pick()
-	Diagnostics.trace("toss", "%s tossed to land as %s" % [row.selected_game().title, row.pick().title])
 	row.freeze()
-	_clock_s = 0.0
+	_clock_s = -_CHORD_S if chord else 0.0
 	_swapped = false
 	set_process(true)
+	if not chord:
+		_start()
 
 
-## Lands the toss under way at once, as the pick: a screen changing, or the app leaving, leaves nothing in the air.
+## Lands the toss under way at once, as the pick: a screen changing, or the app leaving, leaves nothing in the air. One
+## still waiting for R1 tosses nothing.
 func finish() -> void:
 	if not is_busy():
+		return
+	if _clock_s < 0.0:
+		set_process(false)
 		return
 	if not _swapped:
 		_swap()
 	set_process(false)
 	_show(_REST)
+
+
+func _start() -> void:
+	Sounds.play(SoundEffects.Cue.TOSS)
+	Diagnostics.trace("toss", "%s tossed to land as %s" % [row.selected_game().title, row.pick().title])
 
 
 func _swap() -> void:

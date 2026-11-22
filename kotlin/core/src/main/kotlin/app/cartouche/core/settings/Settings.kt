@@ -119,13 +119,27 @@ public enum class Language {
 }
 
 /**
+ * What becomes of a game of the game server once downloaded: it waits on the shelf of boxes until the player puts it in
+ * their games, or goes in by itself.
+ */
+@Serializable
+public enum class AfterDownload {
+    @SerialName("wait")
+    WAIT,
+
+    @SerialName("put_in")
+    PUT_IN,
+}
+
+/**
  * The app's own settings, apart from the library; [preferredRegion], none until the user chooses one, orders labels'
  * images; [gamesFloat] makes the selected game sway and bob (the consoles never do); [soundLevel] is how loud the
  * sounds play, full until the user turns them down; [language], none until the user chooses one, follows the
  * device's; [backdrop] is drawn behind every screen; [pixelVeil] animates a veil of pixels over it, in
  * the backdrop's own colours; [gamesInLine] stands the games of a screen narrower than 16:10 in a straight line, as
- * wider screens always do, instead of on an arc, and is stored only once on, so that a file of 0.3.0 is written again as
- * it was read (INV-15).
+ * wider screens always do, instead of on an arc; [notifications] tells the player of the server's games downloaded;
+ * [afterDownload] says what becomes of one. Each of the last three is stored only once changed, so that a file of
+ * 0.3.0 is written again as it was read (INV-15).
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -139,6 +153,8 @@ public data class Settings(
     public val backdrop: Backdrop = Backdrop.LIGHT,
     public val pixelVeil: Boolean = true,
     @EncodeDefault(EncodeDefault.Mode.NEVER) public val gamesInLine: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) public val notifications: Boolean = true,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) public val afterDownload: AfterDownload = AfterDownload.WAIT,
 ) {
     /**
      * Whether the first launch is still to do: no button style chosen and no platform set up. An app updated from a

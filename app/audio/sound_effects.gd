@@ -46,6 +46,7 @@ enum Cue {
 	RING_OPEN,
 	RING_CLOSE,
 	TOSS,
+	NOTICE,
 }
 
 const BUS := &"UI"

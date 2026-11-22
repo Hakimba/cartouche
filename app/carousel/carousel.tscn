@@ -1,4 +1,4 @@
-[gd_scene load_steps=35 format=3 uid="uid://zf0ykprx4cdu"]
+[gd_scene load_steps=43 format=3 uid="uid://zf0ykprx4cdu"]
 
 [ext_resource type="Script" uid="uid://ctnvb4pt7gtiu" path="res://carousel/carousel.gd" id="1"]
 [ext_resource type="Script" uid="uid://5s4w465j4tbm" path="res://carousel/shelf_row.gd" id="2"]
@@ -30,6 +30,13 @@
 [ext_resource type="Script" path="res://carousel/search/title_marks.gd" id="31"]
 [ext_resource type="PackedScene" path="res://studio/rail/console_rail.tscn" id="rail"]
 [ext_resource type="Script" path="res://carousel/art_bar.gd" id="art_bar"]
+[ext_resource type="Script" path="res://carousel/server/box_row.gd" id="box_row"]
+[ext_resource type="Script" path="res://carousel/server/shelf_chip.gd" id="shelf_chip"]
+[ext_resource type="Script" path="res://carousel/server/box_badges.gd" id="box_badges"]
+[ext_resource type="Script" path="res://carousel/server/state_line.gd" id="state_line"]
+[ext_resource type="Script" path="res://carousel/server/server_notice.gd" id="server_notice"]
+[ext_resource type="Script" path="res://carousel/server/shelf_states.gd" id="shelf_states"]
+[ext_resource type="Script" path="res://carousel/server/server_consoles.gd" id="server_consoles"]
 
 [sub_resource type="ShaderMaterial" id="studio_material"]
 shader = ExtResource("4")
@@ -139,6 +146,11 @@ frame_origin = Vector3(0, -0.18, 0)
 
 [node name="Spindle" parent="Row" instance=ExtResource("7")]
 visible = false
+
+[node name="Boxes" type="Node3D" parent="."]
+unique_name_in_owner = true
+visible = false
+script = ExtResource("box_row")
 
 [node name="Consoles" type="Node3D" parent="."]
 unique_name_in_owner = true
@@ -300,6 +312,33 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("31")
 
+[node name="BoxBadges" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("box_badges")
+
+[node name="BoxPill" type="Control" parent="."]
+unique_name_in_owner = true
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("game_title")
+keyed = false
+
+[node name="StateLine" type="Control" parent="BoxPill"]
+unique_name_in_owner = true
+layout_mode = 0
+mouse_filter = 2
+script = ExtResource("state_line")
+
 [node name="GamesHints" parent="." instance=ExtResource("hint_row")]
 unique_name_in_owner = true
 modulate = Color(1, 1, 1, 0)
@@ -337,8 +376,136 @@ script = ExtResource("20")
 button = &"↑"
 text = "Random"
 
+[node name="ShelfHints" parent="." instance=ExtResource("hint_row")]
+unique_name_in_owner = true
+visible = false
+modulate = Color(1, 1, 1, 0)
+
+[node name="BoxSearchHint" type="Control" parent="ShelfHints"]
+layout_mode = 2
+script = ExtResource("20")
+button = &"↓"
+text = "Search"
+
+[node name="BoxCloseUp" type="Control" parent="ShelfHints"]
+layout_mode = 2
+script = ExtResource("20")
+button = &"r3"
+text = "Close-up"
+
+[node name="BoxBack" type="Control" parent="ShelfHints"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("20")
+button = &"b"
+text = "Back"
+
+[node name="BoxClearFilter" type="Control" parent="ShelfHints"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+script = ExtResource("20")
+button = &"b"
+text = "Clear the filter"
+
+[node name="BoxDeselect" type="Control" parent="ShelfHints"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+script = ExtResource("20")
+button = &"b"
+text = "Deselect"
+
+[node name="CloseUpHints" parent="." instance=ExtResource("hint_row")]
+unique_name_in_owner = true
+visible = false
+modulate = Color(1, 1, 1, 0)
+
+[node name="CloseUpFurther" type="Control" parent="CloseUpHints"]
+layout_mode = 2
+script = ExtResource("20")
+button = &"l1"
+text = "Zoom out"
+
+[node name="CloseUpCloser" type="Control" parent="CloseUpHints"]
+layout_mode = 2
+script = ExtResource("20")
+button = &"r1"
+text = "Zoom in"
+
+[node name="CloseUpBack" type="Control" parent="CloseUpHints"]
+layout_mode = 2
+script = ExtResource("20")
+button = &"b"
+text = "Back"
+
+[node name="ChoiceHints" parent="." instance=ExtResource("hint_row")]
+unique_name_in_owner = true
+visible = false
+
+[node name="UseChoice" type="Control" parent="ChoiceHints"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("20")
+button = &"y"
+
+[node name="ServerConsoles" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("server_consoles")
+
+[node name="Stage" type="Control" parent="ServerConsoles"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -640.0
+offset_top = -480.0
+offset_right = 640.0
+offset_bottom = 480.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ServerPill" type="Control" parent="ServerConsoles/Stage"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("game_title")
+keyed = false
+
+[node name="ServerLine" type="Control" parent="ServerConsoles/Stage/ServerPill"]
+unique_name_in_owner = true
+layout_mode = 0
+mouse_filter = 2
+script = ExtResource("state_line")
+
+[node name="ServerHints" parent="ServerConsoles" instance=ExtResource("hint_row")]
+unique_name_in_owner = true
+
+[node name="ServerBack" type="Control" parent="ServerConsoles/ServerHints"]
+layout_mode = 2
+script = ExtResource("20")
+button = &"b"
+text = "Back"
+
 [node name="Search" parent="." instance=ExtResource("30")]
 unique_name_in_owner = true
+layout_mode = 1
+
+[node name="BoxSearch" parent="." instance=ExtResource("30")]
+unique_name_in_owner = true
+visible = false
 layout_mode = 1
 
 [node name="Properties" parent="." instance=ExtResource("24")]
@@ -371,6 +538,13 @@ autowrap_mode = 3
 unique_name_in_owner = true
 layout_mode = 1
 
+[node name="Notice" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("server_notice")
+
 [node name="TopBar" type="Control" parent="."]
 unique_name_in_owner = true
 layout_mode = 3
@@ -389,6 +563,12 @@ offset_right = 123.0
 offset_bottom = 64.0
 mouse_filter = 2
 script = ExtResource("33")
+
+[node name="ShelfChip" type="Container" parent="TopBar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+script = ExtResource("shelf_chip")
 
 [node name="Battery" type="Container" parent="TopBar"]
 unique_name_in_owner = true
@@ -425,6 +605,10 @@ spindle = NodePath("../Row/Spindle")
 sequence = NodePath("../Sequence")
 blackout = NodePath("../Front/Blackout")
 controls = [NodePath("../TopBar"), NodePath("../ArtProgress"), NodePath("../Pill"), NodePath("../ConsoleTitle"), NodePath("../ConsoleRail"), NodePath("../Search"), NodePath("../GamesLogo"), NodePath("../GamesHints")]
+
+[node name="ShelfStates" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("shelf_states")
 
 [node name="Art" type="Node" parent="."]
 unique_name_in_owner = true

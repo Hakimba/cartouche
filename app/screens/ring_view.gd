@@ -142,7 +142,7 @@ func _furnish() -> void:
 	light.light_cull_mask = sun.light_cull_mask
 	_view.add_child(light)
 	_row = ConsoleRow.new()
-	_row.transform = ring.global_transform
+	_row.transform = ring.home
 	for property: StringName in [&"tilt", &"turn", &"sway_period_s"]:
 		_row.pose.set(property, ring.pose.get(property))
 	_view.add_child(_row)

@@ -1,0 +1,13 @@
+Model Information:
+* title:	DVD/PS2/Wii case
+* source:	https://sketchfab.com/3d-models/dvdps2wii-case-60c2e703f9764cd6885811452802b3aa
+* author:	MacDrawz (https://sketchfab.com/MacDrawz)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+Changed: cut into the parts that open as the real box does, its sleeve laid as one printed sheet, the inside of each
+console's case built on its shell; the download's printed art is not kept.
+
+This work is based on "DVD/PS2/Wii case" (https://sketchfab.com/3d-models/dvdps2wii-case-60c2e703f9764cd6885811452802b3aa) by MacDrawz (https://sketchfab.com/MacDrawz) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

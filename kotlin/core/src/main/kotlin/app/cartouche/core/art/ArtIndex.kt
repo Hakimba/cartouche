@@ -16,9 +16,10 @@ import arrow.core.singleOrNone
 import arrow.core.toOption
 
 /**
- * One platform's extract of the LaunchBox Games Database (`app/data/art`, written by `scripts/launchbox_art.py`): each
- * game's names and scans, by region, all of the type of image its platform's profile names (`ArtKind`: a disc's face,
- * a cartridge's front).
+ * One platform's extract of the LaunchBox Games Database (`app/data/art`, `app/data/box_art`, written by
+ * `scripts/launchbox_art.py`): each game's names and scans, by region, in one field per type of image (an art extract's
+ * one, of the type its platform's profile names, `ArtKind`: a disc's face, a cartridge's front; a box extract's three,
+ * [BoxFace]'s).
  */
 public class ArtIndex private constructor(
     /** None when the file does not name the database's date on its first line. */
@@ -36,12 +37,12 @@ public class ArtIndex private constructor(
     }
 
     /** Compared by identity: two lines of the extract are two games, whatever they hold. */
-    private class Game(val name: String, val alternates: List<String>, val images: List<Image>)
+    private class Game(val name: String, val alternates: List<String>, val images: List<List<Image>>)
 
     private class Match(val game: Game, val name: String)
 
     /**
-     * The scans of the game titled [title], closest to [regions] first (see [Regions.closestTo]),
+     * The scans of the game titled [title] in the extract's [field] of scans, closest to [regions] first (see [Regions.closestTo]),
      * equally close ones in the extract's order. The game is the one an alternate name written
      * `<title> (<one of regions>)` names; else those whose name is the title, else those of whom an
      * alternate name is, whatever their case, accents, punctuation and spaces (LaunchBox sometimes
@@ -50,12 +51,12 @@ public class ArtIndex private constructor(
      * accents, then the exact text), keeping those still named as the title; none or several left
      * name none, as the title could be any of them.
      */
-    public fun scansOf(title: String, regions: List<String>): List<Candidate.Web> =
-        imagesOf(title, regions).sortedWith(compareBy(Regions.closestTo(regions), Image::region)).map {
+    public fun scansOf(title: String, regions: List<String>, field: Int = 0): List<Candidate.Web> =
+        imagesOf(title, regions).getOrElse(field) { emptyList() }.sortedWith(compareBy(Regions.closestTo(regions), Image::region)).map {
             Candidate.Web(it.url, it.region, ArtSource.LAUNCHBOX)
         }
 
-    private fun imagesOf(title: String, regions: List<String>): List<Image> {
+    private fun imagesOf(title: String, regions: List<String>): List<List<Image>> {
         val found =
             regions
                 .flatMap { regional.getOrElse(dashed(title) to Regions.same(it)) { emptyList() } }
@@ -91,9 +92,9 @@ public class ArtIndex private constructor(
 
         private val LADDER: List<(String) -> String> = listOf(::dashed, ::punctuated, ::accented, String::trim)
 
-        /** Reads an extract; lines that are not `name<TAB>alternate names<TAB>scans` are skipped. */
-        public fun parse(text: String): ArtIndex {
-            val games = text.lines().map(::parseLine).filterOption()
+        /** Reads an extract of [fields] fields of scans; lines that are not `name<TAB>alternate names<TAB>scans…` are skipped. */
+        public fun parse(text: String, fields: Int = 1): ArtIndex {
+            val games = text.lines().map { parseLine(it, fields) }.filterOption()
 
             // A name of no Latin letter or digit, such as a Japanese one, reduces to nothing: it finds no
             // game, but its romanised alternate names still do.
@@ -119,10 +120,10 @@ public class ArtIndex private constructor(
         public fun versionOf(text: String): Option<ArtVersion> =
             Some(text.takeWhile { it != '\n' && it != '\r' }).filter { it.startsWith("#") }.map { ArtVersion(it.removePrefix("#").trim()) }
 
-        private fun parseLine(line: String): Option<Game> = option {
+        private fun parseLine(line: String, scans: Int): Option<Game> = option {
             val fields = line.split('\t')
-            ensure(fields.size == 3 && !line.startsWith("#") && fields[0].isNotBlank())
-            Game(fields[0], fields[1].split('|').filter(String::isNotEmpty), images(fields[2]))
+            ensure(fields.size == 2 + scans && !line.startsWith("#") && fields[0].isNotBlank())
+            Game(fields[0], fields[1].split('|').filter(String::isNotEmpty), fields.drop(2).map(::images))
         }
 
         private fun images(field: String): List<Image> = field

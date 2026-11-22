@@ -11,7 +11,7 @@ const _PAGES: Dictionary[String, ScreenModel.At] = {
 	"NoConsole": ScreenModel.At.NO_CONSOLE, "AddConsole": ScreenModel.At.FORM, "Confirm": ScreenModel.At.CONFIRM,
 	"Settings": ScreenModel.At.SETTINGS, "ButtonStyle": ScreenModel.At.SETTINGS_PAGE,
 	"EdgeSmoothing": ScreenModel.At.SETTINGS_PAGE, "Backdrop": ScreenModel.At.SETTINGS_PAGE,
-	"PreferredRegion": ScreenModel.At.SETTINGS_PAGE, "Language": ScreenModel.At.SETTINGS_PAGE,
+	"PreferredRegion": ScreenModel.At.SETTINGS_PAGE, "Language": ScreenModel.At.SETTINGS_PAGE, "Server": ScreenModel.At.PAIRING,
 }
 const _STEPS: Dictionary[DiscProperties.Step, ScreenModel.At] = {
 	DiscProperties.Step.PROPERTIES: ScreenModel.At.PROPERTIES, DiscProperties.Step.LABELS: ScreenModel.At.LABELS,
@@ -27,7 +27,7 @@ static func read(carousel: Carousel, device: Fixtures.NewDevice) -> ScreenModel.
 	seen.screen = Fixtures.ScreenAgreement.screen_name(carousel)
 	var focused := carousel.get_viewport().gui_get_focus_owner()
 	seen.focus = str(focused.name) if focused != null else ""
-	seen.device = with_games(device)
+	seen.device = on_ring(device)
 	seen.launches = device.launches
 	seen.orders = device.orders.size()
 	seen.removals = device.removed.size()
@@ -56,12 +56,11 @@ static func read(carousel: Carousel, device: Fixtures.NewDevice) -> ScreenModel.
 	return seen
 
 
-## The consoles [param device] holds with games, by platform id, in its order: those a library it sends shows.
-static func with_games(device: Fixtures.NewDevice) -> Array[String]:
+## The consoles [param device] holds, by platform id, in its order: those a library it sends shows, a console with no
+## game yet among them.
+static func on_ring(device: Fixtures.NewDevice) -> Array[String]:
 	var found: Array[String] = []
-	for platform_id in device.consoles:
-		if device.consoles[platform_id] > 0:
-			found.append(platform_id)
+	found.assign(device.consoles.keys())
 	return found
 
 
@@ -93,7 +92,7 @@ static func _read_page(page: Control, focused: Control, seen: ScreenModel.Seen) 
 
 
 ## The carousel in front: it takes presses but under the screens flow, into or out of a console, during a launch or
-## a toss, while the ring or the properties move.
+## a toss, while the ring or the properties move, on the way to or from the shelf of boxes or a box's close-up.
 static func _read_carousel(carousel: Carousel, seen: ScreenModel.Seen) -> void:
 	var order := carousel._order
 	var properties := carousel._properties
@@ -116,6 +115,16 @@ static func _read_carousel(carousel: Carousel, seen: ScreenModel.Seen) -> void:
 		Carousel.Screen.CONSOLE_EDIT:
 			seen.at = ScreenModel.At.FORM
 			moving = true
+		Carousel.Screen.SHELF:
+			seen.at = ScreenModel.At.SHELF_SEARCH if carousel._box_search.is_open() else ScreenModel.At.SHELF
+			seen.chosen = carousel._states.chosen_count()
+			moving = moving or carousel._climb.is_moving() or carousel._put_in.is_busy()
+		Carousel.Screen.CLOSE_UP:
+			seen.at = ScreenModel.At.CLOSE_UP
+			moving = moving or carousel._close_up.is_moving()
+		Carousel.Screen.SERVER:
+			seen.at = ScreenModel.At.SERVER
+			moving = moving or carousel._ring_climb.is_moving() or carousel._loot.is_playing()
 		Carousel.Screen.ORDER:
 			seen.at = ScreenModel.At.ORDER_HOLDING if order._wheel.is_holding() else ScreenModel.At.ORDER
 			seen.ring = order._wheel.order.duplicate()

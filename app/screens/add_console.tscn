@@ -106,6 +106,16 @@ focus_neighbor_bottom = NodePath("../Model")
 label = "Games folder"
 step = 3
 
+[node name="ServerGames" parent="List" instance=ExtResource("2")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_top = 235.2
+focus_neighbor_top = NodePath("../Folder")
+focus_neighbor_bottom = NodePath("../Model")
+label = "Server games"
+step = 3
+
 [node name="Note" type="Label" parent="List"]
 unique_name_in_owner = true
 layout_mode = 0
@@ -114,6 +124,7 @@ offset_top = 276.48
 offset_right = 691.2
 offset_bottom = 314.88
 mouse_filter = 2
+clip_text = true
 
 [node name="Model" type="Button" parent="List"]
 unique_name_in_owner = true
@@ -202,6 +213,7 @@ layout_mode = 1
 [connection signal="pressed" from="List/Type" to="." method="_on_type_pressed"]
 [connection signal="pressed" from="List/Emulator" to="." method="_on_emulator_pressed"]
 [connection signal="pressed" from="List/Folder" to="." method="_on_folder_pressed"]
+[connection signal="pressed" from="List/ServerGames" to="." method="_on_server_games_pressed"]
 [connection signal="toggled" from="List/Subfolders" to="." method="_on_option_toggled"]
 [connection signal="toggled" from="List/Discs" to="." method="_on_option_toggled"]
 [connection signal="pressed" from="List/Cancel" to="." method="_on_cancel_pressed"]

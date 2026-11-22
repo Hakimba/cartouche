@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The notification Android requires while a game downloads (TransferService). -->
+<resources>
+    <string name="transfer_channel">Download</string>
+    <string name="transfer_title">Download di un gioco</string>
+    <string name="transfer_cancel">Annulla</string>
+</resources>

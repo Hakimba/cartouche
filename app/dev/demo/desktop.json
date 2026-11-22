@@ -988,6 +988,8 @@
         "backdrop": "light",
         "pixel_veil": true,
         "games_in_line": false,
+        "notifications": true,
+        "after_download": "wait",
         "button_styles": [
             "xbox",
             "nintendo",
@@ -1031,6 +1033,10 @@
             "light_grey",
             "anthracite",
             "device"
+        ],
+        "after_downloads": [
+            "wait",
+            "put_in"
         ]
     },
     "refresh_answer": {

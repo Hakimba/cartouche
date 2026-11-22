@@ -83,6 +83,32 @@ func test_a_view_moving_on_a_side_keeps_its_size_and_one_off_the_screen_is_not_d
 		.is_equal(SubViewport.UPDATE_DISABLED)
 
 
+func test_a_view_sliding_in_from_the_screen_s_edge_keeps_its_size_on_its_way() -> void:
+	var view := _view(_camera())
+	# A disc as large as the games row's middle one, a few hundred px.
+	(view.holder().get_child(0) as Node3D).scale *= 0.05
+	view.measure()
+	# Its pixels as many as the frame's.
+	var kept := get_window().size
+	get_window().size = Vector2i(CarouselLayout.FRAME)
+	var width := view.camera.get_viewport().get_visible_rect().size.x
+	var x := 0.0
+	while view.on_screen().get_center().x < width:
+		x += 0.02
+		view.place(Transform3D(Basis.IDENTITY, Vector3(x, 0.0, 0.0)), 1.0)
+	# Settled across the edge, half of it on the screen.
+	view.place(Transform3D(Basis.IDENTITY, Vector3(x, 0.0, 0.0)), 1.0)
+	var size := view.view().size
+	while x > 0.0:
+		x -= 0.02
+		view.place(Transform3D(Basis.IDENTITY, Vector3(x, 0.0, 0.0)), 1.0)
+		assert_vector(Vector2(view.view().size)).override_failure_message("its pictures made again on its way in") \
+			.is_equal(Vector2(size))
+		if is_failure():
+			break
+	get_window().size = kept
+
+
 func test_a_view_put_away_frees_its_pictures_unless_kept_and_shown_again_draws_itself_at_the_size_it_had() -> void:
 	var view := _view(_camera())
 	view.place(Transform3D(Basis.IDENTITY, Vector3(0.9, 0.0, 0.0)), 1.0)

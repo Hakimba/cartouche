@@ -488,3 +488,263 @@ msgstr "I giochi stanno in fila dritta invece che ad arco"
 
 msgid "Your library could not be read. Add your consoles again."
 msgstr "Impossibile leggere la tua libreria. Aggiungi di nuovo le tue console."
+
+msgid "RomM games"
+msgstr "Giochi RomM"
+
+msgid "Download"
+msgstr "Scarica"
+
+msgid "Waiting"
+msgstr "In attesa"
+
+msgid "{percent} %"
+msgstr "{percent}%"
+
+msgid "Put in my games"
+msgstr "Metti nei miei giochi"
+
+msgid "In your games"
+msgstr "Nei tuoi giochi"
+
+msgid "Already in your {console} games"
+msgstr "Già nei tuoi giochi {console}"
+
+msgid "Failed"
+msgstr "Non riuscito"
+
+msgid "Retry"
+msgstr "Riprova"
+
+msgid "Unavailable"
+msgstr "Non disponibile"
+
+msgid "{extension} file unreadable"
+msgstr "File {extension} illeggibile"
+
+msgid "Console not added yet"
+msgstr "Console non ancora aggiunta"
+
+msgid "Console coming soon to Cartouche"
+msgstr "Console presto in Cartouche"
+
+msgid "Waiting. X to remove it."
+msgstr "In attesa. X per toglierlo."
+
+msgid "Downloading. X to stop it."
+msgstr "In download. X per fermarlo."
+
+
+
+msgid "State"
+msgstr "Stato"
+
+msgid "By download"
+msgstr "Per download"
+
+msgid "Downloaded games"
+msgstr "Scaricati"
+
+msgid "Games put in"
+msgstr "Messi nei giochi"
+
+msgid "Neither"
+msgstr "Né l’uno né l’altro"
+
+msgid "Downloading"
+msgstr "In download"
+
+msgctxt "choice"
+msgid "Remove"
+msgstr "Togli"
+
+msgid "Chosen: games to download"
+msgstr "Selezione: giochi da scaricare"
+
+msgid "Chosen: games to put in"
+msgstr "Selezione: giochi da mettere via"
+
+msgid "Deselect"
+msgstr "Deseleziona"
+
+msgid "Download the selection ({count})"
+msgstr "Scarica la selezione ({count})"
+
+msgid "Put the selection in ({count})"
+msgstr "Metti via la selezione ({count})"
+
+msgid "is downloaded · {console}"
+msgstr "è scaricato · {console}"
+
+msgid "is in your games · {console}"
+msgstr "è nei tuoi giochi · {console}"
+
+msgid "could not be downloaded · {console}"
+msgstr "non è stato scaricato · {console}"
+
+msgid "{count} games downloaded"
+msgstr "{count} giochi scaricati"
+
+msgid "{count} games put in your games"
+msgstr "{count} giochi messi nei tuoi giochi"
+
+msgid "{count} failures"
+msgstr "{count} errori"
+
+msgid "Failed: {games}"
+msgstr "Non riuscito: {games}"
+
+msgid "Notifications"
+msgstr "Notifiche"
+
+msgid "A finished game tells you, on every screen"
+msgstr "Un gioco finito te lo dice, su ogni schermata"
+
+msgid "After a download"
+msgstr "Dopo un download"
+
+msgid "Wait for me to put it in"
+msgstr "Aspetta che lo metta io"
+
+msgid "Put in by itself"
+msgstr "Mettere da solo"
+
+msgid "RomM server"
+msgstr "Server RomM"
+
+msgid "Not connected"
+msgstr "Non connesso"
+
+msgid "This address is not written right."
+msgstr "Questo indirizzo non è scritto correttamente."
+
+msgid "No server answers at this address."
+msgstr "Nessun server risponde a questo indirizzo."
+
+msgid "Unencrypted connection"
+msgstr "Connessione non crittografata"
+
+msgid "Connected to {server}"
+msgstr "Connesso a {server}"
+
+msgid "{server} cannot be reached: its games stay as last read."
+msgstr "{server} non è raggiungibile: i suoi giochi restano quelli letti l’ultima volta."
+
+msgid "{server} no longer accepts Cartouche: pair it again."
+msgstr "{server} non accetta più Cartouche: connettilo di nuovo."
+
+msgid "The code expired."
+msgstr "Il codice è scaduto."
+
+msgid "Disconnect"
+msgstr "Disconnetti"
+
+msgid "Pair again"
+msgstr "Connetti di nuovo"
+
+msgid "This server answers in https: type its address without http://."
+msgstr "Questo server risponde in https: scrivi il suo indirizzo senza http://."
+
+msgid "RomM consoles"
+msgstr "Console RomM"
+
+msgid "Already added"
+msgstr "Già aggiunta"
+
+msgid "{count} game on the server"
+msgid_plural "{count} games on the server"
+msgstr[0] "{count} gioco sul server"
+msgstr[1] "{count} giochi sul server"
+
+msgid "Coming soon to Cartouche"
+msgstr "Presto in Cartouche"
+
+msgid "Not in Cartouche yet"
+msgstr "Non ancora in Cartouche"
+
+msgid "Add this console"
+msgstr "Aggiungi questa console"
+
+msgid "Add: {console}"
+msgstr "Aggiungi: {console}"
+
+msgid "Server games"
+msgstr "Giochi del server"
+
+msgid "Choose which"
+msgstr "Scegli quali"
+
+msgid "Download them all and put them in"
+msgstr "Scaricali tutti e mettili nei miei giochi"
+
+msgid "None for now"
+msgstr "Nessuno per ora"
+
+msgid "An empty folder is fine: the server's games will arrive in it."
+msgstr "Va bene anche una cartella vuota: i giochi del server arriveranno lì."
+
+msgid "no game yet"
+msgstr "ancora nessun gioco"
+
+msgid "The address of your RomM server, such as 192.168.1.20:8080"
+msgstr "L’indirizzo del tuo server RomM, ad esempio 192.168.1.20:8080"
+
+msgid "Scan this QR code with your phone, or open {page} and enter this code:"
+msgstr "Scansiona questo codice QR con il telefono, oppure apri {page} e inserisci questo codice:"
+
+msgid "Check the address and your connection, and Tailscale if you use it."
+msgstr "Controlla l’indirizzo e la connessione, e Tailscale se lo usi."
+
+msgid "This address is not a RomM server's."
+msgstr "Questo indirizzo non è quello di un server RomM."
+
+msgid "Check the address."
+msgstr "Controlla l’indirizzo."
+
+msgid "The code expired: here is a new one."
+msgstr "Il codice è scaduto: eccone uno nuovo."
+
+msgid "The connection was refused in the web page."
+msgstr "La connessione è stata rifiutata nella pagina web."
+
+msgid "From my RomM server"
+msgstr "Dal mio server RomM"
+
+msgid "Cursor"
+msgstr "Cursore"
+
+msgid "Close-up"
+msgstr "Primo piano"
+
+msgid "No games yet"
+msgstr "Ancora nessun gioco"
+
+msgid "Copy games into its folder"
+msgstr "Copia dei giochi nella sua cartella"
+
+msgid "or"
+msgstr "oppure"
+
+msgid "The connection was lost"
+msgstr "La connessione è stata persa"
+
+msgid "The server refused"
+msgstr "Il server ha rifiutato"
+
+msgid "The server no longer has this game"
+msgstr "Il server non ha più questo gioco"
+
+msgid "The server's answer could not be read"
+msgstr "Impossibile leggere la risposta del server"
+
+msgid "Not enough room on the device"
+msgstr "Spazio insufficiente sul dispositivo"
+
+msgid "Cartouche can no longer write in the games folder"
+msgstr "Cartouche non può più scrivere nella cartella dei giochi"
+
+msgid "A file named {name} is already there"
+msgstr "Esiste già un file chiamato {name}"
+
+msgid "{name} arrived damaged"
+msgstr "{name} è arrivato danneggiato"

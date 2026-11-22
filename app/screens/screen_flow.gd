@@ -4,10 +4,12 @@ extends Control
 ## The screens in front of the carousel, over its background: on a first launch, the welcome until a
 ## button is pressed, the button style and image region, then the curtain
 ## permission when Android does not allow it yet; while no console has games, "No console" and the
-## form adding one and its arrival on the carousel. Later, the settings (Y): the button style, the edges' smoothing,
-## the backdrop and its veil, and the region labels' images prefer; the form adding one more console (the "+" above
-## the consoles); and the same form editing the console the ring shows (X), which it saves or removes. One screen
-## shows at a time, with the focus on it. Closes once the carousel can be used.
+## form adding one and its arrival on the carousel, or the way up to the server's consoles. Later, the settings (Y):
+## the button style, the edges' smoothing,
+## the backdrop and its veil, the region labels' images prefer and the RomM server paired; the form adding one more console (the "+" above
+## the consoles), or one of the server's consoles (A on it, above the ring); the same form editing the console the ring
+## shows (X), which it saves or removes; the RomM server's page, from a chip while no server is paired. One screen shows
+## at a time, with the focus on it. Closes once the carousel can be used.
 
 ## A console was saved or removed: [param library] is the library now.
 signal library_edited(library: AndroidServices.Library)
@@ -24,6 +26,8 @@ signal platform_chosen(platform_id: String)
 ## A switch of the games row ([member ShelfRow.games_float], [member ShelfRow.games_in_line]) is kept [param on]: the row
 ## shows so from now on.
 signal row_switch_kept(switch: StringName, on: bool)
+## A setting of the server's games, `notifications` or `after_download`, is kept as [param value].
+signal server_setting_kept(key: StringName, value: Variant)
 
 ## Whether the first launch's welcome waits for a button; off to measure starts.
 @export var welcome_waits := true
@@ -34,12 +38,20 @@ var android: AndroidServices = Android:
 		if is_node_ready():
 			_permission.android = services
 			_add_console.android = services
+			_server.android = services
 ## Milliseconds since the start, as a held save's two seconds are counted: the engine's clock, a fake one in tests.
 var clock := Callable(Time, &"get_ticks_msec")
+## Drops the console added from the server's consoles onto the ring ([code](library, platform_id) -> void[/code]),
+## returning once it is there. Required before [method add_from_server].
+var drop: Callable
 ## Brings the added console to the hero, through the placing ring from the third console
 ## ([code](library, platform_id) -> bool[/code]): true once placed, false when the user goes back to the form, which
 ## comes back ([method bring_back_form]) as the console flies to it. Required before [method run].
 var place: Callable
+## Takes "No console" up to the server's consoles, through the server's page first while none is paired
+## ([code]() -> bool[/code]): true once one of them was added onto the ring, false once back down with none. Required
+## before [method run].
+var climb: Callable
 ## Where the consoles screen shows the selected console, on the screen.
 var console_point := Vector2(640, 478)
 ## The library as the carousel shows it, kept up to date by the screens that change it.
@@ -68,6 +80,7 @@ var _page: Page
 @onready var _add_console: AddConsole = %AddConsole
 @onready var _region_screen: CardChoiceScreen = %PreferredRegion
 @onready var _language_screen: CardChoiceScreen = %Language
+@onready var _server: ServerScreen = %Server
 @onready var _pending: Label = %Saving
 @onready var _settings: SettingsMenu = %Settings
 @onready var _confirm: ConfirmRemoval = %Confirm
@@ -137,6 +150,25 @@ func add_console() -> bool:
 	return added
 
 
+## The form adding [param platform_id], a console of the server, then its drop onto the ring: how the server's games of
+## it are to come ([member AddConsole.server_games]), or none when it was given up.
+func add_from_server(platform_id: String) -> StringName:
+	var games := &""
+	if await _form_closed(AddConsole.FromServer.new(platform_id)) == AddConsole.Outcome.DONE:
+		library = _add_console.library
+		await drop.call(library, platform_id)
+		games = _add_console.server_games
+	_close()
+	return games
+
+
+## The RomM server's page, opened by a chip while no server is paired: whether one is once it closes.
+func pair_server() -> bool:
+	var paired: Variant = await _present(_server, ServerScreen.ON_THE_WAY)
+	_close()
+	return paired == true
+
+
 ## [param emptied], a library a re-read left without games, shown; then "No console" until one is added.
 func show_emptied(emptied: AndroidServices.Library) -> void:
 	arrived = false
@@ -179,6 +211,11 @@ func _input(event: InputEvent) -> void:
 
 
 ## Whether the form is leaving while its save or scan is pending.
+## Whether the settings' card is in front.
+func shows_settings() -> bool:
+	return visible and _page == _settings
+
+
 func is_playing() -> bool:
 	return _pending.visible
 
@@ -230,7 +267,7 @@ func _save_held(key: StringName, value: Variant, kept: Callable) -> void:
 		var saved := await _save(key, value)
 		_held.end()
 		kept.call(saved)
-		_settings.show_choices(_stored.preferred_region, _stored.language)
+		_settings.show_choices(_stored.preferred_region, _stored.language, _stored.after_download)
 	if _page == _settings:
 		answered.call()
 	else:
@@ -285,14 +322,20 @@ func _choose_preferred_region(first_launch := false) -> void:
 			_stored.preferred_region = region)
 
 
-## "No console" until the form adds one and it glides to the carousel. Returns at once when a console of
-## the settings finds games.
+## "No console" until the form adds one and it glides to the carousel, or one of the server's consoles drops onto it.
+## Returns at once when a console of the settings finds games.
 func _add_first_console() -> void:
 	while true:
 		var choice: StringName = await _present(_no_console)
 		if choice == &"settings":
 			await _settings_menu()
 			if _has_games():
+				return
+			continue
+		if choice == &"server":
+			hide()
+			arrived = await climb.call()
+			if arrived:
 				return
 			continue
 		if await _form_closed(library.on_ring()) == AddConsole.Outcome.DONE:
@@ -309,11 +352,15 @@ func _settings_menu() -> void:
 		_settings.snap_switch(key, _switched(key) != (key == _held.key))
 	_settings.sound_level = Sounds.level
 	var focus := &"button_style"
+	# Rows turned on the card itself: the card stays.
+	var stays := switches + [&"after_download"]
 	while true:
-		if focus in switches:
+		_settings.row_of(&"server").show_value(ServerScreen.summary(android.server_link()))
+		if focus in stays:
 			focus = await _settings.done
 		else:
-			focus = await _present(_settings, SettingsMenu.Shown.new(focus, _stored.preferred_region, _stored.language))
+			focus = await _present(_settings,
+				SettingsMenu.Shown.new(focus, _stored.preferred_region, _stored.language, _stored.after_download))
 		if focus in switches:
 			_turn_switch(focus)
 			continue
@@ -332,6 +379,10 @@ func _settings_menu() -> void:
 				await _choose_preferred_region()
 			&"language":
 				await _choose_language()
+			&"after_download":
+				_turn_after_download()
+			&"server":
+				await _present(_server)
 
 
 ## Whether the switch [param key] (a setting's key) is on as stored.
@@ -349,6 +400,16 @@ func _choose_language() -> void:
 			if saved:
 				_stored.language = language
 				Locale.apply(language))
+
+
+## What becomes of a game downloaded, turned to the other way and saved, the card staying on it: kept once saved.
+func _turn_after_download() -> void:
+	var after := &"wait" if _stored.after_download == &"put_in" else &"put_in"
+	_save_held(&"after_download", after, func(saved: bool) -> void:
+		if saved:
+			_stored.after_download = after
+			server_setting_kept.emit(&"after_download", after)
+			Diagnostics.trace("settings", "after_download=%s" % after))
 
 
 ## The sounds at [param steps] at once, heard so, and kept; refused, back to the level kept, unless changed since.
@@ -376,6 +437,8 @@ func _turn_switch(switch: StringName) -> void:
 			_stored.set(switch, target)
 			if switch == &"pixel_veil":
 				Diagnostics.trace("backdrop", Backdrop.show(Backdrop.choice, target))
+			elif switch == &"notifications":
+				server_setting_kept.emit(switch, target)
 			else:
 				row_switch_kept.emit(switch, target)
 			Diagnostics.trace("settings", "%s=%s" % [switch, str(target)])

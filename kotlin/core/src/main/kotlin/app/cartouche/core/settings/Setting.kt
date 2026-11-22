@@ -111,10 +111,24 @@ public class Setting private constructor(
         public val BACKDROP: Setting = setting("backdrop", choice(), Settings::backdrop) { copy(backdrop = it) }
         public val PIXEL_VEIL: Setting = setting("pixel_veil", switch, Settings::pixelVeil) { copy(pixelVeil = it) }
         public val GAMES_IN_LINE: Setting = setting("games_in_line", switch, Settings::gamesInLine) { copy(gamesInLine = it) }
+        public val NOTIFICATIONS: Setting = setting("notifications", switch, Settings::notifications) { copy(notifications = it) }
+        public val AFTER_DOWNLOAD: Setting = setting("after_download", choice(), Settings::afterDownload) { copy(afterDownload = it) }
 
         /** Every setting, each field of [Settings] once. */
         public val all: List<Setting> =
-            listOf(BUTTON_STYLE, EDGE_SMOOTHING, PREFERRED_REGION, GAMES_FLOAT, SOUND_LEVEL, LANGUAGE, BACKDROP, PIXEL_VEIL, GAMES_IN_LINE)
+            listOf(
+                BUTTON_STYLE,
+                EDGE_SMOOTHING,
+                PREFERRED_REGION,
+                GAMES_FLOAT,
+                SOUND_LEVEL,
+                LANGUAGE,
+                BACKDROP,
+                PIXEL_VEIL,
+                GAMES_IN_LINE,
+                NOTIFICATIONS,
+                AFTER_DOWNLOAD,
+            )
 
         /** [settings] with the setting named [key] set to the value [written] as text, when there is one and it takes it. */
         public fun change(settings: Settings, key: String, written: String): Either<SettingRefused, Settings> =

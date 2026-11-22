@@ -15,6 +15,10 @@ extends Page
 ## locked, its buttons read "Remove", set apart at the left in red, and "Save". B gives up: nothing is saved and the
 ## console shows the model it had again. A new model alone is saved without counting or scanning the games again.
 ##
+## Opened for a console of the server ([FromServer]), it is titled "Add: <console>" and has no type line: the emulator
+## comes first, chosen ahead, then the folder, which may be empty (the server's games arrive in it), and how the
+## server's games come ([member server_games]): chosen on the shelf of boxes, all downloaded and put in, or none yet.
+##
 ## It answers how it closed ([enum Outcome]). What it holds chosen is a [FormChoices]; how it moves, a [FormMotion].
 
 ## The form starts to go, given up: the screens behind it may start to come in.
@@ -38,12 +42,23 @@ const _NOTE_PX := 1.45 * _CQW
 const _NOTE_FOUND_PX := 1.9 * _CQW
 const _DOT := 1.0 * _CQW
 const _DOT_GAP := 1.0 * _CQW
+## How much smaller a note too wide for its box may be drawn.
+const _NOTE_SMALLEST := 0.75
 ## Remove's place, alone at the left of the pills' row.
 const _REMOVE_X := 28.16
+## How the server's games of a console added from the server come, in the order A turns through them.
+const SERVER_GAMES: Array[StringName] = [&"pick", &"all", &"none"]
+const _SERVER_GAMES_SAID: Dictionary[StringName, String] = {
+	&"pick": "Choose which", &"all": "Download them all and put them in", &"none": "None for now"}
+## Where the lines stand without the type line, and their steps: the emulator first.
+const _FROM_SERVER: Dictionary[StringName, Vector2] = {
+	&"Emulator": Vector2(0.0, 1), &"Folder": Vector2(89.6, 2), &"Note": Vector2(185.2, 0)}
 
 var android: AndroidServices = Android
 ## The platform the form adds; empty until one is chosen.
 var platform_id := ""
+## How the server's games of the console added from the server come: one of [constant SERVER_GAMES].
+var server_games := &"pick"
 ## The library as the form last saved it (a console added or saved, or choices kept although
 ## their scan found nothing); null while nothing was saved.
 var library: AndroidServices.Library
@@ -52,6 +67,10 @@ var ring: ConsoleRow
 var sun: DirectionalLight3D
 ## The platform edited, as it was set up; empty while adding.
 var _edited_id := ""
+## Whether the console added is one of the server's: its type is chosen, an empty folder will do.
+var _from_server := false
+## Where the lines moved for a console of the server stand otherwise, and their steps.
+var _usual: Dictionary[StringName, Vector2] = {}
 ## The choices of the platform edited as stored.
 var _stored: AndroidServices.PlatformSetup
 ## The platforms the form cannot set up: those on the ring already.
@@ -69,7 +88,6 @@ var _resume_held := false
 var _rim := StudioTokens.NEUTRAL
 var _found := false
 var _title_line: StudioText
-var _note_line: StudioText
 ## Platform id to the folder of its console under res://carousel/consoles: the one shown, and each platform's default.
 var _folders: Dictionary[String, String] = {}
 var _default_folders: Dictionary[String, String] = {}
@@ -90,6 +108,7 @@ var _fields: Array[Control] = []
 @onready var _type: StepField = %Type
 @onready var _emulator: StepField = %Emulator
 @onready var _folder_field: StepField = %Folder
+@onready var _server_games: StepField = %ServerGames
 @onready var _model: ModelField = %Model
 @onready var _models: ModelSwatches = %Models
 @onready var _console: RingView = %Console
@@ -116,9 +135,12 @@ func _ready() -> void:
 	var defaults := Appearance.defaults(ConsoleManifest.found())
 	for platform in defaults:
 		_default_folders[platform] = ConsoleManifest.folder_of(defaults[platform])
-	_fields = [_type, _emulator, _folder_field, _model, _subfolders, _discs, _cancel, _add]
+	_fields = [_type, _emulator, _folder_field, _server_games, _model, _subfolders, _discs, _cancel, _add]
 	_motion = FormMotion.new(self, _title, _list, _console, _model, _models, _card, _choice,
-		[_type, _emulator, _folder_field, _note, _subfolders, _discs, _cancel, _add], _fields)
+		[_type, _emulator, _folder_field, _server_games, _note, _subfolders, _discs, _cancel, _add], _fields)
+	for line: StringName in _FROM_SERVER:
+		var moved := _list.get_node(NodePath(line)) as Control
+		_usual[line] = Vector2(moved.position.y, (moved as StepField).step if moved is StepField else 0)
 	for field: Control in _fields:
 		field.focus_entered.connect(_motion.aim.bind(field, true))
 	_cancel_x = _cancel.position.x
@@ -218,13 +240,31 @@ func came_back() -> void:
 ## For a list of platform ids (a [PackedStringArray]), shows the form as new, nothing chosen, the focus on the
 ## type: those platforms, already on the ring, cannot be chosen. For an [Edit], shows it filled with that console's
 ## choices, its type locked, the focus on the emulator. For a [Kept], the form is back as it was left from the
-## confirmation of a removal: the focus on "Remove", and a note when the removal failed.
+## confirmation of a removal: the focus on "Remove", and a note when the removal failed. For a [FromServer], shows it
+## filled with that console, the first emulator installed chosen, the focus on the folder.
 func _open(request: Variant) -> void:
 	if request is Kept:
 		var kept: Kept = request
 		_back_from_removal(kept.failed)
 		return
-	if request is Edit:
+	_from_server = request is FromServer
+	_lay_out_lines()
+	if request is FromServer:
+		var from: FromServer = request
+		_fill("", AndroidServices.PlatformSetup.new({"folder_depth": "subfolders"}), null, PackedStringArray())
+		platform_id = from.platform_id
+		server_games = SERVER_GAMES[0]
+		_server_games.show_value(tr(_SERVER_GAMES_SAID[server_games]))
+		platform_chosen.emit(platform_id)
+		_use_variants("")
+		_had_model = _folders.get(platform_id, "")
+		_name_the_form(tr("Add: {console}").format({"console": platform_name()}))
+		_show_console(true)
+		_show_gel(false)
+		_read_players("", false, true)
+		_folder_field.grab_focus()
+		_motion.aim(_folder_field, false)
+	elif request is Edit:
 		var edit: Edit = request
 		_fill(edit.edited_id, edit.choices, edit.folder, PackedStringArray())
 		_emulator.grab_focus()
@@ -256,8 +296,7 @@ func _fill(edited_id: String, choices: AndroidServices.PlatformSetup, folder: An
 	library = null
 	platform_id = edited_id
 	var editing := is_editing()
-	_title.text = tr("Edit") if editing else tr("Add a console")
-	_title_line = FormPaint.line(_title.text, StudioTokens.Face.JAKARTA_800, FormPaint.TITLE_PX, -0.04)
+	_name_the_form(tr("Edit") if editing else tr("Add a console"))
 	_type.disabled = editing
 	_type.focus_mode = FOCUS_NONE if editing else FOCUS_ALL
 	_emulator.focus_neighbor_top = _emulator.get_path_to(_emulator if editing else _type)
@@ -288,10 +327,10 @@ func _fill(edited_id: String, choices: AndroidServices.PlatformSetup, folder: An
 	_read_players(choices.player_id)
 
 
-## The installed players, [param preferred_id] chosen if it is one of them, else none; then the
-## count again with it, the platform's tables prepared for it meanwhile, the focus to "Add" once counted when
-## [param then_add] and there are games.
-func _read_players(preferred_id := "", then_add := false) -> void:
+## The installed players, [param preferred_id] chosen if it is one of them, else the first when [param first] (a
+## console of the server, its emulator suggested), else none; then the count again with it, the platform's tables
+## prepared for it meanwhile, the focus to "Add" once counted when [param then_add] and there are games.
+func _read_players(preferred_id := "", then_add := false, first := false) -> void:
 	_resume_held = false
 	_choices.games = -1
 	# A count still on its way belongs to the players as they were.
@@ -301,6 +340,8 @@ func _read_players(preferred_id := "", then_add := false) -> void:
 		android.prepare_tables(platform_id)
 		_choices.players = android.installed_players(platform_id)
 	_choices.player = _choices.players.find_custom(func(player: AndroidServices.Player) -> bool: return player.id == preferred_id)
+	if _choices.player < 0 and first and not _choices.players.is_empty():
+		_choices.player = 0
 	_show_player()
 	_show_count()
 	_count(then_add)
@@ -320,14 +361,21 @@ func _show_player() -> void:
 
 
 ## Once an emulator is chosen, the files it accepts until a folder is chosen, then how many games
-## that holds; "Add" only when there are some.
+## that holds; "Add" only when there are some. A console of the server needs none: its folder may be empty.
 func _show_count() -> void:
 	var games := _choices.games
-	match _choices.note(platform_id):
+	var note := _choices.note(platform_id)
+	if _from_server and note != FormChoices.Note.INSTALL:
+		_set_note(tr("An empty folder is fine: the server's games will arrive in it.") if note != FormChoices.Note.COUNTED
+			else tr_n("{count} compatible game found", "{count} compatible games found", games).format({"count": games})
+			if games > 0 else tr("no game yet"), games > 0)
+		note = FormChoices.Note.NOTHING
+	match note:
 		FormChoices.Note.INSTALL:
 			_set_note(tr("Install an emulator for this console, then come back."), false)
 		FormChoices.Note.NOTHING:
-			_set_note("", false)
+			if not _from_server:
+				_set_note("", false)
 		FormChoices.Note.ACCEPTED:
 			var extensions := _choices.players[_choices.player].extensions
 			_set_note(tr("Accepted files: {extensions}").format({"extensions": " ".join(Array(extensions).map(
@@ -335,7 +383,7 @@ func _show_count() -> void:
 		FormChoices.Note.COUNTED:
 			_set_note(tr_n("{count} compatible game found", "{count} compatible games found", games).format(
 				{"count": games}) if games > 0 else tr("No compatible game in this folder"), games > 0)
-	_add.disabled = games <= 0 and not _model_only()
+	_add.disabled = (games < 0 if _from_server else games <= 0) and not _model_only()
 	# Greyed, "Add" cannot keep the focus: it goes back to the folder, never nowhere.
 	if _add.disabled and _add.has_focus():
 		_folder_field.grab_focus()
@@ -346,8 +394,6 @@ func _show_count() -> void:
 func _set_note(shown: String, found: bool) -> void:
 	_note.text = shown
 	_found = found
-	_note_line = FormPaint.line(shown, StudioTokens.Face.JAKARTA_800 if found else StudioTokens.Face.PLEX_600,
-		_NOTE_FOUND_PX if found else _NOTE_PX, -0.01 if found else 0.03)
 	_note.queue_redraw()
 
 
@@ -447,6 +493,16 @@ func _on_folder_pressed() -> void:
 	await _count(true)
 
 
+## The next way of [constant SERVER_GAMES], said on its line.
+func _on_server_games_pressed() -> void:
+	if phase == Phase.LEAVING:
+		return
+	Sounds.play(SoundEffects.Cue.SELECT)
+	server_games = SERVER_GAMES[(SERVER_GAMES.find(server_games) + 1) % SERVER_GAMES.size()]
+	_server_games.show_value(tr(_SERVER_GAMES_SAID[server_games]))
+	Diagnostics.trace("console form", "server games: %s" % server_games)
+
+
 func _on_option_toggled(on: bool) -> void:
 	Sounds.play(SoundEffects.Cue.TOGGLE if on else SoundEffects.Cue.UNTOGGLE)
 	_choices.touched = true
@@ -513,8 +569,8 @@ func _on_add_pressed() -> void:
 		library = scanned.library
 		Diagnostics.trace("console form", "%s saved: %d games in %d ms" % [platform_id, scanned.report.games,
 			scanned.report.milliseconds])
-		# The folder changed since it was counted: nothing to show, the form stays.
-		if scanned.report.games == 0:
+		# The folder changed since it was counted: nothing to show, the form stays; one of the server's waits for its games.
+		if scanned.report.games == 0 and not _from_server:
 			phase = Phase.LIVE
 			resume()
 			_choices.games = 0
@@ -555,14 +611,18 @@ func _use_variants(current: String) -> void:
 	_show_model()
 
 
-## The model line: the console's model, choosable when it has more than one; the focus goes round it otherwise.
+## The model line: the console's model, choosable when it has more than one; the focus goes round it otherwise, and
+## round the server's games' line on a form not for the server.
 func _show_model() -> void:
 	var at := _model_index()
 	_model.show_model(_variants[at].model_name if at >= 0 else "", _variants.size() > 1)
 	var choosable := _model.focus_mode != FOCUS_NONE
+	var over: Control = _server_games if _from_server else _folder_field
 	var below: Control = _model if choosable else _subfolders
-	var above: Control = _model if choosable else _folder_field
-	_folder_field.focus_neighbor_bottom = _folder_field.get_path_to(below)
+	var above: Control = _model if choosable else over
+	_folder_field.focus_neighbor_bottom = _folder_field.get_path_to(_server_games if _from_server else below)
+	_server_games.focus_neighbor_bottom = _server_games.get_path_to(below)
+	_model.focus_neighbor_top = _model.get_path_to(over)
 	_subfolders.focus_neighbor_top = _subfolders.get_path_to(above)
 
 
@@ -649,6 +709,27 @@ func _dot_material() -> StudioMaterial:
 	return FormPaint.material(colors, _DOT / 2.0, [[Vector4(0.0, 0.0, 0.8 * _CQW, 0.0), Color.WHITE, false, true]])
 
 
+## The title, [param named], drawn as the form draws it.
+func _name_the_form(named: String) -> void:
+	_title.text = named
+	_title_line = FormPaint.line(named, StudioTokens.Face.JAKARTA_800, FormPaint.TITLE_PX, -0.04)
+
+
+## The lines as the form has them: without the type line for a console of the server, the others moving up into its
+## place, and the server's games' line in.
+func _lay_out_lines() -> void:
+	_type.visible = not _from_server
+	_server_games.visible = _from_server
+	_emulator.focus_neighbor_top = _emulator.get_path_to(_emulator if _from_server else _type)
+	for line: StringName in _FROM_SERVER:
+		var moved := _list.get_node(NodePath(line)) as Control
+		var place: Vector2 = _FROM_SERVER[line] if _from_server else _usual[line]
+		moved.position.y = place.x
+		if moved is StepField:
+			(moved as StepField).step = int(place.y)
+			moved.queue_redraw()
+
+
 ## The form is no longer gone for its console's placing: it takes presses again, and the hiding its going chained
 ## cannot hide it once more. Opened again without this, a form left disabled would show nothing and take no press.
 func _form_back() -> void:
@@ -664,20 +745,27 @@ func _draw_title() -> void:
 
 ## The note, centred in its box, a dot in the gel before it when games were found.
 func _draw_note() -> void:
-	if _note_line == null:
-		return
-	var middle := _note.size.y / 2.0
 	var found := _found and not _note.text.is_empty()
-	var left := _DOT + _DOT_GAP if found else 0.0
+	var face := StudioTokens.Face.JAKARTA_800 if found else StudioTokens.Face.PLEX_600
 	var px := _NOTE_FOUND_PX if found else _NOTE_PX
-	var line := (FormPaint.JAKARTA_LINE if found else FormPaint.PLEX_LINE) * px
+	var tracking := -0.01 if found else 0.03
+	var left := _DOT + _DOT_GAP if found else 0.0
+	# Fitted to the box as laid out now: a note a little wider is drawn a little smaller, whole, rather than cut; its
+	# width does not follow its size exactly, so it is measured again.
+	var room := _note.size.x - left
+	var line := FormPaint.line(_note.text, face, px, tracking)
+	while line.width > room and px > _NOTE_PX * _NOTE_SMALLEST:
+		px = maxf(px * room / line.width - 0.25, _NOTE_PX * _NOTE_SMALLEST)
+		line = FormPaint.line(_note.text, face, px, tracking)
+	var middle := _note.size.y / 2.0
+	var height := (FormPaint.JAKARTA_LINE if found else FormPaint.PLEX_LINE) * px
 	var ascent := (FormPaint.JAKARTA_ASCENT if found else FormPaint.PLEX_ASCENT) * px
 	if found:
 		_dot.place(Rect2(Vector2(0.0, middle - _DOT / 2.0), Vector2.ONE * _DOT), _DOT / 2.0)
 	else:
 		_dot.clear()
-	_note_line.fit(_note.size.x - left)
-	_note_line.draw(_note, Vector2(left, middle - line / 2.0 + ascent - _note_line.baseline),
+	line.fit(room)
+	line.draw(_note, Vector2(left, middle - height / 2.0 + ascent - line.baseline),
 		Backdrop.palette.ink if found else Backdrop.palette.mute)
 
 
@@ -693,6 +781,16 @@ class Edit:
 		edited_id = platform
 		choices = stored
 		folder = kept
+
+
+## A console of the server to add: its platform.
+class FromServer:
+	extends RefCounted
+
+	var platform_id: String
+
+	func _init(platform: String) -> void:
+		platform_id = platform
 
 
 ## The console kept after the confirmation of its removal: the removal cancelled, or [member failed].

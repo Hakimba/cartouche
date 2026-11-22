@@ -20,6 +20,7 @@ import arrow.core.filterOption
 import arrow.core.firstOrNone
 import arrow.core.getOrElse
 import arrow.core.getOrNone
+import arrow.core.nonEmptyListOf
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.separateEither
@@ -148,6 +149,21 @@ public data class Scan(
             )
         }
 
+        /**
+         * The game [file] of [platform] makes on its own, identified as [of] identifies it: by what it holds when its
+         * [facts] are read and name a game (a serial read from a disc image), else by its name. A game server's file,
+         * by its name as it arrives, by its content once whole.
+         */
+        public fun named(platform: PlatformId, titles: TitleIndex, file: ListedFile, facts: Option<FileFacts> = None): Game {
+            val stem = file.name.value.substringBeforeLast('.')
+            val name = GameName.parse(stem)
+            val byContent = facts.flatMap { titles.identifyByContent(it, name) }
+            return game(platform, nonEmptyListOf(Candidate(file, name, byContent, titles.identifyByName(stem, name), shellOf(facts))))
+        }
+
+        private fun shellOf(facts: Option<FileFacts>): Shell =
+            facts.flatMap { (it as? FileFacts.Print).toOption() }.fold({ Shell.UNKNOWN }, FileFacts.Print::shell)
+
         private data class Candidate(
             val file: ListedFile,
             val name: GameName,
@@ -182,7 +198,8 @@ public data class Scan(
             facts: Map<ContentUri, FileFacts>,
             file: ListedFile,
         ): Either<IgnoredFile, Candidate> = either {
-            ensure(!file.name.isHidden) { IgnoredFile(file, IgnoreReason.HIDDEN) }
+            // A download not put in yet is no game: hidden like a dot file until the player puts it in.
+            ensure(!file.name.isHidden && !Arriving.isArriving(file.name)) { IgnoredFile(file, IgnoreReason.HIDDEN) }
             val accepted = platform.players.any { platform.opens(file.name, it) }
             ensure(accepted) { IgnoredFile(file, IgnoreReason.UNSUPPORTED) }
             val stem = file.name.value.substringBeforeLast('.')
@@ -193,8 +210,7 @@ public data class Scan(
             val tooSmall = file.sizeBytes.isSome { it < platform.profile.minimumBytes(file.name) }
             // A known game is kept whatever its name or size (a Redump title may mention a SCPH accessory).
             ensure(known || !(tooSmall || BIOS.containsMatchIn(file.name.value))) { IgnoredFile(file, IgnoreReason.NOT_A_GAME) }
-            val shell = (facts[file.uri] as? FileFacts.Print).toOption().fold({ Shell.UNKNOWN }, FileFacts.Print::shell)
-            Candidate(file, name, byContent, byName, shell)
+            Candidate(file, name, byContent, byName, shellOf(facts.getOrNone(file.uri)))
         }
 
         /**

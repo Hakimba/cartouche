@@ -322,6 +322,20 @@ class ScreenScraperFetchTest {
     }
 
     @Test
+    fun `a box's face is asked for larger than a label, to be read brought close`() {
+        val scope = TestScope(StandardTestDispatcher())
+        val http = FakeHttp { url -> if ("ssuserInfos" in url) limits(6, 7168) else ok(png) }
+        val harness = Harness(folder, key.copy(member = Some(member)), http, scope)
+        for (media in listOf("box-2D(eu)", "box-2D-back(us)", "box-2D-side(jp)", "support-texture(eu)")) {
+            val got = scope.async { harness.fetch.get(texture(1, media), Progress.NONE) }
+            scope.advanceUntilIdle()
+            got.getCompleted().shouldBeRight()
+        }
+        val widths = http.asked.filter { "mediaJeu" in it }.map { it.substringAfter("maxwidth=").substringBefore('&').toInt() }
+        widths.dropLast(1).toSet().single() shouldBeGreaterThan widths.last()
+    }
+
+    @Test
     fun `INV-17 a refused member leaves the key alone, one request at a time, and is not sent again`() {
         val scope = TestScope(StandardTestDispatcher())
         val http = FakeHttp { url -> if ("ssuserInfos" in url) status(HttpURLConnection.HTTP_FORBIDDEN) else ok(png) }

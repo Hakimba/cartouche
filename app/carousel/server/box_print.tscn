@@ -1,0 +1,151 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://carousel/server/box_print.gd" id="1"]
+[ext_resource type="Shader" path="res://carousel/demo_label.gdshader" id="2"]
+[ext_resource type="Shader" path="res://carousel/server/box_flap.gdshader" id="3"]
+
+[sub_resource type="ShaderMaterial" id="art"]
+resource_local_to_scene = true
+shader = ExtResource("2")
+shader_parameter/band = 1.0
+
+[sub_resource type="ShaderMaterial" id="flap"]
+resource_local_to_scene = true
+shader = ExtResource("3")
+
+[node name="BoxPrint" type="SubViewport"]
+disable_3d = true
+render_target_update_mode = 0
+script = ExtResource("1")
+
+[node name="Back" type="Control" parent="."]
+clip_contents = true
+
+[node name="Art" type="ColorRect" parent="Back"]
+material = SubResource("art")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Shade" type="ColorRect" parent="Back"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.04, 0.03, 0.02, 0.5)
+
+[node name="Band" type="ColorRect" parent="Back"]
+
+[node name="Text" type="Label" parent="Back/Band"]
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="Title" type="Label" parent="Back"]
+theme_type_variation = &"LabelTitle"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+text_overrun_behavior = 3
+max_lines_visible = 2
+
+[node name="Spine" type="Control" parent="."]
+clip_contents = true
+
+[node name="Art" type="ColorRect" parent="Spine"]
+material = SubResource("art")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Shade" type="ColorRect" parent="Spine"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.05, 0.04, 0.03, 0.55)
+
+[node name="Band" type="ColorRect" parent="Spine"]
+
+[node name="Text" type="Label" parent="Spine/Band"]
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="Title" type="Label" parent="Spine"]
+theme_type_variation = &"LabelTitle"
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="Cover" type="Control" parent="."]
+clip_contents = true
+
+[node name="Art" type="ColorRect" parent="Cover"]
+material = SubResource("art")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Band" type="ColorRect" parent="Cover"]
+
+[node name="Text" type="Label" parent="Cover/Band"]
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="Title" type="Label" parent="Cover"]
+theme_type_variation = &"LabelTitle"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+text_overrun_behavior = 3
+max_lines_visible = 3
+
+[node name="Ground" type="ColorRect" parent="Back"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Ground" type="ColorRect" parent="Spine"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Ground" type="ColorRect" parent="Cover"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Scan" type="TextureRect" parent="Back"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Scan" type="TextureRect" parent="Spine"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Scan" type="TextureRect" parent="Cover"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Hinge" type="TextureRect" parent="Cover"]
+visible = false
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Flap" type="ColorRect" parent="."]
+material = SubResource("flap")

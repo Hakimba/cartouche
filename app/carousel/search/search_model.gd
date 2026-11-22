@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name SearchModel
 extends RefCounted
-## What the search ribbon ([GameSearch]) is on and what it finds, with no node: the index by letter or by region, the
-## keys typed, the cursor, and what each press does to them. A press changes the model at once and answers what the
-## ribbon then does, in order ([Effect]); nothing when the press leads nowhere. The shelf's views are asked for
-## through the [Callable] it is made with, as a press needs them; the row's selected index is given with each press,
-## as it was before it.
+## What the search ribbon ([GameSearch]) is on and what it finds, with no node: the index by letter, or by one of its
+## groupings ([member indexes]: by region, by state), the keys typed, the cursor, and what each press does to them. A
+## press changes the model at once and answers what the ribbon then does, in order ([Effect]); nothing when the press
+## leads nowhere. The shelf's views are asked for through the [Callable] it is made with, as a press needs them; the
+## row's selected index is given with each press, as it was before it.
 
 ## What the ribbon does after a press: plays a sound, or a search's sound gliding from the games shown before to
 ## those found; shows games on the row; jumps the row to one; closes.
@@ -19,12 +19,18 @@ const PRESSES: Array[StringName] = [&"ui_accept", &"screen_back", &"ui_up", &"fo
 	&"previous_letter", &"next_letter", &"open_settings"]
 
 var open := false
-var by_region := false
-## What is typed, as the core reads it: lowercase letters, digits and spaces. Nothing by region.
+## The groupings down goes through after the letters, as [method AndroidServices.browse] orders them.
+var indexes: Array[StringName] = [&"region"]
+## The grouping of [member indexes] the row shows one group of; none on the letters.
+var index := &""
+var grouped: bool:
+	get:
+		return not index.is_empty()
+## What is typed, as the core reads it: lowercase letters, digits and spaces. Nothing by group.
 var typed := ""
-## The key (or, by region, the group) the cursor is on.
+## The key (or, grouped, the group) the cursor is on.
 var cursor := 0
-## What the row shows: the index by title, the index by region or the games found.
+## What the row shows: the index by title, a grouping or the games found.
 var view := AndroidServices.Browse.new({})
 ## Asks for a view of the shelf searched, as [method AndroidServices.browse] takes its order and what is typed.
 var _browse: Callable
@@ -46,25 +52,25 @@ func use_shelf(size: int) -> void:
 	_letters = AndroidServices.Browse.new({})
 	view = _letters
 	typed = ""
-	by_region = false
+	index = &""
 	open = false
 
 
 ## Whether what the row shows is not the whole shelf in title order, the ribbon open or not.
 func is_filtered() -> bool:
-	return not typed.is_empty() or by_region
+	return not typed.is_empty() or grouped
 
 
 ## The shelf position of the game at [param row_index] of what the row shows.
 func shown_position(row_index: int) -> int:
-	if by_region:
+	if grouped:
 		return view.games[view.groups[cursor].start + row_index]
 	return view.games[row_index] if is_filtered() else row_index
 
 
 ## How many games the row shows.
 func found() -> int:
-	return _region_end() - view.groups[cursor].start if by_region else view.games.size()
+	return _group_end() - view.groups[cursor].start if grouped else view.games.size()
 
 
 ## Whether [param key] leads somewhere: typed, it would still find a game.
@@ -94,19 +100,19 @@ func close(keep: bool) -> Array[Effect]:
 	return effects
 
 
-## Back to the whole shelf in title order, on the game shown when the first key was typed (or, by region, the one
+## Back to the whole shelf in title order, on the game shown when the first key was typed (or, grouped, the one
 ## shown, at [param row_index]).
 func clear(row_index: int) -> Array[Effect]:
 	return _show_shelf(_home if not typed.is_empty() else shown_position(row_index))
 
 
-## What [param action], one of [constant PRESSES], does while the ribbon is open: A types the cursor's key (or, by
-## region, closes keeping the region), B erases a key or closes, up and Start close keeping what is found, down
+## What [param action], one of [constant PRESSES], does while the ribbon is open: A types the cursor's key (or,
+## grouped, closes keeping the group), B erases a key or closes, up and Start close keeping what is found, down
 ## switches index with nothing typed, L1 and R1 leap, Y types a space.
 func press(action: StringName, row_index: int) -> Array[Effect]:
 	match action:
 		&"ui_accept":
-			return close(true) if by_region else _type(KEYS[cursor], row_index)
+			return close(true) if grouped else _type(KEYS[cursor], row_index)
 		&"screen_back":
 			return _back(row_index)
 		&"ui_up", &"form_submit":
@@ -117,33 +123,33 @@ func press(action: StringName, row_index: int) -> Array[Effect]:
 			return _leap(-1)
 		&"next_letter":
 			return _leap(1)
-		&"open_settings" when not by_region:
+		&"open_settings" when not grouped:
 			return _type(SPACE, row_index)
 	return []
 
 
-## The cursor to the next key (or region) that leads somewhere towards [param direction], heard as [param cue]; with
+## The cursor to the next key (or group) that leads somewhere towards [param direction], heard as [param cue]; with
 ## nothing typed, the row jumps there.
 func move(direction: int, cue := SoundEffects.Cue.MOVE) -> Array[Effect]:
 	var effects: Array[Effect] = [Effect.sound(cue)]
-	var count := view.groups.size() if by_region else KEYS.length()
+	var count := view.groups.size() if grouped else KEYS.length()
 	for step in range(1, count + 1):
 		var next := posmod(cursor + direction * step, count)
-		if by_region or is_lit(KEYS[next]):
+		if grouped or is_lit(KEYS[next]):
 			cursor = next
 			break
-	if by_region:
-		effects.append(_region_shown(0))
+	if grouped:
+		effects.append(_group_shown(0))
 	elif typed.is_empty() and is_lit(KEYS[cursor]):
 		effects.append(Effect.jump(view.keys[KEYS[cursor]], direction))
 	return effects
 
 
-## The [param key]-th key tapped: typed, or on the regions, jumped to.
+## The [param key]-th key tapped: typed, or grouped, jumped to.
 func tap(key: int, row_index: int) -> Array[Effect]:
-	if by_region:
+	if grouped:
 		cursor = key
-		return [_region_shown(0)]
+		return [_group_shown(0)]
 	if not is_lit(KEYS[key]):
 		return []
 	cursor = key
@@ -157,7 +163,7 @@ func _type(key: String, row_index: int) -> Array[Effect]:
 
 
 func _back(row_index: int) -> Array[Effect]:
-	if by_region or typed.is_empty():
+	if grouped or typed.is_empty():
 		return close(false)
 	# Back on the key erased, as if it were about to be typed again.
 	if typed.length() > 1:
@@ -187,21 +193,24 @@ func _find(search: String, row_index: int, near := cursor) -> Array[Effect]:
 	return effects
 
 
-## Down with nothing typed: from the letters to the regions, and back.
+## Down with nothing typed: from the letters to each grouping of [member indexes], and back.
 func _switch_index(row_index: int) -> Array[Effect]:
-	var index: AndroidServices.Browse = _letters_view() if by_region else _browse.call(&"region", "")
-	if not _usable(index):
+	# Nothing grouped, the index is none of them: the first comes next.
+	var next := indexes.find(index) + 1
+	var order: StringName = indexes[next] if next < indexes.size() else &""
+	var shown: AndroidServices.Browse = _letters_view() if order.is_empty() else _browse.call(order, "")
+	if not _usable(shown):
 		return []
 	var anchor := shown_position(row_index)
-	by_region = not by_region
-	var effects: Array[Effect] = [Effect.sound(SoundEffects.Cue.REGIONS if by_region else SoundEffects.Cue.LETTERS)]
-	if by_region:
-		view = index
-		var at := maxi(index.games.find(anchor), 0)
-		cursor = _group_at(at, index.groups)
-		effects.append(_region_shown(at - index.groups[cursor].start))
+	index = order
+	var effects: Array[Effect] = [Effect.sound(SoundEffects.Cue.REGIONS if grouped else SoundEffects.Cue.LETTERS)]
+	if grouped:
+		view = shown
+		var at := maxi(shown.games.find(anchor), 0)
+		cursor = _group_at(at, shown.groups)
+		effects.append(_group_shown(at - shown.groups[cursor].start))
 	else:
-		effects.append_array(_show(index, anchor))
+		effects.append_array(_show(shown, anchor))
 		# The index by title is the shelf in its order: the row's index is the shelf position.
 		cursor = _nearest_lit(_letter_key(effects[-1].at))
 	return effects
@@ -226,13 +235,13 @@ func _leap(direction: int) -> Array[Effect]:
 	return []
 
 
-## The games of the region the cursor is on alone, on the [param at]-th of them.
-func _region_shown(at: int) -> Effect:
-	return Effect.show(view.games.slice(view.groups[cursor].start, _region_end()), at)
+## The games of the group the cursor is on alone, on the [param at]-th of them.
+func _group_shown(at: int) -> Effect:
+	return Effect.show(view.games.slice(view.groups[cursor].start, _group_end()), at)
 
 
-## Where the region the cursor is on ends in the index by region.
-func _region_end() -> int:
+## Where the group the cursor is on ends in its grouping.
+func _group_end() -> int:
 	return view.groups[cursor + 1].start if cursor + 1 < view.groups.size() else view.games.size()
 
 
@@ -252,7 +261,7 @@ func _show(shown: AndroidServices.Browse, anchor: int, search := "") -> Array[Ef
 ## The whole shelf in title order again, nothing typed, on the game at shelf position [param anchor].
 func _show_shelf(anchor: int) -> Array[Effect]:
 	typed = ""
-	by_region = false
+	index = &""
 	return _show(_letters_view(), anchor)
 
 

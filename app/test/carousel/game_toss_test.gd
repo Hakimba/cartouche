@@ -16,8 +16,11 @@ func test_inv_20_up_lands_the_game_as_the_pick_at_rest_whether_it_lands_or_the_a
 	var random := Fixtures.cases(25)
 	for toss in 12:
 		var pick := row.pick()
+		var selected := row.selected_game()
 		Fixtures.press(carousel, &"ui_up")
 		assert_bool(carousel._toss.is_busy()).is_true()
+		# Left while up still waits for R1, nothing is tossed.
+		var waited := false
 		# The app left never, at once, in the air before the game turns into the pick, or at any moment.
 		var in_air := toss % 4 == 2
 		var paused_at: int = [-1, 0, -1, random.randi_range(0, 80)][toss % 4]
@@ -28,13 +31,15 @@ func test_inv_20_up_lands_the_game_as_the_pick_at_rest_whether_it_lands_or_the_a
 			if frame == paused_at or (in_air and row.standing().lift > 0.0):
 				if in_air:
 					assert_str(row.selected_game().id).is_not_equal(pick.id)
+				waited = carousel._toss._clock_s < 0.0
 				carousel.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 			else:
 				Fixtures.press(carousel, BUTTONS[random.randi_range(0, BUTTONS.size() - 1)])
 				Fixtures.step_frame(carousel)
 		assert_bool(carousel._toss.is_busy()).is_false()
-		assert_str(row.selected_game().id).is_equal(pick.id)
-		assert_str((carousel._title as Label).text).is_equal(pick.title)
+		var landed := selected if waited else pick
+		assert_str(row.selected_game().id).is_equal(landed.id)
+		assert_str((carousel._title as Label).text).is_equal(landed.title)
 		assert_int(carousel.screen()).is_equal(Carousel.Screen.GAMES)
 		assert_bool(carousel._search.is_open() or carousel._screens.visible or carousel._game_launch.is_busy()).is_false()
 		assert_int(launches.checks).is_equal(0)
@@ -85,3 +90,55 @@ func test_a_toss_as_the_carousel_comes_in_ends_its_arrival_at_once() -> void:
 	assert_bool(carousel._toss.is_busy()).is_true()
 	assert_bool(carousel._arrival.is_running()).is_false()
 	assert_float(carousel._consoles.arrival).is_equal(1.0)
+
+
+func test_up_a_moment_before_l1_goes_up_to_the_shelf_of_boxes_and_tosses_nothing() -> void:
+	var carousel := await Fixtures.shown_carousel(self)
+	Fixtures.press(carousel, &"ui_accept")
+	Fixtures.step_until(carousel, Carousel.Screen.GAMES)
+	var selected := carousel._row.selected_game().id
+	Input.action_press(&"ui_up")
+	carousel._unhandled_input(Fixtures.button(&"ui_up", true))
+	Fixtures.step_frame(carousel)
+	Input.action_press(&"shelf_hold")
+	for frame in 20:
+		Fixtures.step_frame(carousel)
+	Input.action_release(&"shelf_hold")
+	Input.action_release(&"ui_up")
+	assert_bool(carousel._toss.is_busy()).is_false()
+	assert_str(carousel._row.selected_game().id).is_equal(selected)
+	assert_int(carousel.screen()).is_equal(Carousel.Screen.SHELF)
+
+
+func test_up_let_go_before_l1_comes_still_tosses() -> void:
+	var carousel := await Fixtures.shown_carousel(self)
+	Fixtures.press(carousel, &"ui_accept")
+	Fixtures.step_until(carousel, Carousel.Screen.GAMES)
+	Fixtures.press(carousel, &"ui_up")
+	Fixtures.step_frame(carousel)
+	Input.action_press(&"shelf_hold")
+	for frame in 20:
+		Fixtures.step_frame(carousel)
+	Input.action_release(&"shelf_hold")
+	assert_bool(carousel._toss.is_busy()).is_true()
+	assert_int(carousel.screen()).is_equal(Carousel.Screen.GAMES)
+
+
+func test_a_finger_s_flick_tosses_at_once() -> void:
+	var carousel := await Fixtures.shown_carousel(self)
+	Fixtures.press(carousel, &"ui_accept")
+	Fixtures.step_until(carousel, Carousel.Screen.GAMES)
+	carousel._touch.tossed.emit()
+	Fixtures.step_frame(carousel)
+	assert_float(carousel._row.pose_amount).is_less(1.0)
+
+
+func test_the_app_leaving_while_up_waits_for_l1_tosses_nothing() -> void:
+	var carousel := await Fixtures.shown_carousel(self)
+	Fixtures.press(carousel, &"ui_accept")
+	Fixtures.step_until(carousel, Carousel.Screen.GAMES)
+	var selected := carousel._row.selected_game().id
+	Fixtures.press(carousel, &"ui_up")
+	carousel.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	assert_bool(carousel._toss.is_busy()).is_false()
+	assert_str(carousel._row.selected_game().id).is_equal(selected)

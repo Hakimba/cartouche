@@ -45,13 +45,10 @@ public data class Selection(public val platform: Option<PlatformId> = None, publ
  */
 public object SelectionFormat : VersionedJson<Selection>(1, "selection", Selection.serializer())
 
-/** The games of one platform, in title order, and the index of the one shown first. */
-public data class Shelf(public val platform: PlatformId, public val games: NonEmptyList<Game>, public val selected: Int)
+/** The games of one platform, in title order (none yet for a console just set up), and the index of the one shown first. */
+public data class Shelf(public val platform: PlatformId, public val games: List<Game>, public val selected: Int)
 
-/**
- * One shelf per platform that has games, in the order the user put the consoles in, and the index of the shelf shown
- * first.
- */
+/** One shelf per console on the ring ([Library.onRing]), in the order the user put them in, and the index of the shelf shown first. */
 public data class Shelves(public val shelves: NonEmptyList<Shelf>, public val selected: Int) {
     public companion object {
         /**
@@ -59,19 +56,15 @@ public data class Shelves(public val shelves: NonEmptyList<Shelf>, public val se
          * others in the order of [platforms] (the catalog's; see [Library.inConsoleOrder]), where
          * [selection] left the user: on each shelf the remembered game, else the one that followed
          * it in title order, else the first; the remembered platform, else the first. None when no
-         * platform has games. Pure and total.
+         * console is on the ring. Pure and total.
          */
         public fun of(library: Library, platforms: List<PlatformId>, selection: Selection): Option<Shelves> {
             val order = titleOrder()
             val byPlatform = gamesByPlatform(library)
             val shelves =
-                library.inConsoleOrder(platforms).flatMap { platform ->
-                    byPlatform
-                        .getOrElse(platform) { emptyList() }
-                        .toNonEmptyListOrNone()
-                        .map { shelf ->
-                            Shelf(platform, shelf, selection.games.getOrNone(platform).fold({ 0 }) { shelf.indexOf(it, order) })
-                        }.toList()
+                library.shown(platforms).map { platform ->
+                    val shelf = byPlatform.getOrElse(platform) { emptyList() }
+                    Shelf(platform, shelf, selection.games.getOrNone(platform).fold({ 0 }) { shelf.indexOf(it, order) })
                 }
             return shelves.toNonEmptyListOrNone().map { found ->
                 Shelves(found, found.indexOfFirst { Some(it.platform) == selection.platform }.coerceAtLeast(0))
@@ -97,7 +90,7 @@ public data class Shelves(public val shelves: NonEmptyList<Shelf>, public val se
             return compareBy<SelectedGame, String>(collator) { it.title }.thenBy { it.id.value }
         }
 
-        private fun NonEmptyList<Game>.indexOf(remembered: SelectedGame, order: Comparator<SelectedGame>): Int {
+        private fun List<Game>.indexOf(remembered: SelectedGame, order: Comparator<SelectedGame>): Int {
             val here = indexOfFirst { it.id == remembered.id }
             val next = indexOfFirst { order.compare(SelectedGame.of(it), remembered) > 0 }
             return if (here >= 0) here else next.coerceAtLeast(0)

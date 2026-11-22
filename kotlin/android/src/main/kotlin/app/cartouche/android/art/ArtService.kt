@@ -9,6 +9,7 @@ import app.cartouche.android.ART_SIGNAL
 import app.cartouche.android.Code
 import app.cartouche.android.Failed
 import app.cartouche.android.Reference
+import app.cartouche.android.SERVER_ART_SIGNAL
 import app.cartouche.android.Sent
 import app.cartouche.android.Threads
 import app.cartouche.android.VARIANT_SIGNAL
@@ -20,13 +21,18 @@ import app.cartouche.android.trace
 import app.cartouche.core.art.ArtSources
 import app.cartouche.core.art.ArtVariant
 import app.cartouche.core.art.ArtVersion
+import app.cartouche.core.art.BoxFace
 import app.cartouche.core.art.Candidate
 import app.cartouche.core.art.Scraping
+import app.cartouche.core.files.FileFacts
 import app.cartouche.core.library.Game
 import app.cartouche.core.library.GameId
+import app.cartouche.core.library.ListedFile
+import app.cartouche.core.library.Scan
 import app.cartouche.core.platforms.PlatformId
 import app.cartouche.core.regions.PreferredRegion
 import app.cartouche.core.serialName
+import app.cartouche.core.server.ServerGame
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option
@@ -38,6 +44,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.time.TimeSource
 
 /** Its pieces share [fetch], so every download counts on the same ScreenScraper quota and limits. */
@@ -50,13 +57,19 @@ internal class ArtService(
     fetch: Fetch,
     private val textures: Textures,
     private val connectivity: () -> ConnectivityManager,
+    boxStore: ArtStore,
     scraperDecoding: Semaphore = Semaphore(ArtImages.SCRAPER_DECODES),
     private val emit: (String, String) -> Unit,
 ) {
+    private val ahead = LabelsAhead(store, fetch, threads.scope, threads.variants, scraperDecoding, ::labelAheadFound)
+
     // Two gates, so a variant card opened during a scrape does not wait behind the scraper's queued decodes.
-    private val scraper = Scraper(store, fetch, threads.scope, textures, ::online, scraperDecoding, ::downloading, ::changed)
+    private val scraper = Scraper(store, ahead, threads.scope, textures, ::online, scraperDecoding, ::downloading, ::changed)
     private val variantDownloads =
         VariantDownloads(store, fetch, threads.scope, threads.variants, Semaphore(Threads.VARIANT_DOWNLOADS), ::variantDownloaded)
+
+    // The scraper's gate: a shelf of boxes going by never decodes more at once than a look for labels.
+    private val boxes = BoxScans(boxStore, fetch, threads.scope, threads.variants, scraperDecoding, ::boxPrinted)
 
     private val network =
         object : ConnectivityManager.NetworkCallback() {
@@ -84,11 +97,15 @@ internal class ArtService(
     fun start() {
         scraper.start()
         variantDownloads.start()
+        boxes.start()
+        ahead.start()
     }
 
     fun stop() {
         scraper.stop()
         variantDownloads.stop()
+        boxes.stop()
+        ahead.stop()
         chooser = None
         threads.scope.launch(threads.planning) { forgetSources() }
     }
@@ -151,6 +168,33 @@ internal class ArtService(
             ArtSources.earlierFirsts(stored, reference.catalog, preferred, sources, ::tried).mapValues { it.value.identity }
         }.onRight { if (it > 0) trace("art") { "$it labels to look up again while ScreenScraper is open, their better images first" } }
         .onLeft { trace("art") { "labels of the earlier order of images not marked, marked at the next start: ${it.message}" } }
+
+    /**
+     * Prints the boxes of server [games], each with the name of its file on the server, from the sources a local file of
+     * that name would get its label from; [SERVER_ART_SIGNAL] tells each game whose faces were found.
+     */
+    fun printBoxes(games: List<Pair<ServerGame, String>>): Job = threads.scope.launch(threads.planning) {
+        val preferred = preferredRegion()
+        val reference = reference()
+        games.forEach { (game, stem) ->
+            val sources = reference.sources(game.platform, preferred)
+            boxes.print(game, sources.boxOf(stem, reference.titles(game.platform)), sources.version)
+        }
+    }
+
+    /**
+     * Downloads ahead the image the label of server [game] will be cut from, its first file being [file], while it arrives
+     * from the player's server or waits to be put in: [SERVER_ART_SIGNAL] tells that label for its medium, and the look
+     * for its label, once it is in the library, finds the image kept ([LabelsAhead]). The file is identified as the
+     * library's scan will: by what it holds when its [facts] tell it (a whole disc image's serial), else by its name.
+     */
+    fun labelAhead(game: ServerGame, file: ListedFile, facts: Option<FileFacts>): Job = threads.scope.launch(threads.planning) {
+        val reference = reference()
+        reference
+            .sources(game.platform, preferredRegion())
+            .requestFor(Scan.named(game.platform, reference.titles(game.platform), file, facts))
+            .fold({ trace("art") { "${game.title}: no label to look for ahead" } }) { ahead.keep(game, it) }
+    }
 
     fun preferredRegionChanged(before: Option<PreferredRegion>, chosen: Option<PreferredRegion>) {
         if (chosen == before) return
@@ -236,6 +280,20 @@ internal class ArtService(
         emit(ART_SIGNAL, jsonOf(run.sent(news)))
         if (run.isOver) threads.scope.launch(threads.planning) { forgetSources() }
     }
+
+    private fun boxPrinted(game: ServerGame, faces: Map<BoxFace, PrintedFace>) = emit(
+        SERVER_ART_SIGNAL,
+        jsonOf(
+            game
+                .printed(
+                    faces.mapValues {
+                        it.value.shelf.file.path
+                    },
+                ).sent(faces.mapValues { it.value.large.file.path }),
+        ),
+    )
+
+    private fun labelAheadFound(game: ServerGame, label: File) = emit(SERVER_ART_SIGNAL, jsonOf(game.copy(label = Some(label.path)).sent()))
 
     private fun downloading(game: GameId, download: LabelDownload) = emit(ART_PROGRESS_SIGNAL, jsonOf(download.sent(game)))
 }

@@ -7,11 +7,15 @@ extends RefCounted
 
 enum At {
 	NO_CONSOLE, CONSOLES, GAMES, SEARCH, PROPERTIES, LABELS, FRAMING, NAMING, ORDER, ORDER_HOLDING, FORM, FORM_LIST,
-	FORM_MODELS, CONFIRM, PLACING, SETTINGS, SETTINGS_PAGE,
+	FORM_MODELS, CONFIRM, PLACING, SETTINGS, SETTINGS_PAGE, SHELF, SHELF_SEARCH, SERVER, PAIRING, CLOSE_UP,
 }
-## UP is up pressed and LET_UP up let go (the "+" ball lives between the two); the last seven are fingers on the
-## console or the game in the middle, beside it, held on it, flicked up from it, then dragged left or right.
-enum Press { LEFT, RIGHT, UP, LET_UP, DOWN, A, B, X, Y, START, TAP, TAP_LEFT, TAP_RIGHT, LONG, FLICK, DRAG_LEFT, DRAG_RIGHT }
+## UP is up pressed and LET_UP up let go (the "+" ball lives between the two); the next seven are fingers on the
+## console or the game in the middle, beside it, held on it, flicked up from it, then dragged left or right; the next
+## two are up and down pressed while R1 is held; the last, the right stick pressed in.
+enum Press {
+	LEFT, RIGHT, UP, LET_UP, DOWN, A, B, X, Y, START, TAP, TAP_LEFT, TAP_RIGHT, LONG, FLICK, DRAG_LEFT, DRAG_RIGHT,
+	SHELF_UP, SHELF_DOWN, R3,
+}
 ## What the app says of the surface in front as a press is sent: it takes presses, something it plays is under way,
 ## or it holds them for an answer.
 enum Phase { LIVE, MOVING, HELD }
@@ -22,7 +26,7 @@ enum Do {
 	GO, OPEN_FORM, OPEN_EDIT, OPEN_SETTINGS, STEP_CONSOLE, BALL_OPEN, BALL_CLOSE, ACCEPT_CONSOLE, ENTER, OPEN_ORDER,
 	STEP_GAME, LAUNCH, TOSS, OPEN_PROPERTIES, CLOSE_PROPERTIES, CHOOSE_LABEL, KEEP_NAME, RING_STEP, TAKE, CARRY,
 	PUT_DOWN, LET_GO, CLOSE_RING, OPEN_LIST, PICK_FOLDER, CANCEL, SAVE, GIVE_UP, CHOOSE_IN_LIST, REMOVE, MOVE_GAP, FLY,
-	OPEN_PAGE, CLOSE_PAGE, CLOSE_SETTINGS, CHOOSE_ON_PAGE, TURN_SWITCH,
+	OPEN_PAGE, CLOSE_PAGE, CLOSE_SETTINGS, CHOOSE_ON_PAGE, TURN_SWITCH, FETCH, STEP_SERVER, LEAVE_SERVER,
 }
 
 const SAME := -1
@@ -33,6 +37,7 @@ const UNKNOWN := -1
 const TABLE: Array[Array] = [
 	[At.NO_CONSOLE, Press.A, "Add", Do.OPEN_FORM, At.FORM, "Type", "W e6-supprimer-console 6"],
 	[At.NO_CONSOLE, Press.Y, "", Do.OPEN_SETTINGS, At.SETTINGS, "ButtonStyle", "W e6-supprimer-console 1"],
+	[At.NO_CONSOLE, Press.A, "Server", Do.GO, At.SERVER, "", "W romm-shelf no-console"],
 
 	[At.CONSOLES, Press.LEFT, "", Do.STEP_CONSOLE, SAME, "", "W e6-ajouter-autre-console 3"],
 	[At.CONSOLES, Press.RIGHT, "", Do.STEP_CONSOLE, SAME, "", "W e6-ajouter-autre-console 3"],
@@ -41,6 +46,8 @@ const TABLE: Array[Array] = [
 	[At.CONSOLES, Press.A, "", Do.ACCEPT_CONSOLE, At.GAMES, "", "W e6-ajouter-autre-console 3-4"],
 	[At.CONSOLES, Press.X, "", Do.OPEN_EDIT, At.FORM, "Emulator", "W console-edit 1"],
 	[At.CONSOLES, Press.DOWN, "", Do.OPEN_ORDER, At.ORDER, "", "W story ranger"],
+	[At.CONSOLES, Press.SHELF_DOWN, "", Do.OPEN_ORDER, At.ORDER, "", "C CarouselState._on_consoles"],
+	[At.CONSOLES, Press.SHELF_UP, "", Do.GO, At.SERVER, "", "W romm-shelf R-016"],
 	[At.CONSOLES, Press.Y, "", Do.OPEN_SETTINGS, At.SETTINGS, "ButtonStyle", "W e6-supprimer-console 1"],
 	[At.CONSOLES, Press.TAP, "", Do.ENTER, At.GAMES, "", "W story toucher"],
 	[At.CONSOLES, Press.TAP_LEFT, "", Do.STEP_CONSOLE, SAME, "", "C CarouselTouch._tap"],
@@ -59,10 +66,27 @@ const TABLE: Array[Array] = [
 	[At.GAMES, Press.TAP_RIGHT, "", Do.STEP_GAME, SAME, "", "C CarouselTouch._step_beside"],
 	[At.GAMES, Press.LONG, "", Do.OPEN_PROPERTIES, At.PROPERTIES, "Zone", "W story toucher"],
 	[At.GAMES, Press.FLICK, "", Do.TOSS, SAME, "", "C CarouselTouch._flick"],
+	[At.GAMES, Press.SHELF_UP, "", Do.GO, At.SHELF, "", "W romm-shelf R-006"],
+
+	[At.SHELF, Press.B, "", Do.GO, At.GAMES, "", "W romm-shelf R-006"],
+	[At.SHELF, Press.SHELF_DOWN, "", Do.GO, At.GAMES, "", "W romm-shelf R-006"],
+	[At.SHELF, Press.DOWN, "", Do.GO, At.SHELF_SEARCH, "", "W romm-shelf filtres"],
+	[At.SHELF, Press.A, "", Do.FETCH, SAME, "", "W romm-shelf R-001"],
+	[At.SHELF, Press.X, "", Do.FETCH, SAME, "", "W romm-shelf R-013"],
+	[At.SHELF, Press.R3, "", Do.GO, At.CLOSE_UP, "", "W e53 gros plan"],
+	[At.CLOSE_UP, Press.B, "", Do.GO, At.SHELF, "", "W e53 gros plan"],
+
+	[At.SERVER, Press.B, "", Do.LEAVE_SERVER, At.CONSOLES, "", "W romm-shelf R-016, no-console"],
+	[At.SERVER, Press.SHELF_DOWN, "", Do.LEAVE_SERVER, At.CONSOLES, "", "W romm-shelf R-016, no-console"],
+	[At.SERVER, Press.LEFT, "", Do.STEP_SERVER, SAME, "", "W romm-shelf R-017"],
+	[At.SERVER, Press.RIGHT, "", Do.STEP_SERVER, SAME, "", "W romm-shelf R-017"],
 
 	[At.SEARCH, Press.UP, "", Do.GO, At.GAMES, "", "C GameSearch.take"],
 	[At.SEARCH, Press.START, "", Do.GO, At.GAMES, "", "C GameSearch.take"],
 	[At.SEARCH, Press.B, "", Do.GO, At.GAMES, "", "C GameSearch.take"],
+	[At.SHELF_SEARCH, Press.UP, "", Do.GO, At.SHELF, "", "C GameSearch.take"],
+	[At.SHELF_SEARCH, Press.START, "", Do.GO, At.SHELF, "", "C GameSearch.take"],
+	[At.SHELF_SEARCH, Press.B, "", Do.GO, At.SHELF, "", "C GameSearch.take"],
 
 	[At.PROPERTIES, Press.A, "Zone", Do.GO, At.LABELS, "", "W story image-region"],
 	[At.PROPERTIES, Press.A, "Name", Do.GO, At.NAMING, "", "W story nom-jeu"],
@@ -115,7 +139,11 @@ const TABLE: Array[Array] = [
 	[At.SETTINGS, Press.A, "PixelVeil", Do.TURN_SWITCH, SAME, "PixelVeil", "C ScreenFlow._turn_switch"],
 	[At.SETTINGS, Press.A, "GamesFloat", Do.TURN_SWITCH, SAME, "GamesFloat", "C ScreenFlow._turn_switch"],
 	[At.SETTINGS, Press.A, "GamesInLine", Do.TURN_SWITCH, SAME, "GamesInLine", "C ScreenFlow._turn_switch"],
+	[At.SETTINGS, Press.A, "Notifications", Do.TURN_SWITCH, SAME, "Notifications", "W romm-shelf R-009"],
+	[At.SETTINGS, Press.A, "AfterDownload", Do.TURN_SWITCH, SAME, "AfterDownload", "W romm-shelf R-009"],
+	[At.SETTINGS, Press.A, "Server", Do.GO, At.PAIRING, "", "W romm-shelf R-015"],
 	[At.SETTINGS, Press.B, "", Do.CLOSE_SETTINGS, SAME, "", "W e6-supprimer-console 2"],
+	[At.PAIRING, Press.B, "", Do.GO, At.SETTINGS, "Server", "W romm-shelf R-015"],
 	[At.SETTINGS_PAGE, Press.A, "", Do.CHOOSE_ON_PAGE, At.SETTINGS, "", "W story lissage-bords"],
 	[At.SETTINGS_PAGE, Press.B, "", Do.CLOSE_PAGE, At.SETTINGS, "", "W e6-supprimer-console 2"],
 ]
@@ -133,6 +161,7 @@ const SCREENS: Dictionary[At, String] = {
 	At.PROPERTIES: "properties", At.LABELS: "properties", At.FRAMING: "properties", At.NAMING: "properties",
 	At.ORDER: "order", At.ORDER_HOLDING: "order", At.FORM: "add_console", At.FORM_LIST: "add_console",
 	At.FORM_MODELS: "add_console", At.CONFIRM: "confirm", At.PLACING: "", At.SETTINGS: "settings", At.SETTINGS_PAGE: "",
+	At.SHELF: "shelf", At.SHELF_SEARCH: "shelf", At.SERVER: "server", At.PAIRING: "server", At.CLOSE_UP: "close_up",
 }
 ## The settings' rows that open a page, and that page.
 const PAGES: Dictionary[String, String] = {
@@ -140,8 +169,9 @@ const PAGES: Dictionary[String, String] = {
 	"Language": "language",
 }
 const _FORMS: Array[At] = [At.FORM, At.FORM_LIST, At.FORM_MODELS]
-const _WITH_A_GAME: Array[At] = [At.GAMES, At.SEARCH, At.PROPERTIES, At.LABELS, At.FRAMING, At.NAMING]
-const _DIRECTIONS: Array[Press] = [Press.LEFT, Press.RIGHT, Press.UP, Press.DOWN]
+const _WITH_A_GAME: Array[At] = [At.GAMES, At.SEARCH, At.PROPERTIES, At.LABELS, At.FRAMING, At.NAMING, At.SHELF,
+	At.SHELF_SEARCH, At.CLOSE_UP]
+const _DIRECTIONS: Array[Press] = [Press.LEFT, Press.RIGHT, Press.UP, Press.DOWN, Press.SHELF_UP, Press.SHELF_DOWN]
 
 var at := At.CONSOLES
 var way := Way.NONE
@@ -221,6 +251,11 @@ func screen() -> String:
 func press(pressed: Press, seen: Seen, after: Seen) -> String:
 	if pressed in _DIRECTIONS:
 		focus = ""
+	# R1 + up a moment after up or a flick: the toss waiting gives way, the game stays, and the chord climbs.
+	if pressed == Press.SHELF_UP and seen.toss_waiting and at == At.GAMES:
+		tossed = ""
+		way = Way.NONE
+		seen.phase = Phase.LIVE
 	if seen.phase == Phase.MOVING:
 		for turn: Array in TURNS:
 			if turn[0] == way and turn[1] == pressed:
@@ -233,6 +268,13 @@ func press(pressed: Press, seen: Seen, after: Seen) -> String:
 		return _let_go_of_save()
 	if seen.phase != Phase.LIVE or waiting != &"":
 		return ""
+	# A console with no game yet: on its games screen, only B, Y and R1 + up act.
+	if at == At.GAMES and seen.games == 0 and pressed not in [Press.B, Press.Y, Press.SHELF_UP]:
+		return ""
+	# Games of the shelf chosen: B lets them go and Y acts on them, the shelf staying.
+	if at == At.SHELF and seen.chosen > 0 and pressed in [Press.B, Press.Y]:
+		focus = ""
+		return "W romm-shelf R-013"
 	for row: Array in TABLE:
 		var needed: String = row[2]
 		if row[0] == at and row[1] == pressed and (needed.is_empty() or needed == seen.focus):
@@ -246,7 +288,7 @@ func press(pressed: Press, seen: Seen, after: Seen) -> String:
 	return ""
 
 
-## The held answer to [param request] is released; [param device] is the consoles the device then holds with games.
+## The held answer to [param request] is released; [param device] is the consoles the device then holds.
 func answered(request: StringName, device: Array[String]) -> void:
 	if request == &"pick_folder" and pick_filling >= 0:
 		var own := pick_filling == filling
@@ -270,9 +312,11 @@ func answered(request: StringName, device: Array[String]) -> void:
 			_ordered()
 
 
-## The app is put aside: the ball closes.
-func paused() -> void:
+## The app is put aside: the ball closes; a toss still waiting for R1 ([param toss_waiting]) tosses nothing.
+func paused(toss_waiting: bool) -> void:
 	ball = false
+	if toss_waiting:
+		tossed = ""
 
 
 ## The app is back: its folders are read again; a form in front reads its emulators and counts its games again, its
@@ -322,7 +366,8 @@ func check(seen: Seen) -> String:
 	if not tossed.is_empty() and (at not in _WITH_A_GAME or tossed != seen.console):
 		game[tossed] = UNKNOWN
 		tossed = ""
-	if at in _WITH_A_GAME:
+	# A console with no game yet shows none.
+	if at in _WITH_A_GAME and seen.games > 0:
 		var shown := seen.game.get_slice("/", 1).to_int()
 		if tossed == seen.console:
 			tossed = ""
@@ -359,6 +404,11 @@ func _act(what: Do, to: int, pressed: Press, seen: Seen, after: Seen) -> void:
 	match what:
 		Do.GO:
 			_go(to)
+		Do.LEAVE_SERVER:
+			# Climbed from "No console", the ring empty: back to it, its first button focused.
+			_go(At.NO_CONSOLE if consoles.is_empty() else to)
+			if consoles.is_empty():
+				focus = "Add"
 		Do.OPEN_FORM:
 			_open_form()
 		Do.OPEN_EDIT:
@@ -610,9 +660,8 @@ func _saved(device: Array[String]) -> void:
 	gap = others.size() - 1
 
 
-## The console flown has landed: refused, a console the device holds no game of or a gap past the consoles the device
-## still holds games of (a folder emptied meanwhile), it flew back to the form as on B (Placing.refuse), the ring as it
-## was.
+## The console flown has landed: refused, a console the device does not hold or a gap past the consoles it still
+## holds, it flew back to the form as on B (Placing.refuse), the ring as it was.
 func _landed(seen: Seen) -> void:
 	var others_held := seen.device.size() - (1 if placed in seen.device else 0)
 	if (placed not in seen.device or gap + 1 > others_held) and seen.at == At.FORM:
@@ -644,7 +693,8 @@ func _show(device: Array[String], selected: String) -> void:
 	tossed = ""
 
 
-## The folders read again show: the same console when it still has games, else the first, the consoles screen then.
+## The folders read again show: the same console when it is still on the ring (with games or none), else the first,
+## the consoles screen then.
 func _reread(seen: Seen) -> void:
 	due = false
 	if seen.consoles == consoles:
@@ -677,7 +727,7 @@ class Seen:
 	var page := ""
 	## The name of the control that has the focus, empty for none.
 	var focus := ""
-	## The consoles shown, and those the device holds with games, by platform id.
+	## The consoles shown, and those the device holds (set up, with games or none), by platform id.
 	var consoles: Array[String] = []
 	var device: Array[String] = []
 	## The selected console (platform id), its selected game (id) and how many games it has.
@@ -699,3 +749,7 @@ class Seen:
 	var scans := 0
 	## The app's clock, in milliseconds.
 	var ms := 0
+	## How many games of the shelf of boxes are chosen.
+	var chosen := 0
+	## Whether a toss was waiting for R1 as the press came (GameToss): R1 + up then climbs instead.
+	var toss_waiting := false

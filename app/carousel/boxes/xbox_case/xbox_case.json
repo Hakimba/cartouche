@@ -1,0 +1,22 @@
+{
+ "family": "xbox_case",
+ "why": "the original Xbox case, its moulded top",
+ "size_mm": [136.5, 190.5, 15.9],
+ "kind": "case",
+ "spine": "left",
+ "print_mm": {
+  "back": [0, 0, 130.03, 183.07],
+  "spine": [132.03, 0, 14.0, 183.07],
+  "cover": [148.03, 0, 130.03, 183.07],
+  "flap": [0, 185.07, 4.0, 4.0],
+  "sheet": [278.06, 189.07]
+ },
+ "hinge_mm": [-68.25, 0.0, 7.95],
+ "spine_hinge_mm": [-68.25, 0.0, -7.95],
+ "hinge_axis": [0.0, 1.0, 0.0],
+ "opens_deg": 170.0,
+ "shell_colour": "#459022",
+ "seat_mm": null,
+ "floor_mm": 1.5,
+ "lid_floor_mm": 1.5
+}

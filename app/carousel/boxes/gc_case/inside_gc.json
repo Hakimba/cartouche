@@ -1,0 +1,9 @@
+{
+ "inside": "gc",
+ "of": "gc_case",
+ "floor_mm": -4.95,
+ "seat_mm": [0.0, -14.72, -2.35],
+ "hinge_mm": [-66.75, 0.0, 6.449999809265137],
+ "generic": false,
+ "why": "what the case holds inside; every height is an estimate"
+}

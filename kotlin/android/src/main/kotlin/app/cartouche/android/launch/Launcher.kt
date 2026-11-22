@@ -6,8 +6,10 @@ import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.FileUriExposedException
+import android.provider.DocumentsContract
 import app.cartouche.android.apps.InstalledApps
 import app.cartouche.android.storage.Folders
 import app.cartouche.android.trace
@@ -92,6 +94,18 @@ internal class Launcher(
     /** Opens the system folder picker; the choice arrives in the activity result for [requestCode]. */
     fun pickFolder(activity: Activity, requestCode: Int): Either<LaunchFailure, Unit> =
         Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).let { starting(it) { activity.startActivityForResult(it, requestCode) } }
+
+    /**
+     * Opens the system folder picker on [folder], asking for write access to it; the choice arrives in the activity
+     * result for [requestCode].
+     */
+    fun pickWritableFolder(activity: Activity, folder: Uri, requestCode: Int): Either<LaunchFailure, Unit> =
+        Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            .putExtra(DocumentsContract.EXTRA_INITIAL_URI, folder)
+            .addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+            ).let { starting(it) { activity.startActivityForResult(it, requestCode) } }
 
     /**
      * Opens the system document picker on images (the gallery, the device's folders, its other sources); the choice

@@ -85,6 +85,9 @@ var pose := ShelfRow.Pose.new()
 ## Whether the consoles are drawn apart, behind the games ([ConsoleLayer]): there, they move only in
 ## the frames [ConsoleSequence] arranges them in, and stand still in the others.
 var behind := false
+## Where the row stands on the consoles screen, in the carousel's world: [RingClimb] takes it down out of sight a
+## while, and the consoles shown elsewhere as on the ring ([RingView]) stand here, not where it went.
+var home := Transform3D()
 
 
 var _items: Array[Item] = []

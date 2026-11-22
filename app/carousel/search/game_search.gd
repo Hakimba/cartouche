@@ -13,8 +13,9 @@ extends Control
 ## top, which B on the games screen clears. A key tapped is typed.
 ##
 ## The carousel hands its presses over while the ribbon is open ([method take]), and B while what
-## is found is kept ([method clear]). What the ribbon is on and what each press does to it is [SearchModel]'s: this
-## scene draws it, holds a direction, and plays what the model answers on the row.
+## is found is kept ([method clear]). The same ribbon searches the shelf of boxes above the games ([member server]),
+## with a third index after the regions: what the device holds of each game. What the ribbon is on and what each press
+## does to it is [SearchModel]'s: this scene draws it, holds a direction, and plays what the model answers on the row.
 
 ## The ribbon opened or closed: the carousel makes room for it.
 signal opened(open: bool)
@@ -36,10 +37,13 @@ const _BIG_SCALE := 0.25
 
 var android: AndroidServices = Android
 ## The carousel's row, which shows what is found.
-var row: ShelfRow
+var row: SearchedRow
+## Whether it searches the server's boxes ([method AndroidServices.browse_server]) rather than the games.
+var server := false
 
 var _platform_id := ""
-var _shelf: Array[AndroidServices.Game] = []
+## The shelf searched, in its order: games, or the server's games.
+var _shelf: Array = []
 var _model := SearchModel.new(_browse)
 var _held := 0
 var _repeat := CarouselLayout.Repeat.new()
@@ -87,11 +91,12 @@ func _process(delta: float) -> void:
 
 ## Searches [param games], [param platform_id]'s shelf in its order, from now on: nothing typed,
 ## the ribbon closed.
-func use_shelf(platform_id: String, games: Array[AndroidServices.Game]) -> void:
+func use_shelf(platform_id: String, games: Array) -> void:
 	_platform_id = platform_id
 	_shelf = games
 	var was_open := _model.open
 	_model.use_shelf(games.size())
+	_model.indexes.assign([&"region", &"state"] if server else [&"region"])
 	if was_open:
 		opened.emit(false)
 	let_go()
@@ -117,6 +122,8 @@ func shown_position() -> int:
 func marks() -> Array[Vector2i]:
 	if _model.typed.is_empty():
 		return []
+	if server:
+		return android.server_title_marks(_platform_id, shown_position(), _model.typed)
 	return android.title_marks(_platform_id, shown_position(), _model.typed)
 
 
@@ -175,7 +182,7 @@ func _hold(direction: int) -> void:
 
 ## The shelf's view the model asks for (see [method AndroidServices.browse]).
 func _browse(order: StringName, typed: String) -> AndroidServices.Browse:
-	return android.browse(_platform_id, order, typed)
+	return android.browse_server(_platform_id, order, typed) if server else android.browse(_platform_id, order, typed)
 
 
 ## Plays what a press did, then shows the ribbon as the model now is; nothing for a press that led nowhere. A search
@@ -195,12 +202,9 @@ func _play(effects: Array[SearchModel.Effect], started := 0) -> void:
 			SearchModel.Kind.NARROWING:
 				Sounds.play_narrowing(effect.cue, effect.before, effect.found, _shelf.size())
 			SearchModel.Kind.SHOW:
-				var games: Array[AndroidServices.Game] = []
-				for shelf_position in effect.games:
-					games.append(_shelf[shelf_position])
-				row.show_games(games, effect.at)
+				row.show_found(_shelf, effect.games, effect.at)
 				if Diagnostics.enabled and not effect.text.is_empty():
-					Diagnostics.trace("search", "'%s': %d games, shown in %.1f ms" % [effect.text, games.size(),
+					Diagnostics.trace("search", "'%s': %d games, shown in %.1f ms" % [effect.text, effect.games.size(),
 						(Time.get_ticks_usec() - started) / 1000.0])
 			SearchModel.Kind.JUMP:
 				row.jump(effect.at, effect.direction, _INDEX_SLIDE)
@@ -235,12 +239,12 @@ func _animate_ribbon(up: bool) -> void:
 func _refresh() -> void:
 	var found := _model.found()
 	_chip.visible = _model.open and is_filtered()
-	# By region, the ribbon names the region: the count alone.
-	(_typed_text.get_parent() as Control).visible = not _model.by_region
+	# By group, the ribbon names the group: the count alone.
+	(_typed_text.get_parent() as Control).visible = not _model.grouped
 	_typed_text.text = _model.typed
 	_count.text = tr_n("{count} game", "{count} games", found).format({"count": found})
 	_filter.visible = not _model.open and is_filtered()
-	_filter_text.text = tr("By region") if _model.by_region else tr("“{typed}” — {found} of {total}").format(
+	_filter_text.text = _grouping() if _model.grouped else tr("“{typed}” — {found} of {total}").format(
 		{"typed": _model.typed.strip_edges(), "found": found, "total": _shelf.size()})
 	_hints.visible = _model.open
 	if _model.open:
@@ -250,23 +254,23 @@ func _refresh() -> void:
 
 
 func _draw_keys() -> void:
-	var by_region := _model.by_region
+	var grouped := _model.grouped
 	var labels := PackedStringArray()
-	if by_region:
+	if grouped:
 		for group in _model.view.groups:
 			labels.append(tr(group.label))
 	else:
 		for i in SearchModel.KEYS.length():
 			labels.append(SearchModel.KEYS[i].to_upper())
-	if _strip.get_child_count() != labels.size() or _strip.get_meta(&"regions", false) != by_region:
+	if _strip.get_child_count() != labels.size() or _strip.get_meta(&"index", &"") != _model.index:
 		for key in _strip.get_children():
 			key.free()
 		for i in labels.size():
 			_strip.add_child(RibbonKey.new(labels[i], _tap.bind(i)))
-		_strip.set_meta(&"regions", by_region)
+		_strip.set_meta(&"index", _model.index)
 	for i in labels.size():
 		var key: RibbonKey = _strip.get_child(i)
-		key.show_as(i == _model.cursor, by_region or _model.is_lit(SearchModel.KEYS[i]))
+		key.show_as(i == _model.cursor, grouped or _model.is_lit(SearchModel.KEYS[i]))
 	_centre_strip()
 
 
@@ -282,11 +286,12 @@ func _centre_strip() -> void:
 
 
 func _show_hints() -> void:
-	var by_region := _model.by_region
+	var grouped := _model.grouped
 	var shown: Array[PackedStringArray] = []
-	if by_region or _model.typed.is_empty():
-		shown.append(PackedStringArray(["← →", tr("Region") if by_region else tr("Letter")]))
-		shown.append(PackedStringArray(["a", tr("Enter") if by_region else tr("Type the key")]))
+	if grouped or _model.typed.is_empty():
+		var group := tr("State") if _model.index == &"state" else tr("Region")
+		shown.append(PackedStringArray(["← →", group if grouped else tr("Letter")]))
+		shown.append(PackedStringArray(["a", tr("Enter") if grouped else tr("Type the key")]))
 		shown.append(PackedStringArray(["↓", tr("Other index")]))
 		shown.append(PackedStringArray(["b", tr("Go back")]))
 	else:
@@ -310,7 +315,12 @@ func _show_hints() -> void:
 		_hints.add_child(hint)
 
 
-## A key tapped: typed, or on the regions, jumped to.
+## What a filter by group is told as on the ribbon's pill.
+func _grouping() -> String:
+	return tr("By download") if _model.index == &"state" else tr("By region")
+
+
+## A key tapped: typed, or grouped, jumped to.
 func _tap(key: int) -> void:
 	if not _model.open:
 		return

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.cartouche.android.storage
 
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.database.Cursor
@@ -95,8 +96,50 @@ internal sealed interface StorageFailure {
 }
 
 /**
- * Cartouche never writes to ROM folders and only keeps read access. Every call is IPC with the documents provider and can take seconds on
- * an SD card: callers run them off the main and render threads.
+ * Robolectric reaches a `DocumentsProvider` through this one alone; the framework's nulls (no arguments, provider
+ * unavailable) stay inside.
+ */
+internal fun ContentResolver.queryAll(uri: Uri, vararg columns: String): Option<Cursor> =
+    query(uri, arrayOf(*columns), null as Bundle?, null).toOption()
+
+/**
+ * [row] of each of the rows, reading at most one past [atMost]. Across processes, a window the provider can no longer
+ * fill only makes the cursor end early: a listing shorter than the cursor's own count is a failure, never a shorter list.
+ */
+internal fun <T> Cursor.rows(atMost: Int = Int.MAX_VALUE, row: (Cursor) -> T): Either<StorageFailure, List<T>> = either {
+    val rows = buildList { while (size <= atMost && moveToNext()) add(row(this@rows)) }
+    ensure(rows.size > atMost || rows.size == count) {
+        StorageFailure.Unavailable("the documents provider sent ${rows.size} of $count entries")
+    }
+    rows
+}
+
+/** Whether [this] tree is [other], of the same provider, however its URI is written (a picked one is encoded otherwise than one built). */
+internal fun Uri.sameTree(other: Uri): Boolean =
+    authority == other.authority && DocumentsContract.getTreeDocumentId(this) == DocumentsContract.getTreeDocumentId(other)
+
+internal fun Cursor.long(column: Int): Option<Long> = if (isNull(column)) None else Some(getLong(column))
+
+/** The failure a documents provider's [RuntimeException] means; none for any other, a bug that propagates. */
+internal fun RuntimeException.providerFailure(): Option<StorageFailure> = when (this) {
+    is SecurityException -> Some(StorageFailure.PermissionDenied(toString()))
+    // Malformed or stale URIs and document ids, removed storage, unsupported providers, and
+    // the other exceptions a provider's answer carries across processes (Parcel.writeException).
+    is IllegalArgumentException, is IllegalStateException, is UnsupportedOperationException,
+    is NullPointerException, is BadParcelableException,
+    // Reading a row a provider filled wrongly (a blob), or a listing it cancelled.
+    is SQLException, is OperationCanceledException,
+    is StaleDataException, is CursorIndexOutOfBoundsException,
+    -> Some(StorageFailure.Unavailable(toString()))
+    else -> None
+}
+
+/**
+ * Cartouche keeps read access to the folders picked, and write access to a console's folder once the player gives it
+ * for a download ([keepWriting]). It writes there only for a download the player asked for
+ * ([app.cartouche.android.server.Transfers]): it only adds files, renames or deletes only the files it created, and a
+ * file it did not create is never modified, renamed, replaced or deleted (INV-01). Every call is IPC with the documents
+ * provider and can take seconds on an SD card: callers run them off the main and render threads.
  */
 internal class Folders(private val context: Context) {
     /** The bytes [facts] read of every file, for the traces of files read a few at a time. */
@@ -115,6 +158,22 @@ internal class Folders(private val context: Context) {
             .map { describe(it.uri, roots) }
     }
 
+    /** Whether the player gave write access to [tree], kept across restarts. */
+    fun writable(tree: ContentUri): Boolean = guard {
+        val folder = Uri.parse(tree.value)
+        context.contentResolver.persistedUriPermissions.any {
+            it.isWritePermission && DocumentsContract.isTreeUri(it.uri) && it.uri.sameTree(folder)
+        }
+    }.getOrElse { false }
+
+    /** Keeps read and write access to [tree], which the picker just granted, across reboots and app restarts. */
+    fun keepWriting(tree: Uri): Either<StorageFailure, Unit> = guard {
+        context.contentResolver.takePersistableUriPermission(
+            tree,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+        )
+    }
+
     /**
      * Gives up the access kept to the folders not in [used] (a platform removed or moved, a pick given up); answers
      * how many.
@@ -122,8 +181,10 @@ internal class Folders(private val context: Context) {
     fun keepOnly(used: Set<ContentUri>): Either<StorageFailure, Int> = guard {
         context.contentResolver.persistedUriPermissions
             .filter { it.isReadPermission && DocumentsContract.isTreeUri(it.uri) && contentUri(it.uri) !in used }
-            .onEach { context.contentResolver.releasePersistableUriPermission(it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            .size
+            .onEach {
+                val write = if (it.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0
+                context.contentResolver.releasePersistableUriPermission(it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or write)
+            }.size
     }
 
     /** The files of [tree] and, with [FolderDepth.SUBFOLDERS], of its sub-folders, as [FolderWalk] finds them. */
@@ -170,7 +231,9 @@ internal class Folders(private val context: Context) {
 
     /** Whether [document] is still there: providers answer a document that is gone, or on removed storage, with no row. */
     fun exists(document: ContentUri): Either<StorageFailure, Boolean> = guard {
-        queryAll(Uri.parse(document.value), arrayOf(Document.COLUMN_DOCUMENT_ID)).isSome { cursor -> cursor.use { it.moveToFirst() } }
+        context.contentResolver.queryAll(Uri.parse(document.value), Document.COLUMN_DOCUMENT_ID).isSome { cursor ->
+            cursor.use { it.moveToFirst() }
+        }
     }
 
     private fun Raise<StorageFailure>.entries(
@@ -182,16 +245,12 @@ internal class Folders(private val context: Context) {
     ): List<DocumentEntry> {
         val treeUri = Uri.parse(tree.value)
         val parent = folder.getOrElse { DocumentId(DocumentsContract.getTreeDocumentId(treeUri)) }
-        return queryAll(DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parent.value), CHILD_COLUMNS)
+        return context.contentResolver
+            .queryAll(DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parent.value), *CHILD_COLUMNS)
             .getOrElse { raise(StorageFailure.Unavailable("the documents provider returned nothing (storage removed?)")) }
             .use { cursor ->
                 val columns = CHILD_COLUMNS.map(cursor::getColumnIndexOrThrow)
-                val rows = buildList { while (size <= atMost && cursor.moveToNext()) add(entry(cursor, columns, treeUri, roots)) }
-                // Across processes, a window the provider can no longer fill only makes the cursor end early.
-                ensure(rows.size > atMost || rows.size == cursor.count) {
-                    StorageFailure.Unavailable("the documents provider sent ${rows.size} of ${cursor.count} entries")
-                }
-                rows
+                cursor.rows(atMost) { entry(it, columns, treeUri, roots) }.bind()
             }
     }
 
@@ -214,13 +273,14 @@ internal class Folders(private val context: Context) {
         )
     }
 
-    private fun Cursor.long(column: Int): Option<Long> = if (isNull(column)) None else Some(getLong(column))
-
     private fun Raise<StorageFailure>.describe(treeUri: Uri, roots: Map<VolumeId, FilePath>): Folder {
         val rootId = DocumentId(DocumentsContract.getTreeDocumentId(treeUri))
         val name =
-            queryAll(DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId.value), arrayOf(Document.COLUMN_DISPLAY_NAME))
-                .flatMap { cursor -> cursor.use { if (it.moveToFirst()) it.getString(0).toOption() else None } }
+            context.contentResolver
+                .queryAll(
+                    DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId.value),
+                    Document.COLUMN_DISPLAY_NAME,
+                ).flatMap { cursor -> cursor.use { if (it.moveToFirst()) it.getString(0).toOption() else None } }
                 .getOrElse { DocumentPaths.fallbackName(rootId) }
         val authority = treeUri.authority.orEmpty()
         return Folder(contentUri(treeUri), name, DocumentPaths.pathOf(authority, rootId, roots), DocumentPaths.placeOf(authority, rootId))
@@ -228,13 +288,6 @@ internal class Folders(private val context: Context) {
 
     private fun Raise<StorageFailure>.contentUri(uri: Uri): ContentUri =
         ContentUri.parse(uri.toString()).getOrElse { raise(StorageFailure.Unavailable("$uri is not a content URI")) }
-
-    /**
-     * Robolectric reaches a `DocumentsProvider` through this one alone; the framework's nulls (no arguments, provider unavailable) stay
-     * inside.
-     */
-    private fun queryAll(uri: Uri, projection: Array<String>): Option<Cursor> =
-        context.contentResolver.query(uri, projection, null as Bundle?, null).toOption()
 
     private fun volumeRoots(): Map<VolumeId, FilePath> =
         context.getSystemService(StorageManager::class.java).toOption().fold({ emptyMap() }) { manager ->
@@ -250,23 +303,7 @@ internal class Folders(private val context: Context) {
 
     /** Runs [block], mapping the documents provider's failures to typed ones; anything else is a bug and propagates. */
     private fun <T> guard(block: Raise<StorageFailure>.() -> T): Either<StorageFailure, T> = either {
-        catch({ block() }) { e: RuntimeException ->
-            raise(
-                when (e) {
-                    is SecurityException -> StorageFailure.PermissionDenied(e.toString())
-                    // Malformed or stale URIs and document ids, removed storage, unsupported providers, and
-                    // the other exceptions a provider's answer carries across processes (Parcel.writeException).
-                    is IllegalArgumentException, is IllegalStateException, is UnsupportedOperationException,
-                    is NullPointerException, is BadParcelableException,
-                    // Reading a row a provider filled wrongly (a blob), or a listing it cancelled.
-                    is SQLException, is OperationCanceledException,
-                    is StaleDataException, is CursorIndexOutOfBoundsException,
-                    ->
-                        StorageFailure.Unavailable(e.toString())
-                    else -> throw e
-                },
-            )
-        }
+        catch({ block() }) { e: RuntimeException -> raise(e.providerFailure().getOrElse { throw e }) }
     }
 
     private companion object {
