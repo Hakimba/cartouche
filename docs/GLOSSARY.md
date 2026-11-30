@@ -88,7 +88,7 @@ entry names the type or file that holds it.
 - **Profile**: what Cartouche adds to a platform's definition: its media, the smallest game file, its art kind, its
   ScreenScraper system (`app/data/platforms/profiles.json`).
 - **Progress ring**: the ring filling on a blank label while its image downloads (`ProgressRing`).
-- **Properties**: the screen X (Edit) opens on a game: its label and name (`DiscProperties`). On a console, X opens
+- **Properties**: the screen X (Edit) opens on a game: its label and name, and a cartridge's colour (`DiscProperties`). On a console, X opens
   the Edit form.
 - **Proud**: how far a button or switch of a console stands out of it at rest (`ConsoleModel.PROUD_MM` at most).
 - **Provisional**: a label found while ScreenScraper was skipped, looked for again later (`ProvisionalArt`).
@@ -118,6 +118,9 @@ entry names the type or file that holds it.
 - **Setup**: what the user chose for a platform: folder, player, disc grouping, sub-folders (`PlatformSetup`).
 - **Shape**: the dimensions in millimetres a model is built from, and the rules they keep (`ModelShape`).
 - **Shelf**: one platform's games in title order (`Shelves`).
+- **Shell finish**: the colour the user gave a game's cartridge, one of the swatches or a custom one mixed on red,
+  green and blue bars, plain or with metallic flake, kept per game in `user://cartridge-colours.json`; the original
+  by default (`ShellFinish`, `ShellColours`).
 - **Skipped folder**: a sub-folder the walk does not look into: hidden, emulator data, too deep or unreadable.
 - **Spindle**: the drive's motor and hub a disc clips onto during an insertion (`Spindle`).
 - **Stall**: a run stopped until the network is back or a delay passes (offline, a server refusing, no room).

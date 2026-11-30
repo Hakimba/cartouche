@@ -18,6 +18,8 @@ var label_images: GameArt:
 	set(art):
 		label_images = art
 		art.loaded.connect(refresh_label)
+## The colour the user gave each game's cartridge: kept in memory only until the carousel gives it its file.
+var shells := ShellColours.new()
 var camera: Camera3D
 var games_float := false
 ## Whether the games stand in a straight line on a screen whose shelf is an arc, as on the wider ones.
@@ -395,6 +397,13 @@ func show_own_label() -> void:
 		_label(place)
 
 
+## Paints [param game_id]'s cartridge, wherever it shows in the row, in the colour it was given.
+func refresh_shell(game_id: String) -> void:
+	for index: int in _placed:
+		if _games[index].id == game_id:
+			_placed[index].shown.paint(shells.of(game_id))
+
+
 ## [param game_id]'s label downloads, [param fraction] of it read (below 0 when its size is
 ## unknown): while the game is in view on its blank, a ring fills there, until [method downloaded].
 func downloading(game_id: String, fraction: float) -> void:
@@ -544,6 +553,7 @@ func arrange() -> void:
 			var place := _free_place()
 			place.use_model(_models[_games[game].medium])
 			place.shown.clear_label()
+			place.shown.paint(shells.of(_games[game].id))
 			_placed[game] = place
 			if place not in _unlabelled:
 				_unlabelled.append(place)

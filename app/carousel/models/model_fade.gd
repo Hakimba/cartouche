@@ -13,6 +13,7 @@ const FADING: Dictionary[Shader, Shader] = {
 	preload("res://carousel/models/label.gdshader"): preload("res://carousel/models/label_fading.gdshader"),
 	preload("res://carousel/models/disc_mirror.gdshader"): preload("res://carousel/models/disc_mirror_fading.gdshader"),
 	preload("res://carousel/models/solid.gdshader"): preload("res://carousel/models/solid_fading.gdshader"),
+	preload("res://carousel/models/flake.gdshader"): preload("res://carousel/models/flake_fading.gdshader"),
 }
 
 ## How faded the model is, from 0 (opaque) to 1 (gone, and not drawn at all).
@@ -59,6 +60,18 @@ func set_shader_value(geometry: MeshInstance3D, parameter: StringName, value: Va
 				material.set_shader_parameter(parameter, value)
 
 
+## Draws [param geometry] with [param material] from now on, and with its fading copy (made once) while the model is
+## faded: a part painted again, as a cartridge's shell in the colour the user chose ([method LabelledModel.paint]).
+func repaint(geometry: MeshInstance3D, material: Material) -> void:
+	if material not in _copies:
+		_copies[material] = _fading(material)
+	for surface in _surfaces:
+		if surface.geometry == geometry and surface.own != material:
+			surface.own = material
+			surface.fading = _copies[material]
+			surface.redraw(amount)
+
+
 static func _fading(material: Material) -> Material:
 	if material is BaseMaterial3D:
 		var standard: BaseMaterial3D = material.duplicate()
@@ -90,6 +103,11 @@ class Surface:
 		index = surface
 		own = material
 		fading = copy
+
+	## Draws its material again, as [param amount] has it, though it may be the one drawn: it was replaced.
+	func redraw(amount: float) -> void:
+		_drawn = null
+		show(amount)
 
 	func show(amount: float) -> void:
 		var drawn := fading if amount > 0.0 else own

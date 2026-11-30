@@ -485,3 +485,57 @@ msgstr "ゲームを弧ではなく一直線に並べます"
 
 msgid "Your library could not be read. Add your consoles again."
 msgstr "ライブラリを読み込めませんでした。ゲーム機をもう一度追加してください。"
+
+msgid "Cartridge colour"
+msgstr "カートリッジの色"
+
+msgid "Choose the cartridge's colour"
+msgstr "カートリッジの色を選択"
+
+msgid "Metallic flake"
+msgstr "メタリックフレーク"
+
+msgid "This colour could not be saved."
+msgstr "この色を保存できませんでした。"
+
+msgid "Original"
+msgstr "オリジナル"
+
+msgid "Gold"
+msgstr "ゴールド"
+
+msgid "Silver"
+msgstr "シルバー"
+
+msgid "Black"
+msgstr "ブラック"
+
+msgid "White"
+msgstr "ホワイト"
+
+msgid "Red"
+msgstr "レッド"
+
+msgid "Orange"
+msgstr "オレンジ"
+
+msgid "Yellow"
+msgstr "イエロー"
+
+msgid "Green"
+msgstr "グリーン"
+
+msgid "Turquoise"
+msgstr "ターコイズ"
+
+msgid "Blue"
+msgstr "ブルー"
+
+msgid "Purple"
+msgstr "パープル"
+
+msgid "Pink"
+msgstr "ピンク"
+
+msgid "Custom"
+msgstr "カスタム"

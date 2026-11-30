@@ -42,7 +42,7 @@ grep -rn 'INV-07\|inv_07' kotlin app/test
 
 | Id | Invariant | Why | Tests |
 |---|---|---|---|
-| INV-15 | The selection, a game's name and chosen picture, the consoles' order and chosen models, and every setting are written and read back identical, survive a rescan and a restart, and an unreadable file only means defaults. | The user's choices are data too. | `VersionedJsonTest`, `StateFileTest`, `LibraryServiceTest`, `LibraryTest`, `ShelvesTest`, `SettingsFormatTest`, `SettingTest`, `CartouchePluginTest`; `console_order_test.gd` |
+| INV-15 | The selection, a game's name, chosen picture and cartridge colour, the consoles' order and chosen models, and every setting are written and read back identical, survive a rescan and a restart, and an unreadable file only means defaults. | The user's choices are data too. | `VersionedJsonTest`, `StateFileTest`, `LibraryServiceTest`, `LibraryTest`, `ShelvesTest`, `SettingsFormatTest`, `SettingTest`, `CartouchePluginTest`; `console_order_test.gd`, `shell_colours_test.gd` |
 
 ## Art
 
@@ -57,7 +57,7 @@ grep -rn 'INV-07\|inv_07' kotlin app/test
 
 | Id | Invariant | Why | Tests |
 |---|---|---|---|
-| INV-20 | No dead screen: from 0, 1, 2 or 3 consoles and after any seeded walk of pad presses (A and B at any moment) or of finger gestures, exactly one control has the focus, something visible takes the next press, the app wakes from rest on the first press, and every screen settles whole. | A screen that takes no press leaves the user stuck. | `live_screen_test.gd`, `touch_test.gd`, `screen_flow_test.gd`, `settings_test.gd`, `add_console_test.gd`, `waking_test.gd`, `resting_test.gd`, `consoles_screen_test.gd`, `console_edit_test.gd`, `disc_properties_test.gd`, `game_toss_test.gd` |
+| INV-20 | No dead screen: from 0, 1, 2 or 3 consoles and after any seeded walk of pad presses (A and B at any moment) or of finger gestures, exactly one control has the focus, something visible takes the next press, the app wakes from rest on the first press, and every screen settles whole. | A screen that takes no press leaves the user stuck. | `live_screen_test.gd`, `touch_test.gd`, `screen_flow_test.gd`, `settings_test.gd`, `add_console_test.gd`, `waking_test.gd`, `resting_test.gd`, `consoles_screen_test.gd`, `console_edit_test.gd`, `disc_properties_test.gd`, `shell_colours_test.gd`, `game_toss_test.gd` |
 | INV-21 | After any outcome of a launch (refused, started then back, never answered) the carousel shows again as it was; input pressed meanwhile acts on nothing and starts no second launch, and a launch it gave up on starts nothing afterwards. | Coming back from a game is never a surprise. | `game_launch_test.gd`; `StartDeadlineTest`, `LateStartTest`, `CartouchePluginTest`; `android_services_test.gd`, `LauncherTest` |
 | INV-22 | A finger never launches a game; only A does. | A stray tap must not start a game. | `touch_test.gd`, `finger_test.gd` |
 

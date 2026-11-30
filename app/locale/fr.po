@@ -488,3 +488,57 @@ msgstr "Les jeux s’alignent en ligne droite au lieu d’un arc"
 
 msgid "Your library could not be read. Add your consoles again."
 msgstr "Votre bibliothèque n’a pas pu être lue. Ajoutez à nouveau vos consoles."
+
+msgid "Cartridge colour"
+msgstr "Couleur de la cartouche"
+
+msgid "Choose the cartridge's colour"
+msgstr "Choisis la couleur de la cartouche"
+
+msgid "Metallic flake"
+msgstr "Paillettes métallisées"
+
+msgid "This colour could not be saved."
+msgstr "Cette couleur n’a pas pu être enregistrée."
+
+msgid "Original"
+msgstr "D’origine"
+
+msgid "Gold"
+msgstr "Or"
+
+msgid "Silver"
+msgstr "Argent"
+
+msgid "Black"
+msgstr "Noir"
+
+msgid "White"
+msgstr "Blanc"
+
+msgid "Red"
+msgstr "Rouge"
+
+msgid "Orange"
+msgstr "Orange"
+
+msgid "Yellow"
+msgstr "Jaune"
+
+msgid "Green"
+msgstr "Vert"
+
+msgid "Turquoise"
+msgstr "Turquoise"
+
+msgid "Blue"
+msgstr "Bleu"
+
+msgid "Purple"
+msgstr "Violet"
+
+msgid "Pink"
+msgstr "Rose"
+
+msgid "Custom"
+msgstr "Personnalisé"

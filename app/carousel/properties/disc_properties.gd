@@ -4,8 +4,11 @@ extends Control
 ## A game's properties. The selected game's medium travels from its place in the row to a still staging, facing
 ## front, under the light of an operating table ([OperatingLight]). Up and down select its label or its name, which
 ## the callout names. A on the label offers the sources' images and the system's picker for a picture of the user's
-## own, to preview, frame with the stick or by touch, and keep. A on the name opens the keyboard ([NameEditor]). B
-## goes back from an editor, or the medium travels back into the row. Each move from one of its screens to another
+## own, to preview, frame with the stick or by touch, and keep. A on the name opens the keyboard ([NameEditor]). A
+## cartridge has a third line, its colour: A on it offers the colours its shell can be painted, plain or with metallic
+## flake (X), or a colour of the user's own mixed on red, green and blue bars, each shown on it at once
+## ([ShellSwatches]), kept by the row's [ShellColours]. B goes back from an editor (from the mixer, to the swatches),
+## or the medium travels back into the row. Each move from one of its screens to another
 ## plays in three parts: what leaves goes, the 3D moves from one staging to the next, then what comes arrives
 ## ([Move]). No press counts while a staging moves ([member _busy]) or the plugin answers ([member _held]): two
 ## seconds into an answer, B goes back as it does there, the answer applied whenever it comes.
@@ -18,8 +21,10 @@ signal choice_failed
 signal name_kept
 ## The typed name could not be stored.
 signal rename_failed
+## The colour chosen could not be written down: the cartridge keeps it until the app closes.
+signal colour_failed
 
-enum Step { CLOSED, PROPERTIES, LABELS, FRAMING, NAMING }
+enum Step { CLOSED, PROPERTIES, LABELS, FRAMING, NAMING, COLOURING }
 enum Part { MEDIUM, POOL, NEIGHBOURS, BEHIND, ZONE, NAME, CALLOUT, HINTS }
 ## How what leaves a screen goes: fading, or sliding down as it fades.
 enum Leave { FADE, SLIDE }
@@ -34,6 +39,8 @@ enum Own { FRAMED, NONE, FAILED }
 
 const _CAPTION_AWAY := 56.32
 const _NAME_GAP := 23.04
+## Between the name and the cartridge's colour under it.
+const _COLOUR_GAP := 6.4
 const _NAME_ROOM := 1098.56
 ## The caption beside the name stays this far inside the screen's edge.
 const _CAPTION_EDGE := 28.8
@@ -50,6 +57,8 @@ static var _in_row := Staging.new(0.0, 0.18, 1.0, 0.0, 400.0)
 static var _on_labels := Staging.new(1.0, 0.34, 0.78, 0.45, 300.0)
 ## Framing a picture of one's own: the disc back in the middle, a little above the camera's axis.
 static var _on_framing := Staging.new(1.0, 0.12, 1.1, 0.4, 400.0)
+## Choosing its colour: the cartridge high, as large as the swatches under it leave room for.
+static var _on_colouring := Staging.new(1.0, 0.36, 0.8, 0.45, 300.0)
 ## Typing its name: the disc high, at half its size.
 static var _on_naming := Staging.new(1.0, 0.56, 0.5, 0.35, 220.0)
 ## The moves between the screens, in seconds.
@@ -123,6 +132,9 @@ var _pool_opacity := -1.0
 @onready var _callout: FocusCallout = %Callout
 @onready var _name: Button = %Name
 @onready var _naming: NameEditor = %Naming
+@onready var _colour_line: ShellLine = %Colour
+@onready var _colours: Control = %Colours
+@onready var _swatches: ShellSwatches = %Swatches
 ## What X, Y and Start do on the keyboard.
 @onready var _naming_presses: Dictionary[StringName, Callable] = {
 	&"open_properties": _naming.erase, &"open_settings": _naming.space, &"form_submit": _keep_name,
@@ -138,6 +150,9 @@ func _ready() -> void:
 	set_process(false)
 	add_to_group(SoundEffects.MOVES)
 	_name.pressed.connect(_open_naming)
+	_colour_line.pressed.connect(_open_colours)
+	_swatches.looked.connect(_preview_colour)
+	_swatches.kept.connect(_keep_colour)
 	_naming.submitted.connect(_keep_name)
 	add_child(_chooser)
 	_chooser.card_pressed.connect(_choose)
@@ -177,6 +192,7 @@ func _process(delta: float) -> void:
 		_pool_opacity = _staging.darkness
 	_name.position = Vector2((size.x - _name.size.x) / 2.0,
 		maxf(_zone.get_rect().end.y, _body_box.end.y) + _NAME_GAP + _name_drop())
+	_colour_line.position = Vector2((size.x - _colour_line.size.x) / 2.0, _name.get_rect().end.y + _COLOUR_GAP)
 	_point_at_focus(_body_box.get_center(), _zone.size.x / 2.0)
 
 
@@ -232,6 +248,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _step == Step.NAMING and _naming_press(event):
 		return
+	if _step == Step.COLOURING and event.is_action_pressed(&"open_properties"):
+		get_viewport().set_input_as_handled()
+		if not _holding():
+			_swatches.toggle_flake()
+		return
 	if not event.is_action_pressed(&"screen_back"):
 		return
 	get_viewport().set_input_as_handled()
@@ -252,6 +273,12 @@ func _go_back() -> void:
 		Step.NAMING:
 			Diagnostics.trace("properties", "naming left, the name as it was")
 			_back_to_properties(_naming, _from_editing, _name)
+		Step.COLOURING when _swatches.picking:
+			_swatches.stop_picking()
+		Step.COLOURING:
+			Diagnostics.trace("properties", "colours left, the cartridge as it was")
+			_lent.paint(row.shells.of(_game.id))
+			_back_to_properties(_colours, _from_labels, _colour_line, false)
 		_:
 			_close()
 
@@ -308,6 +335,12 @@ func open() -> void:
 	if not _lend_model():
 		_abort_model()
 		return
+	# Only a cartridge has a colour to choose: the name is the last line of a disc's properties.
+	var paintable := _lent.is_paintable()
+	_colour_line.visible = paintable
+	_name.focus_neighbor_bottom = _name.get_path_to(_colour_line) if paintable else ^"."
+	if paintable:
+		_colour_line.show_finish(row.shells.of(_game.id), _gel)
 	_staging = _in_row
 	_travel = Travel.OPENING
 	_properties.show()
@@ -407,6 +440,10 @@ func _point_at_focus(centre: Vector2, ring: float) -> void:
 		var box := _name.get_rect()
 		anchor = Vector2(box.end.x, box.get_center().y)
 		_callout.point(tr("Game name"), anchor + Vector2(_CAPTION_AWAY, 0.0), anchor)
+	elif _colour_line.has_focus():
+		var box := _colour_line.get_rect()
+		anchor = Vector2(box.end.x, box.get_center().y)
+		_callout.point(tr("Cartridge colour"), anchor + Vector2(_CAPTION_AWAY, 0.0), anchor)
 	else:
 		_callout.clear()
 
@@ -518,6 +555,7 @@ func _apply_travel() -> void:
 	_zone.modulate.a = _part(Part.ZONE)
 	_zone.scale = Vector2.ONE * lerpf(0.92 if _travel == Travel.CLOSING else 0.96, 1.0, _zone.modulate.a)
 	_name.modulate.a = _part(Part.NAME)
+	_colour_line.modulate.a = _part(Part.NAME)
 	_callout.timeline = true
 	_callout.modulate.a = _part(Part.CALLOUT)
 	_hints.modulate.a = _part(Part.HINTS)
@@ -760,6 +798,40 @@ func _keep_name() -> void:
 		return
 	Sounds.play(SoundEffects.Cue.SUCCESS)
 	_back_to_properties(_naming, _from_editing, _name)
+
+
+## The colours the cartridge can be painted, the focus on the one it has, the cartridge high above them.
+func _open_colours() -> void:
+	if _holding() or not _lent.is_paintable():
+		return
+	Sounds.play(SoundEffects.Cue.OPEN)
+	_step = Step.COLOURING
+	_swatches.open(row.shells.of(_game.id), _gel)
+	await _move([_properties, _zone], [_colours], _on_colouring, _to_labels)
+	_swatches.grab_focus()
+
+
+## The cartridge shown as [param finish], the colour in focus, until one is kept or B puts its own back.
+func _preview_colour(finish: ShellFinish) -> void:
+	if _step == Step.COLOURING and _lent:
+		_lent.paint(finish)
+
+
+## Keeps [param finish] as the cartridge's colour, then goes back to the properties. Written down, it stays; when it
+## cannot be, the cartridge keeps it until the app closes, and the user is told.
+func _keep_colour(finish: ShellFinish) -> void:
+	if _holding() or _step != Step.COLOURING:
+		return
+	_lent.paint(finish)
+	var written := row.shells.keep(_game.id, finish)
+	Diagnostics.trace("properties", "%s: cartridge %s%s%s" % [_game.title, finish.colour,
+		" #" + finish.rgb.to_html(false) if finish.colour == ShellFinish.CUSTOM else "", " with flake" if finish.flake else ""])
+	if written:
+		Sounds.play(SoundEffects.Cue.SUCCESS)
+	else:
+		colour_failed.emit()
+	_colour_line.show_finish(finish, _gel)
+	_back_to_properties(_colours, _from_labels, _colour_line, false)
 
 
 ## Moves from one screen to the next as [param move] has it: [param leaving] goes, the 3D moves to

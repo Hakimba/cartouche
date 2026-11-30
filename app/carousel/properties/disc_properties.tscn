@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://carousel/properties/disc_properties.gd" id="1"]
 [ext_resource type="Script" path="res://carousel/properties/label_zone.gd" id="2"]
@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" path="res://studio/hint_row.tscn" id="hint_row"]
 [ext_resource type="Script" path="res://carousel/properties/focus_callout.gd" id="4"]
 [ext_resource type="PackedScene" path="res://carousel/properties/name_editor.tscn" id="5"]
+[ext_resource type="Script" path="res://carousel/properties/shell_line.gd" id="6"]
+[ext_resource type="Script" path="res://carousel/properties/shell_swatches.gd" id="7"]
 
 [node name="DiscProperties" type="Control"]
 layout_mode = 3
@@ -65,6 +67,13 @@ focus_neighbor_bottom = NodePath(".")
 theme_type_variation = &"NameButton"
 clip_text = true
 text_overrun_behavior = 3
+
+[node name="Colour" type="Button" parent="Properties"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+focus_neighbor_top = NodePath("../Name")
+script = ExtResource("6")
 
 [node name="Hints" parent="Properties" instance=ExtResource("hint_row")]
 
@@ -210,6 +219,59 @@ layout_mode = 2
 script = ExtResource("3")
 button = &"b"
 text = "Cancel"
+
+[node name="Colours" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Prompt" type="Label" parent="Colours"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 594.0
+offset_bottom = 634.0
+grow_horizontal = 2
+theme_type_variation = &"Prompt"
+text = "Choose the cartridge's colour"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Swatches" type="Control" parent="Colours"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 660.0
+offset_bottom = 780.0
+grow_horizontal = 2
+script = ExtResource("7")
+
+[node name="Hints" parent="Colours" instance=ExtResource("hint_row")]
+
+[node name="Keep" type="Control" parent="Colours/Hints"]
+layout_mode = 2
+script = ExtResource("3")
+text = "Choose"
+
+[node name="Flake" type="Control" parent="Colours/Hints"]
+layout_mode = 2
+script = ExtResource("3")
+button = &"x"
+text = "Metallic flake"
+
+[node name="Back" type="Control" parent="Colours/Hints"]
+layout_mode = 2
+script = ExtResource("3")
+button = &"b"
+text = "Back"
 
 [node name="Naming" parent="." instance=ExtResource("5")]
 unique_name_in_owner = true

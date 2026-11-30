@@ -8,6 +8,12 @@ extends Node3D
 ## ([method is_blank]); the other two say what was shown.
 enum LabelKind { NONE, BLANK, IMAGE }
 
+## The parts of a cartridge painted in its shell's colour ([method paint]), by name, each this much darker than the
+## paint: its grooves and seams show as they do on the plastic.
+const PAINTED: Dictionary[String, float] = {"Shell": 0.0, "Gloss": 0.08, "Grooves": ShellFinish.GROOVE_DARKER}
+## How many flakes a unit of a model's space holds: a unit of a medium's model is about 10 cm of the real one.
+const FLAKES_PER_UNIT := 200.0
+const _FLAKE := preload("res://carousel/models/flake.gdshader")
 ## A label texture shown whole (see [method show_label]).
 const WHOLE := Rect2(0.0, 0.0, 1.0, 1.0)
 const _LABEL_VIEW := preload("res://carousel/label_view.tscn")
@@ -35,6 +41,8 @@ var label_proportion := 1.0
 ## transform undone.
 var to_real_size := Transform3D.IDENTITY
 var dirty := true
+## How its shell is painted: the original unless [method paint] was told otherwise.
+var finish := ShellFinish.new()
 
 var _fade: ModelFade
 ## The size of its view while it holds a blank; it holds nothing otherwise.
@@ -50,6 +58,10 @@ var _ring := ProgressRing.new()
 var _demo_art: ShaderMaterial
 var _kind := LabelKind.NONE
 var _blur := 0.0
+## Each painted part of a cartridge with its own material, and the one it is painted with once given a colour; none for
+## a disc.
+var _stock: Dictionary[MeshInstance3D, Material] = {}
+var _paint: Dictionary[MeshInstance3D, ShaderMaterial] = {}
 
 
 func _init(model: PackedScene) -> void:
@@ -71,6 +83,11 @@ func _init(model: PackedScene) -> void:
 	# Where the title and the platform go is the medium's manifest's, or its shape's when built from one: round a
 	# disc's hub, for one.
 	var manifest := MediumManifest.of_scene(model)
+	if manifest.media == MediumManifest.CARTRIDGE:
+		for part in PAINTED:
+			var geometry := instance.get_node_or_null(part) as MeshInstance3D
+			if geometry and geometry.mesh:
+				_stock[geometry] = geometry.get_active_material(0)
 	var title := manifest.title_area
 	var platform := manifest.platform_area
 	if label.mesh is ShapedMesh:
@@ -120,6 +137,33 @@ func take_back() -> void:
 	if is_instance_valid(instance) and instance.get_parent() != self:
 		instance.reparent(self, false)
 		move_child(instance, 0)
+
+
+## Paints its cartridge's shell as [param shown] has it, its own material for the original; a disc keeps its own.
+func paint(shown: ShellFinish) -> void:
+	if _stock.is_empty() or shown.equals(finish):
+		return
+	finish = shown
+	dirty = true
+	for geometry: MeshInstance3D in _stock:
+		if shown.is_original():
+			_fade.repaint(geometry, _stock[geometry])
+			continue
+		if geometry not in _paint:
+			var material := ShaderMaterial.new()
+			material.shader = _FLAKE
+			material.set_shader_parameter(&"flake_cells", FLAKES_PER_UNIT)
+			_paint[geometry] = material
+		_fade.repaint(geometry, _paint[geometry])
+		var parameters := shown.parameters()
+		parameters[&"albedo"] = shown.paint().darkened(PAINTED[String(geometry.name)])
+		for parameter: StringName in parameters:
+			_fade.set_shader_value(geometry, parameter, parameters[parameter])
+
+
+## Whether its shell can be painted: a cartridge's.
+func is_paintable() -> bool:
+	return not _stock.is_empty()
 
 
 ## Shows no label, and lets go of what it showed: its picture, its view's.
