@@ -462,14 +462,17 @@
 			"games": {
 				"room": 0.55,
 				"sources": [
-					{"kind": "sun", "position": [-0.8225611470229912, 0.49997275222748633, 0.27096200183474745], "target": [0.8225611470229912, -0.49997275222748633, -0.27096200183474745], "energy": 1, "colour": [1, 1, 1], "range": 5, "angle": 45, "softness": 1, "shadow": false, "on": "chosen"},
-					{"kind": "sun", "position": [0.5893406663497252, 0.5803192634164769, 0.5620561640034024], "target": [-0.5893406663497252, -0.5803192634164769, -0.5620561640034024], "energy": 0.294, "colour": [1, 1, 1], "range": 5, "angle": 45, "softness": 1, "shadow": false, "on": "chosen"}
+					{"kind": "sun", "position": [-0.8656, 0.5, 0.0287], "target": [0.8656, -0.5, -0.0287], "energy": 0.846, "colour": [1, 1, 1], "range": 5, "angle": 45, "softness": 1, "shadow": false, "on": "chosen"},
+					{"kind": "lamp", "position": [2.0915, 0.25, -0.0446], "target": [0, 0, 0], "energy": 1.2, "colour": [1, 1, 1], "range": 8, "angle": 45, "softness": 1, "shadow": false, "on": "chosen"},
+					{"kind": "sun", "position": [-0.5395, 0.5803, 0.6101], "target": [0.5395, -0.5803, -0.6101], "energy": 0.15, "colour": [1, 1, 1], "range": 5, "angle": 45, "softness": 1, "shadow": false, "on": "chosen"}
 				]
 			},
 			"properties": {
 				"room": 0.55,
 				"sources": [
-					{"kind": "sun", "position": [0.008936810900894439, 0.7158989429583962, 0.6981467158713652], "target": [-0.008936810900894439, -0.7158989429583962, -0.6981467158713652], "energy": 0.938, "colour": [1, 1, 1], "range": 5, "angle": 45, "softness": 1, "shadow": false}
+					{"kind": "sun", "position": [-0.8656, 0.5, 0.0287], "target": [0.8656, -0.5, -0.0287], "energy": 0.846, "colour": [1, 1, 1], "range": 5, "angle": 45, "softness": 1, "shadow": false},
+					{"kind": "lamp", "position": [2.0915, 0.25, -0.0446], "target": [0, 0, 0], "energy": 1.2, "colour": [1, 1, 1], "range": 8, "angle": 45, "softness": 1, "shadow": false},
+					{"kind": "sun", "position": [-0.5395, 0.5803, 0.6101], "target": [0.5395, -0.5803, -0.6101], "energy": 0.15, "colour": [1, 1, 1], "range": 5, "angle": 45, "softness": 1, "shadow": false}
 				]
 			}
 		},
@@ -524,15 +527,15 @@
 			"games": {
 				"room": 0.55,
 				"sources": [
-					{"kind": "sun", "position": [-0.8590453694360294, 0.4999727522274869, -0.10985581587056566], "target": [0.8590453694360294, -0.4999727522274869, 0.10985581587056566], "energy": 1, "colour": [1, 1, 1], "range": 5, "angle": 45, "softness": 1, "shadow": false, "on": "chosen"},
-					{"kind": "sun", "position": [0.7776081849131633, 0.5803192634164777, 0.2419815349645766], "target": [-0.7776081849131633, -0.5803192634164777, -0.2419815349645766], "energy": 0.809, "colour": [1, 1, 1], "range": 5, "angle": 45, "softness": 1, "shadow": false, "on": "chosen"}
+					{"kind": "sun", "position": [-0.8590453694360294, 0.4999727522274869, -0.10985581587056566], "target": [0.8590453694360294, -0.4999727522274869, 0.10985581587056566], "energy": 0.535, "colour": [1, 1, 1], "range": 5, "angle": 45, "softness": 1, "shadow": false, "on": "chosen"},
+					{"kind": "sun", "position": [0.6896, 0.5803, 0.4332], "target": [-0.6896, -0.5803, -0.4332], "energy": 0.809, "colour": [1, 1, 1], "range": 5, "angle": 45, "softness": 1, "shadow": false, "on": "chosen"}
 				]
 			},
 			"properties": {
 				"room": 0.55,
 				"sources": [
-					{"kind": "sun", "position": [-0.8660232299523225, 0.49997275222748505, -0.005568861016459086], "target": [0.8660232299523225, -0.49997275222748505, 0.005568861016459086], "energy": 1, "colour": [1, 1, 1], "range": 5, "angle": 45, "softness": 1, "shadow": false},
-					{"kind": "sun", "position": [0.7325461593582472, 0.5803192634164812, 0.35581691488353134], "target": [-0.7325461593582472, -0.5803192634164812, -0.35581691488353134], "energy": 1.507, "colour": [1, 1, 1], "range": 5, "angle": 45, "softness": 1, "shadow": false}
+					{"kind": "sun", "position": [-0.8590453694360294, 0.4999727522274869, -0.10985581587056566], "target": [0.8590453694360294, -0.4999727522274869, 0.10985581587056566], "energy": 0.535, "colour": [1, 1, 1], "range": 5, "angle": 45, "softness": 1, "shadow": false},
+					{"kind": "sun", "position": [0.6896, 0.5803, 0.4332], "target": [-0.6896, -0.5803, -0.4332], "energy": 0.809, "colour": [1, 1, 1], "range": 5, "angle": 45, "softness": 1, "shadow": false}
 				]
 			}
 		},

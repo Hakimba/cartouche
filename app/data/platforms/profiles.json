@@ -51,7 +51,7 @@
     "minimumGameBytes": 262144,
     "screenScraperSystem": 14,
     "art": {"kind": "cartridge_front", "fronts": {
-      "n64_cart": {"proportion": 1.514, "label": {"left": 0.249, "top": 0.089, "width": 0.503, "height": 0.841}}
+      "n64_cart": {"proportion": 1.517, "label": {"left": 0.257, "top": 0.077, "width": 0.485, "height": 0.847}}
     }},
     "players": {"n64.org.mupen64plusae.v3.fzurita": {"name": "n64 - Mupen64Plus FZ"}, "n64.org.mupen64plusae.v3.alpha": {"name": "n64 - Mupen64Plus AE (alpha)"}, "n64.org.mupen64plusae.v3.fzurita.pro": {"name": "n64 - Mupen64Plus FZ Pro"}, "n64.paulscode.android.mupen64plusae": {"name": "n64 - Mupen64Plus AE"}}
   },

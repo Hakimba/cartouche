@@ -52,7 +52,8 @@ func _init(medium: String) -> void:
 	var position: Array = pose["position"]
 	chosen = Transform3D(Basis.from_euler(_vector(angles) * PI / 180.0).scaled(Vector3.ONE * size), _vector(position))
 	side = Vector2(1.25, 0.02) if cart else Vector2(0.96, -0.25)
-	side_size = 0.66 if cart else 0.56
+	# Neighbours are a share of the chosen one: a medium posed smaller stands smaller beside it too.
+	side_size = (0.7765 if cart else 0.7179) * size
 
 
 static func _vector(xyz: Array) -> Vector3:

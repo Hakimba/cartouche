@@ -13,6 +13,14 @@ follows [Keep a Changelog](https://keepachangelog.com).
 - A console with no games yet says so on its games screen, and shows the way to your RomM server's games for it when
   the server has some.
 
+### Changed
+
+- The Nintendo 64 cartridge is a model true to the real Game Pak, made by Devin Sidell. Cartridges sit a little lower on
+  the shelf, and Game Boy and Game Boy Color cartridges are smaller, beside their neighbours too.
+- Choosing a game's label image: "My own image" now stands first, apart on the left, always in sight. When a game has
+  more images than the screen holds, the row says so: the card cut by the edge pales under an arrow you can tap, and
+  the title counts where you are ("3 / 12").
+
 ### Fixed
 
 - A disc now shows the label of its own region: a European game no longer gets another country's disc that a source

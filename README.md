@@ -166,6 +166,11 @@ The game boxes of the server shelf are adapted from these downloads (CC-BY-4.0, 
 - This work is based on "GAMEBOY TETRIS BOX" (https://sketchfab.com/3d-models/gameboy-tetris-box-067a53c4821047888aea55eadbafb3df) by Frank Rennau (https://sketchfab.com/rennau) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 - This work is based on "SNES SUPER MARIO WORLD BOX" (https://sketchfab.com/3d-models/snes-super-mario-world-box-18c44fb2ca494e95b62739da0c8d2a6d) by Frank Rennau (https://sketchfab.com/rennau) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 
+The Nintendo 64 Game Pak (`app/carousel/media/n64_cart/`) is the model of
+[Devin Sidell](https://www.coroflot.com/devinsidell), bundled and distributed with Cartouche under the free,
+non-exclusive licence its author granted (`app/carousel/media/n64_cart/LICENSE.txt`); only the game's label, the
+back's printing and the contacts are added to it.
+
 ### Console logos
 
 The consoles' logos (`app/studio/logos/`) are the official ones, taken from Wikimedia Commons, where they are in the
@@ -193,3 +198,6 @@ public domain as too simple for copyright; they remain trademarks of their owner
 ## License
 
 Cartouche is free software under the [GNU GPL v3 or later](LICENSE).
+
+The Nintendo 64 Game Pak's meshes (`app/carousel/media/n64_cart/`) are not under the GPL: they are distributed with
+Cartouche by permission of their author (see that folder's `LICENSE.txt`) and are not to be reused apart from it.

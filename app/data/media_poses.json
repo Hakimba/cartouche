@@ -17,7 +17,7 @@
     "famicom_cart": {
       "position": [
         0.046,
-        0.257,
+        0.177,
         -0.03
       ],
       "rotation": [
@@ -30,7 +30,7 @@
     "gb_cart": {
       "position": [
         0.028,
-        0.243,
+        0.163,
         -0.015
       ],
       "rotation": [
@@ -38,12 +38,12 @@
         18.5,
         0
       ],
-      "scale": 0.85
+      "scale": 0.7
     },
     "gba_cart": {
       "position": [
         0.028,
-        0.243,
+        0.163,
         -0.015
       ],
       "rotation": [
@@ -56,7 +56,7 @@
     "gbc_cart": {
       "position": [
         0.028,
-        0.243,
+        0.163,
         -0.015
       ],
       "rotation": [
@@ -64,7 +64,7 @@
         18.5,
         0
       ],
-      "scale": 0.85
+      "scale": 0.7
     },
     "gc_mini_dvd": {
       "position": [
@@ -82,7 +82,7 @@
     "genesis_cart": {
       "position": [
         0.028,
-        0.319,
+        0.239,
         -0.042
       ],
       "rotation": [
@@ -95,7 +95,7 @@
     "master_cart": {
       "position": [
         0.028,
-        0.319,
+        0.239,
         -0.042
       ],
       "rotation": [
@@ -108,7 +108,7 @@
     "n64_cart": {
       "position": [
         0.028,
-        0.319,
+        0.239,
         -0.042
       ],
       "rotation": [
@@ -121,7 +121,7 @@
     "nes_cart": {
       "position": [
         0.046,
-        0.257,
+        0.177,
         -0.03
       ],
       "rotation": [
@@ -160,7 +160,7 @@
     "sfc_cart": {
       "position": [
         0.028,
-        0.319,
+        0.239,
         -0.042
       ],
       "rotation": [
@@ -173,7 +173,7 @@
     "snes_pal_cart": {
       "position": [
         0.028,
-        0.319,
+        0.239,
         -0.042
       ],
       "rotation": [
@@ -186,7 +186,7 @@
     "snes_us_cart": {
       "position": [
         0.028,
-        0.319,
+        0.239,
         -0.042
       ],
       "rotation": [

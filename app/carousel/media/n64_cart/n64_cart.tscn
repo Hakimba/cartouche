@@ -6,7 +6,6 @@
 [ext_resource type="Texture2D" path="res://carousel/media/n64_cart/n64_cart_oval.svg" id="6"]
 [ext_resource type="ArrayMesh" path="res://carousel/media/n64_cart/n64_cart_label.res" id="label_mesh"]
 [ext_resource type="ArrayMesh" path="res://carousel/media/n64_cart/n64_cart_shell.res" id="shell_mesh"]
-[ext_resource type="ArrayMesh" path="res://carousel/media/n64_cart/n64_cart_grooves.res" id="grooves_mesh"]
 [ext_resource type="ArrayMesh" path="res://carousel/media/n64_cart/n64_cart_screws.res" id="screws_mesh"]
 [ext_resource type="ArrayMesh" path="res://carousel/media/n64_cart/n64_cart_sticker.res" id="sticker_mesh"]
 [ext_resource type="ArrayMesh" path="res://carousel/media/n64_cart/n64_cart_lettering.res" id="lettering_mesh"]
@@ -20,11 +19,6 @@ shader_parameter/varnish = 0.35
 [sub_resource type="ShaderMaterial" id="shell_material"]
 shader = ExtResource("4")
 shader_parameter/albedo = Color(0.655, 0.659, 0.667, 1)
-shader_parameter/roughness = 0.62
-
-[sub_resource type="ShaderMaterial" id="grooves_material"]
-shader = ExtResource("4")
-shader_parameter/albedo = Color(0.46, 0.462, 0.468, 1)
 shader_parameter/roughness = 0.62
 
 [sub_resource type="ShaderMaterial" id="screws_material"]
@@ -63,10 +57,6 @@ surface_material_override/0 = SubResource("label_material")
 [node name="Shell" type="MeshInstance3D" parent="."]
 mesh = ExtResource("shell_mesh")
 surface_material_override/0 = SubResource("shell_material")
-
-[node name="Grooves" type="MeshInstance3D" parent="."]
-mesh = ExtResource("grooves_mesh")
-surface_material_override/0 = SubResource("grooves_material")
 
 [node name="Screws" type="MeshInstance3D" parent="."]
 mesh = ExtResource("screws_mesh")

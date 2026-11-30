@@ -1,0 +1,8 @@
+Nintendo 64 Game Pak, 3D model by Devin Sidell (https://www.coroflot.com/devinsidell).
+
+Licence granted by its author to Cartouche, 2026-11-30: a free, non-exclusive licence to bundle and distribute the
+model within the software, in exchange for a prominent attribution in the app's About or credits screen and in the
+GitHub README, with a link back to the author's Coroflot portfolio.
+
+The model's CAD was tessellated as it is; the game's label, the back's sticker and lettering, and the board's contacts
+are drawn over it by Cartouche.
