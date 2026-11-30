@@ -49,6 +49,7 @@ Each state is one value with one owner. Read it there; never keep a copy or a fl
 | Which library is shown | `Shown` in `LibraryService.kt`: `Users` or `Demo` | `Demo` is the made-up library of `--demo-games`; its art is never looked for |
 | A scraping run | `Scraping` (core), changed only by its operations | Each request taken is an `UnderWay`, with what it waits again as if it stops |
 | Settings, selection, new games, what art remembers | one `StateFile` each | Read once, written only when changed |
+| Each cartridge's colour | `ShellColours`, held by `ShelfRow.shells` | Kept on the Godot side in `user://cartridge-colours.json`, read once, written whole |
 | What may cross to Godot | `Wired`: the types of `Sent.kt`, and `Failed` | Only a `Wired` can be an answer's payload (INV-23) |
 | The carousel's screen and who holds the presses | `Carousel.Screen` and `Carousel.Holder` in `carousel.gd` | `CarouselState`, pure, answers from them: `takes` (what the carousel takes now), `front`, `follows` (which screen may follow), `command` (what a press means, its rules tried in order) |
 | What is under way on the carousel | the part that owns it (a launch, a toss, the ribbon, a glide) | Read once a frame into the flags of `CarouselState.busy` |
@@ -127,7 +128,7 @@ The main scene is `app/carousel/carousel.tscn`. Three autoloads start before it:
 | `app/carousel/launch/` | `GameLaunch`: a launch from A to the carousel shown again (INV-21). `Insertion`: the motion of a medium into a console without its own animation |
 | `app/carousel/search/` | `GameSearch` (the ribbon), `SearchModel`, `title_marks.gd` |
 | `app/carousel/new_games/` | `NewGames` re-reads every console's folder as the app comes to the screen and shows a changed library once the carousel is free; `RailBadge` and `NewGameDots` mark the new games |
-| `app/carousel/properties/` | `DiscProperties`: a game's label (the images on offer, a picture of the user's own and its framing) and name |
+| `app/carousel/properties/` | `DiscProperties`: a game's label (the images on offer, a picture of the user's own and its framing), name and, for a cartridge, colour (`ShellSwatches`, kept by `ShellColours`, painted with `flake.gdshader`) |
 | `app/studio/` | The shared look: [Studio](#studio) |
 | `app/dev/` | `Diagnostics`, `CarouselBench`, `FrameShots`, `StartTrace`, `DevSounds`, and the [debug bridge](debug-bridge.md), left out of release exports by `app/addons/cartouche_dev/` |
 | `app/addons/cartouche_android/` | Adds the plugin's AARs to Android exports; versions are declared once, in `kotlin/gradle/libs.versions.toml` |

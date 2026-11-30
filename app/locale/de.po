@@ -488,3 +488,57 @@ msgstr "Die Spiele stehen in einer geraden Reihe statt im Bogen"
 
 msgid "Your library could not be read. Add your consoles again."
 msgstr "Deine Bibliothek konnte nicht gelesen werden. Füge deine Konsolen erneut hinzu."
+
+msgid "Cartridge colour"
+msgstr "Modulfarbe"
+
+msgid "Choose the cartridge's colour"
+msgstr "Farbe des Moduls auswählen"
+
+msgid "Metallic flake"
+msgstr "Metallic-Flakes"
+
+msgid "This colour could not be saved."
+msgstr "Diese Farbe konnte nicht gespeichert werden."
+
+msgid "Original"
+msgstr "Original"
+
+msgid "Gold"
+msgstr "Gold"
+
+msgid "Silver"
+msgstr "Silber"
+
+msgid "Black"
+msgstr "Schwarz"
+
+msgid "White"
+msgstr "Weiß"
+
+msgid "Red"
+msgstr "Rot"
+
+msgid "Orange"
+msgstr "Orange"
+
+msgid "Yellow"
+msgstr "Gelb"
+
+msgid "Green"
+msgstr "Grün"
+
+msgid "Turquoise"
+msgstr "Türkis"
+
+msgid "Blue"
+msgstr "Blau"
+
+msgid "Purple"
+msgstr "Lila"
+
+msgid "Pink"
+msgstr "Pink"
+
+msgid "Custom"
+msgstr "Eigene"

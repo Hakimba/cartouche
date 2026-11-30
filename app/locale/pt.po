@@ -488,3 +488,57 @@ msgstr "Os jogos ficam em linha reta em vez de em arco"
 
 msgid "Your library could not be read. Add your consoles again."
 msgstr "Não foi possível ler a sua biblioteca. Adicione de novo as suas consolas."
+
+msgid "Cartridge colour"
+msgstr "Cor do cartucho"
+
+msgid "Choose the cartridge's colour"
+msgstr "Escolhe a cor do cartucho"
+
+msgid "Metallic flake"
+msgstr "Purpurina metalizada"
+
+msgid "This colour could not be saved."
+msgstr "Não foi possível guardar esta cor."
+
+msgid "Original"
+msgstr "Original"
+
+msgid "Gold"
+msgstr "Dourado"
+
+msgid "Silver"
+msgstr "Prateado"
+
+msgid "Black"
+msgstr "Preto"
+
+msgid "White"
+msgstr "Branco"
+
+msgid "Red"
+msgstr "Vermelho"
+
+msgid "Orange"
+msgstr "Laranja"
+
+msgid "Yellow"
+msgstr "Amarelo"
+
+msgid "Green"
+msgstr "Verde"
+
+msgid "Turquoise"
+msgstr "Turquesa"
+
+msgid "Blue"
+msgstr "Azul"
+
+msgid "Purple"
+msgstr "Roxo"
+
+msgid "Pink"
+msgstr "Rosa"
+
+msgid "Custom"
+msgstr "Personalizado"

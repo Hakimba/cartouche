@@ -264,6 +264,7 @@ func _ready() -> void:
 	_consoles.pose.turn = _appearance.pose.turn
 	_consoles.pose.sway_period_s = _appearance.pose.sway_period_s
 	_row.label_images = _art
+	_row.shells = ShellColours.new(ShellColours.FILE)
 	_properties.android = android
 	_properties.light = %Light
 	_properties.rename_failed.connect(func() -> void:
@@ -274,6 +275,8 @@ func _ready() -> void:
 	_properties.closed.connect(_go.bind(Screen.GAMES))
 	_properties.choice_failed.connect(func() -> void:
 		_show_message(tr("This image could not be kept.")))
+	_properties.colour_failed.connect(func() -> void:
+		_show_message(tr("This colour could not be saved.")))
 	_properties.name_kept.connect(func() -> void:
 		if _row.has_games():
 			_show_title())
