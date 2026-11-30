@@ -17,6 +17,8 @@ var _held := 0
 var _repeat := CarouselLayout.Repeat.new()
 var _stick := Vector2.ZERO
 var _turn := StickTurn.new()
+## Whether the row was stood somewhere ([method _still_at]) since its last move.
+var _stood := false
 
 
 ## Shows the games at [param positions] of [param shelf] (the whole shelf searched, in its order), on the
@@ -108,7 +110,11 @@ func _move(delta: float) -> void:
 	if _held != 0 and _repeat.due(delta):
 		step(_held)
 	_spring.target = _position
-	_spring.step(delta)
+	# Stood since its last move, the row is drawn there first: this frame's time passed before it stood, and a slide
+	# moved by it would first show a third of its way in, where a row at rest on the game before stands.
+	if not _stood:
+		_spring.step(delta)
+	_stood = false
 	_scroll = _spring.position
 
 
@@ -116,6 +122,7 @@ func _move(delta: float) -> void:
 func _still_at(at: float) -> void:
 	_scroll = at
 	_spring = Motion.Spring.new(at)
+	_stood = true
 
 
 ## [param at] as the row counts it: any whole number round the ring, the first or the second of two games

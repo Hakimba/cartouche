@@ -7,6 +7,13 @@ follows [Keep a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Press R3 on a game to bring it close and read its label: hold L1 or R1 (or pinch) to zoom, move over it with the
+  left stick, flick the right stick to see its back, B to put it back.
+- Your RomM server in Cartouche. Pair it from the settings with its address and a code (or the QR code): its consoles
+  show above yours, to add in one press, and each console's games still on the server stand as real boxes on a shelf
+  above its games (R1 + up). Download a game, three at a time, then put it in your games: the box opens as the real
+  one and its disc or cartridge drops into the row. Turn a box with the right stick, bring it close with R3 to read
+  it, choose several with X, filter the shelf. A failed download says why.
 - L2 and R2 go straight from one console's games to the next one's, without going back to the consoles: on
   the games screen and on the shelf of your RomM server's games. They stand on each side of the console's logo, each
   with the logo of the console it leads to, and the new console's games glide in with their pictures already there.

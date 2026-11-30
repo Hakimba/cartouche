@@ -41,6 +41,30 @@ func test_two_games_stand_side_by_side_and_neither_jumps_across_the_screen_as_th
 			assert_float(row._placed[0].transform.origin.x).is_less(row._placed[1].transform.origin.x)
 
 
+func test_a_row_sliding_in_is_drawn_at_the_start_of_its_slide_before_it_moves() -> void:
+	var row := _row(9, 4)
+	row.show_games(Fixtures.games(9), 4, 1.5)
+	# The frame of the press: its time, a whole step of the spring after a rest, passed before the row was shown.
+	row._process(Motion.MAX_STEP_S)
+	assert_float(row._scroll).is_equal(2.5)
+	row._process(Fixtures.FRAME_S)
+	assert_float(row._scroll).is_greater(2.5)
+
+
+func test_a_game_alone_slides_in_from_its_side_and_never_jumps_across_the_screen() -> void:
+	for slide: float in [1.5, -1.5, 0.6]:
+		var row := _row(1, 0)
+		var rest := row._placed[0].transform.origin.x
+		row.show_games(Fixtures.games(1), 0, slide)
+		assert_float(signf(row._placed[0].transform.origin.x - rest)).is_equal(signf(slide))
+		for frame in 90:
+			var stood := row._placed[0].transform.origin.x
+			row._process(Fixtures.FRAME_S)
+			# A place apart is about one unit: round a ring of one, it would leave by a side and come back by the other.
+			assert_float(absf(row._placed[0].transform.origin.x - stood)).is_less(0.5)
+		assert_float(row._placed[0].transform.origin.x).is_equal_approx(rest, 0.001)
+
+
 func test_however_the_row_moves_each_game_in_view_has_a_place_of_its_own_at_its_offset() -> void:
 	var random := Fixtures.cases(8)
 	for i in 100:

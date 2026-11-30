@@ -10,9 +10,10 @@ const Take := CarouselState.Take
 const Fact := CarouselState.Fact
 const Command := CarouselState.Command
 const WHOLE: Array[Screen] = [Screen.CONSOLES, Screen.GAMES]
-## The screens whose presses the carousel reads: its two, the shelf of boxes above the games and its box brought close,
-## and the server's consoles above the ring.
-const PRESSED: Array[Screen] = [Screen.CONSOLES, Screen.GAMES, Screen.SHELF, Screen.CLOSE_UP, Screen.SERVER]
+## The screens whose presses the carousel reads: its two, the game brought close, the shelf of boxes above the games
+## and its box brought close, and the server's consoles above the ring.
+const PRESSED: Array[Screen] = [Screen.CONSOLES, Screen.GAMES, Screen.GAME_CLOSE_UP, Screen.SHELF, Screen.CLOSE_UP,
+	Screen.SERVER]
 ## The holders under which the carousel shows.
 const SHOWN: Array[Holder] = [Holder.CAROUSEL]
 const ACTIONS: Array[StringName] = [&"ui_accept", &"screen_back", &"open_properties", &"open_settings", &"ui_up",
@@ -39,7 +40,8 @@ func test_the_carousel_takes_what_each_rule_says_on_every_screen_under_every_hol
 				var shown := holder in SHOWN
 				var expected: Dictionary[Take, bool] = {
 					Take.PRESS: holding and screen in PRESSED and not moving,
-					Take.FINGER: holding and (screen in WHOLE or screen in [Screen.PROPERTIES, Screen.SHELF, Screen.CLOSE_UP])
+					Take.FINGER: holding and (screen in WHOLE
+							or screen in [Screen.PROPERTIES, Screen.SHELF, Screen.CLOSE_UP, Screen.GAME_CLOSE_UP])
 						and not (moving or searching),
 					Take.LIBRARY: holding and screen in WHOLE
 						and not (flying or searching or row_gliding or consoles_gliding or climbing or putting_in),
@@ -95,7 +97,7 @@ func test_the_consoles_stand_in_front_on_their_screen_and_their_edit_and_the_gam
 		assert_bool(CarouselState.front(screen) == Front.CONSOLES).override_failure_message(named) \
 			.is_equal(screen in [Screen.CONSOLES, Screen.CONSOLE_EDIT])
 		assert_bool(CarouselState.front(screen) == Front.GAMES).override_failure_message(named) \
-			.is_equal(screen in [Screen.GAMES, Screen.PROPERTIES, Screen.SHELF, Screen.CLOSE_UP])
+			.is_equal(screen in [Screen.GAMES, Screen.PROPERTIES, Screen.SHELF, Screen.CLOSE_UP, Screen.GAME_CLOSE_UP])
 
 
 func test_every_screen_leads_somewhere_is_reached_from_the_consoles_and_a_move_between_the_two_has_one_end() -> void:
@@ -112,11 +114,13 @@ func test_every_screen_leads_somewhere_is_reached_from_the_consoles_and_a_move_b
 		assert_array(_after(screen)).override_failure_message("%s leads nowhere" % Screen.keys()[screen]).is_not_empty()
 		assert_bool(CarouselState.follows(screen, screen)).is_false()
 	assert_array(_after(Screen.CONSOLES)).is_equal([Screen.ENTERING, Screen.CONSOLE_EDIT, Screen.ORDER, Screen.SERVER])
-	assert_array(_after(Screen.GAMES)).is_equal([Screen.CONSOLES, Screen.LEAVING, Screen.PROPERTIES, Screen.SHELF])
+	assert_array(_after(Screen.GAMES)).is_equal([Screen.CONSOLES, Screen.LEAVING, Screen.PROPERTIES, Screen.SHELF,
+		Screen.GAME_CLOSE_UP])
 	assert_array(_after(Screen.ENTERING)).is_equal([Screen.GAMES])
 	assert_array(_after(Screen.LEAVING)).is_equal([Screen.CONSOLES])
 	assert_array(_after(Screen.SHELF)).is_equal([Screen.GAMES, Screen.CLOSE_UP])
-	for back: Screen in [Screen.PROPERTIES, Screen.CONSOLE_EDIT, Screen.ORDER, Screen.SERVER, Screen.CLOSE_UP]:
+	for back: Screen in [Screen.PROPERTIES, Screen.CONSOLE_EDIT, Screen.ORDER, Screen.SERVER, Screen.CLOSE_UP,
+			Screen.GAME_CLOSE_UP]:
 		assert_int(_after(back).size()).is_equal(1)
 		var came_from: Screen = _after(back)[0]
 		assert_bool(CarouselState.follows(came_from, back)).is_true()
@@ -235,6 +239,16 @@ func test_each_button_means_what_its_screen_says_and_the_first_rule_that_matches
 		[Screen.CLOSE_UP, &"open_properties", true, games, Command.NONE],
 		[Screen.CLOSE_UP, &"ui_down", true, games | Fact.SHELF_HELD, Command.NONE],
 		[Screen.CLOSE_UP, &"box_close_up", true, games, Command.NONE],
+		# R3 brings the game in the middle close too; there, B alone sends it back.
+		[Screen.GAMES, &"box_close_up", true, games, Command.CLOSE_UP],
+		[Screen.GAMES, &"box_close_up", true, empty, Command.NONE],
+		[Screen.GAMES, &"box_close_up", true, games | Fact.RIBBON_OPEN, Command.TO_SEARCH],
+		[Screen.GAME_CLOSE_UP, &"screen_back", true, games | Fact.FILTERED, Command.LEAVE_CLOSE_UP],
+		[Screen.GAME_CLOSE_UP, &"ui_accept", true, games, Command.NONE],
+		[Screen.GAME_CLOSE_UP, &"carousel_right", true, games | held, Command.NONE],
+		[Screen.GAME_CLOSE_UP, &"open_properties", true, games, Command.NONE],
+		[Screen.GAME_CLOSE_UP, &"box_close_up", true, games, Command.NONE],
+		[Screen.GAME_CLOSE_UP, &"console_next", true, several | Fact.SWITCHED, Command.NONE],
 		# R1 held then up climbs from the ring to the server's consoles, never opening the "+" ball; there, A acts on
 		# the console in the middle, left and right step, B or R1 + down come back down.
 		[Screen.CONSOLES, &"ui_up", true, games | Fact.SHELF_HELD | Fact.UP_HELD, Command.OPEN_SERVER],

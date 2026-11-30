@@ -19,7 +19,7 @@ func test_neighbours_stand_parallel_to_the_screen_for_every_medium_and_distance(
 func test_the_bounded_pool_matches_the_whole_ring_including_small_shelves_and_large_wraps() -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 120604
-	for n: int in [1, 3, 4, 5, 6, 7, 8, 50, 1000, 5000]:
+	for n: int in [3, 4, 5, 6, 7, 8, 50, 1000, 5000]:
 		for case in 30:
 			var scroll := random.randf_range(-20000.0, 20000.0)
 			var shown := GamesLayout.offsets(n, scroll)

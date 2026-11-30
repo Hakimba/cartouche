@@ -122,6 +122,9 @@ static func _read_carousel(carousel: Carousel, seen: ScreenModel.Seen) -> void:
 		Carousel.Screen.CLOSE_UP:
 			seen.at = ScreenModel.At.CLOSE_UP
 			moving = moving or carousel._close_up.is_moving()
+		Carousel.Screen.GAME_CLOSE_UP:
+			seen.at = ScreenModel.At.GAME_CLOSE_UP
+			moving = moving or carousel._game_close_up.is_moving()
 		Carousel.Screen.SERVER:
 			seen.at = ScreenModel.At.SERVER
 			moving = moving or carousel._ring_climb.is_moving() or carousel._loot.is_playing()

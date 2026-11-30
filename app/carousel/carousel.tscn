@@ -383,6 +383,12 @@ script = ExtResource("20")
 button = &"↑"
 text = "Random"
 
+[node name="GameCloseUpHint" type="Control" parent="GamesHints"]
+layout_mode = 2
+script = ExtResource("20")
+button = &"r3"
+text = "Close-up"
+
 [node name="Switches" type="Control" parent="."]
 unique_name_in_owner = true
 visible = false

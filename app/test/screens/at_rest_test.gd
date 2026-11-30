@@ -153,6 +153,24 @@ func test_the_shelf_of_boxes_at_rest_draws_nothing_with_a_new_game_s_dot_on_its_
 	assert_bool(carousel._box_dots._drawn.is_empty()).is_false()
 
 
+func test_a_game_brought_close_and_zoomed_at_rest_draws_nothing_nor_once_back_in_its_row() -> void:
+	var carousel := await _carousel()
+	await Fixtures.joypad(self, JOY_BUTTON_A)
+	await _on(carousel, Carousel.Screen.GAMES)
+	for frame in 60:
+		await await_idle_frame()
+	await Fixtures.joypad(self, JOY_BUTTON_RIGHT_STICK)
+	await _on(carousel, Carousel.Screen.GAME_CLOSE_UP)
+	Input.action_press(&"label_zoom_in")
+	for frame in 20:
+		await await_idle_frame()
+	Input.action_release(&"label_zoom_in")
+	await _assert_still_draws_nothing(carousel)
+	await Fixtures.joypad(self, JOY_BUTTON_B)
+	await _on(carousel, Carousel.Screen.GAMES)
+	await _assert_still_draws_nothing(carousel)
+
+
 func test_a_box_brought_close_and_zoomed_at_rest_draws_nothing_nor_once_back_on_the_shelf() -> void:
 	var carousel := await Fixtures.on_shelf(self, _device())
 	for frame in 60:

@@ -11,8 +11,8 @@ extends RefCounted
 enum Front { CONSOLES, GAMES, MOVING, RING, SERVER }
 ## What is under way, each told by the part that owns it. Several can be at once (a row still gliding under a
 ## launch): flags, added up. Climbing is the way between the games and the shelf of their boxes, up or down; putting
-## in, a game of the shelf going to the games ([BoxPutIn]); bringing close, the middle box of the shelf on its way to
-## its close-up or back ([BoxCloseUp]).
+## in, a game of the shelf going to the games ([BoxPutIn]); bringing close, the middle box of the shelf or the selected
+## game on its way to its close-up or back ([BoxCloseUp], [GameCloseUp]).
 enum Busy {
 	LAUNCHING = 1, TOSSING = 2, SEARCHING = 4, ROW_GLIDING = 8, CONSOLES_GLIDING = 16, CLIMBING = 32, PUTTING_IN = 64,
 	BRINGING_CLOSE = 128,
@@ -51,6 +51,7 @@ const _FRONT: Dictionary[Carousel.Screen, Front] = {
 	Carousel.Screen.SHELF: Front.GAMES,
 	Carousel.Screen.SERVER: Front.SERVER,
 	Carousel.Screen.CLOSE_UP: Front.GAMES,
+	Carousel.Screen.GAME_CLOSE_UP: Front.GAMES,
 }
 ## Per screen, what the carousel takes itself. Elsewhere the properties (but for the finger turning the game), the edit
 ## form or the ring read the presses, or the animation into or out of a console plays. A library read again waits for
@@ -66,6 +67,7 @@ const _TAKES: Dictionary[Carousel.Screen, int] = {
 	Carousel.Screen.SHELF: Take.PRESS | Take.FINGER | Take.REST,
 	Carousel.Screen.SERVER: Take.PRESS | Take.REST,
 	Carousel.Screen.CLOSE_UP: Take.PRESS | Take.FINGER | Take.REST,
+	Carousel.Screen.GAME_CLOSE_UP: Take.PRESS | Take.FINGER | Take.REST,
 }
 ## What is taken whoever holds the presses, and what also is while the carousel holds them.
 const _WHOEVER := Take.SHELF | Take.REST
@@ -93,7 +95,8 @@ const _NEXT: Dictionary[Carousel.Screen, Array] = {
 	Carousel.Screen.CONSOLES: [Carousel.Screen.ENTERING, Carousel.Screen.CONSOLE_EDIT, Carousel.Screen.ORDER,
 		Carousel.Screen.SERVER],
 	Carousel.Screen.ENTERING: [Carousel.Screen.GAMES],
-	Carousel.Screen.GAMES: [Carousel.Screen.LEAVING, Carousel.Screen.PROPERTIES, Carousel.Screen.CONSOLES, Carousel.Screen.SHELF],
+	Carousel.Screen.GAMES: [Carousel.Screen.LEAVING, Carousel.Screen.PROPERTIES, Carousel.Screen.CONSOLES, Carousel.Screen.SHELF,
+		Carousel.Screen.GAME_CLOSE_UP],
 	Carousel.Screen.LEAVING: [Carousel.Screen.CONSOLES],
 	Carousel.Screen.PROPERTIES: [Carousel.Screen.GAMES],
 	Carousel.Screen.CONSOLE_EDIT: [Carousel.Screen.CONSOLES],
@@ -101,12 +104,13 @@ const _NEXT: Dictionary[Carousel.Screen, Array] = {
 	Carousel.Screen.SHELF: [Carousel.Screen.GAMES, Carousel.Screen.CLOSE_UP],
 	Carousel.Screen.SERVER: [Carousel.Screen.CONSOLES],
 	Carousel.Screen.CLOSE_UP: [Carousel.Screen.SHELF],
+	Carousel.Screen.GAME_CLOSE_UP: [Carousel.Screen.GAMES],
 }
 
 
 ## What is under way, as flags of [enum Busy]: a launch, a toss, the search ribbon open, the games row gliding, the
 ## consoles gliding, the way to or from the shelf of boxes or the server's consoles, a game of the shelf being put in,
-## the middle box on its way to its close-up or back.
+## the middle box or the selected game on its way to its close-up or back.
 static func busy(launching: bool, tossing: bool, searching: bool, row_gliding: bool, consoles_gliding: bool,
 		climbing: bool, putting_in: bool, bringing_close: bool) -> int:
 	return int(launching) * Busy.LAUNCHING | int(tossing) * Busy.TOSSING | int(searching) * Busy.SEARCHING \
@@ -171,8 +175,8 @@ static func command(screen: Carousel.Screen, taken: int, known: int, event: Inpu
 		return _on_shelf(known, event)
 	if screen == Carousel.Screen.SERVER:
 		return _on_server(known, event)
-	# In close-up, B alone acts: the box goes back to its place.
-	if screen == Carousel.Screen.CLOSE_UP and event.is_action_pressed(&"screen_back"):
+	# In close-up, B alone acts: the box or the game goes back to its place.
+	if screen in [Carousel.Screen.CLOSE_UP, Carousel.Screen.GAME_CLOSE_UP] and event.is_action_pressed(&"screen_back"):
 		return Command.LEAVE_CLOSE_UP
 	return Command.NONE
 
@@ -220,6 +224,8 @@ static func _on_games(known: int, event: InputEvent) -> Command:
 		return Command.CLEAR_FILTER if (known & Fact.FILTERED) != 0 else Command.LEAVE
 	if event.is_action_pressed(&"open_properties"):
 		return Command.PROPERTIES
+	if event.is_action_pressed(&"box_close_up"):
+		return Command.CLOSE_UP
 	return Command.NONE
 
 

@@ -137,11 +137,12 @@ func keep_models(models: Array[PackedScene]) -> void:
 
 
 ## Shows [param games] (in shelf order) from index [param selected], each on the model of its medium
-## in [param models] (by [member AndroidServices.Game.medium]), with labels of [param look]. Every
+## in [param models] (by [member AndroidServices.Game.medium]), with labels of [param look]; sliding in from
+## [param slide] places before it when given ([method show_games]). Every
 ## place's model of each of them is made now, if not yet, rather than as a game of it comes into
 ## view: making one takes about 2 ms on a handheld, its first one 10 to 30 ms.
 func show_shelf(games: Array[AndroidServices.Game], selected: int, models: Dictionary[String, PackedScene],
-		look: LabelLook) -> void:
+		look: LabelLook, slide := 0.0) -> void:
 	_models = models
 	_look = look
 	for place in _places:
@@ -152,20 +153,20 @@ func show_shelf(games: Array[AndroidServices.Game], selected: int, models: Dicti
 	_placed.clear()
 	_downloads.clear()
 	set_process(true)
-	show_games(games, selected)
+	show_games(games, selected, slide)
 
 
 ## Shows [param games] instead, at least one, on the same models: the shelf's games found by a
-## search, or all of them again, from index [param selected]. A game still in view keeps its place
-## and its label.
-func show_games(games: Array[AndroidServices.Game], selected: int) -> void:
+## search, or all of them again, from index [param selected], sliding in from [param slide] places before it as
+## [method jump] does. A game still in view keeps its place and its label.
+func show_games(games: Array[AndroidServices.Game], selected: int, slide := 0.0) -> void:
 	var kept: Dictionary[String, ShelfPlace] = {}
 	for game: int in _placed:
 		kept[_games[game].id] = _placed[game]
 	_games = games
 	_reads_left.clear()
 	_position = selected
-	_still_at(selected)
+	_still_at(selected - slide)
 	_turn = StickTurn.new()
 	_held = 0
 	_placed.clear()
@@ -177,6 +178,8 @@ func show_games(games: Array[AndroidServices.Game], selected: int) -> void:
 	_unlabelled = _unlabelled.filter(func(place: ShelfPlace) -> bool: return game_at(place) >= 0)
 	_draw_pick()
 	arrange()
+	if slide != 0.0 and not _games.is_empty():
+		_jumped()
 
 
 func show_found(shelf: Array, positions: PackedInt32Array, selected: int) -> void:

@@ -102,6 +102,8 @@ func _drag(screen: Carousel.Screen) -> void:
 	if screen in [Carousel.Screen.SHELF, Carousel.Screen.CLOSE_UP]:
 		_boxes.touch_turn(_finger.moved)
 		return
+	if screen == Carousel.Screen.GAME_CLOSE_UP:
+		return
 	var swipe := _finger.start.x - _finger.at.x
 	if _swiped or absf(swipe) < _SWIPE_PX:
 		return

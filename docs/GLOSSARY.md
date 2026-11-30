@@ -26,7 +26,8 @@ entry names the type or file that holds it.
 - **Catalog**: every platform and player the definition files describe (`Catalog`).
 - **Close-up**: the middle box of the server shelf brought large and upright to the middle of the screen with R3, to
   read its faces; the stick or a finger turns it, R1 / R1 or a pinch zoom it, B sends it back (`BoxCloseUp`, the screen
-  `CLOSE_UP`).
+  `CLOSE_UP`). The games screen has its own: R3 brings the game in the middle close to read its label, the same presses
+  zoom, move and turn it (`GameCloseUp`, the screen `GAME_CLOSE_UP`).
 - **Console**: a platform's 3D model on the consoles screen, or its medium when it has no model yet.
 - **Console folder**: everything of one console model, `app/carousel/consoles/<folder>/`: its manifest, scene,
   model, shape and launch steps.

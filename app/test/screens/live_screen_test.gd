@@ -54,11 +54,12 @@ const _COMMON: Array[ScreenModel.At] = [ScreenModel.At.CONSOLES, ScreenModel.At.
 	ScreenModel.At.FORM_LIST, ScreenModel.At.SETTINGS, ScreenModel.At.SETTINGS_PAGE]
 const _NEEDED: Dictionary[int, Array] = {
 	0: [ScreenModel.At.NO_CONSOLE, ScreenModel.At.SERVER],
-	1: [ScreenModel.At.SHELF, ScreenModel.At.SERVER, ScreenModel.At.CLOSE_UP],
+	1: [ScreenModel.At.SHELF, ScreenModel.At.SERVER, ScreenModel.At.CLOSE_UP, ScreenModel.At.GAME_CLOSE_UP],
 	2: [ScreenModel.At.ORDER, ScreenModel.At.ORDER_HOLDING, ScreenModel.At.SHELF, ScreenModel.At.SERVER,
-		ScreenModel.At.CLOSE_UP],
+		ScreenModel.At.CLOSE_UP, ScreenModel.At.GAME_CLOSE_UP],
 	3: [ScreenModel.At.ORDER, ScreenModel.At.ORDER_HOLDING, ScreenModel.At.PLACING, ScreenModel.At.CONFIRM,
-		ScreenModel.At.FORM_MODELS, ScreenModel.At.SHELF, ScreenModel.At.SERVER, ScreenModel.At.CLOSE_UP],
+		ScreenModel.At.FORM_MODELS, ScreenModel.At.SHELF, ScreenModel.At.SERVER, ScreenModel.At.CLOSE_UP,
+		ScreenModel.At.GAME_CLOSE_UP],
 }
 
 
@@ -82,13 +83,13 @@ func test_inv_20_a_walk_of_presses_from_one_console_never_leaves_a_dead_screen(t
 
 @warning_ignore("unused_parameter")
 func test_inv_20_a_walk_of_presses_from_two_consoles_never_leaves_a_dead_screen(timeout := 3600000) -> void:
-	await _walk({"ps2": 3, "gc": 2}, 361204)
+	await _walk({"ps2": 3, "gc": 2}, 361207)
 
 
 @warning_ignore("unused_parameter")
 func test_inv_20_a_walk_of_presses_from_three_consoles_never_leaves_a_dead_screen(timeout := 3600000) -> void:
 	# Seeds whose walks come to every screen they need at least twice (most seeds do not: 361302 never places).
-	await _walk({"ps2": 3, "gc": 2, "gba": 2}, 361335)
+	await _walk({"ps2": 3, "gc": 2, "gba": 2}, 361341)
 
 
 ## The folder field pressed twice before the first picker answers asks for one picker only.
@@ -352,11 +353,12 @@ func _errand(run: Run) -> Array[String]:
 		ScreenModel.At.SERVER:
 			ways = [["B"], ["SHELF_DOWN"], ["RIGHT", "B"], ["RIGHT", "LEFT", "SHELF_DOWN"]]
 		ScreenModel.At.GAMES:
-			ways = [["X"], ["DOWN"], ["Y"], ["B"], ["UP", "LET_UP"], ["SHELF_UP"]]
+			# B by way of the game brought close: as many errands as before, so a seed walks the same draws.
+			ways = [["X"], ["DOWN"], ["Y"], ["R3", "B", "B"], ["UP", "LET_UP"], ["SHELF_UP"]]
 		ScreenModel.At.SHELF:
 			ways = [["B"], ["SHELF_DOWN"], ["RIGHT", "B"], ["A", "X", "B"], ["RIGHT", "A", "A", "B"], ["DOWN"],
 				["X", "RIGHT", "X", "Y"], ["X", "B", "B"], ["R3"], ["R3", "B"], ["R3", "LEFT", "B", "B"]]
-		ScreenModel.At.CLOSE_UP:
+		ScreenModel.At.CLOSE_UP, ScreenModel.At.GAME_CLOSE_UP:
 			ways = [["B"], ["X", "B"]]
 		ScreenModel.At.SEARCH, ScreenModel.At.SHELF_SEARCH:
 			ways = [["UP", "LET_UP"], ["B"], ["START"]]

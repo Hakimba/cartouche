@@ -7,7 +7,7 @@ extends RefCounted
 
 enum At {
 	NO_CONSOLE, CONSOLES, GAMES, SEARCH, PROPERTIES, LABELS, FRAMING, NAMING, ORDER, ORDER_HOLDING, FORM, FORM_LIST,
-	FORM_MODELS, CONFIRM, PLACING, SETTINGS, SETTINGS_PAGE, SHELF, SHELF_SEARCH, SERVER, PAIRING, CLOSE_UP,
+	FORM_MODELS, CONFIRM, PLACING, SETTINGS, SETTINGS_PAGE, SHELF, SHELF_SEARCH, SERVER, PAIRING, CLOSE_UP, GAME_CLOSE_UP,
 }
 ## UP is up pressed and LET_UP up let go (the "+" ball lives between the two); the next seven are fingers on the
 ## console or the game in the middle, beside it, held on it, flicked up from it, then dragged left or right; the next
@@ -69,6 +69,8 @@ const TABLE: Array[Array] = [
 	[At.GAMES, Press.SHELF_UP, "", Do.GO, At.SHELF, "", "W romm-shelf R-006"],
 	[At.GAMES, Press.L2, "", Do.SWITCH, SAME, "", "C CarouselState._on_games L2 R2"],
 	[At.GAMES, Press.R2, "", Do.SWITCH, SAME, "", "C CarouselState._on_games L2 R2"],
+	[At.GAMES, Press.R3, "", Do.GO, At.GAME_CLOSE_UP, "", "C GameCloseUp, as the box's close-up (W e53 gros plan)"],
+	[At.GAME_CLOSE_UP, Press.B, "", Do.GO, At.GAMES, "", "C GameCloseUp, as the box's close-up (W e53 gros plan)"],
 
 	[At.SHELF, Press.B, "", Do.GO, At.GAMES, "", "W romm-shelf R-006"],
 	[At.SHELF, Press.SHELF_DOWN, "", Do.GO, At.GAMES, "", "W romm-shelf R-006"],
@@ -166,6 +168,7 @@ const SCREENS: Dictionary[At, String] = {
 	At.ORDER: "order", At.ORDER_HOLDING: "order", At.FORM: "add_console", At.FORM_LIST: "add_console",
 	At.FORM_MODELS: "add_console", At.CONFIRM: "confirm", At.PLACING: "", At.SETTINGS: "settings", At.SETTINGS_PAGE: "",
 	At.SHELF: "shelf", At.SHELF_SEARCH: "shelf", At.SERVER: "server", At.PAIRING: "server", At.CLOSE_UP: "close_up",
+	At.GAME_CLOSE_UP: "game_close_up",
 }
 ## The settings' rows that open a page, and that page.
 const PAGES: Dictionary[String, String] = {
@@ -174,7 +177,7 @@ const PAGES: Dictionary[String, String] = {
 }
 const _FORMS: Array[At] = [At.FORM, At.FORM_LIST, At.FORM_MODELS]
 const _WITH_A_GAME: Array[At] = [At.GAMES, At.SEARCH, At.PROPERTIES, At.LABELS, At.FRAMING, At.NAMING, At.SHELF,
-	At.SHELF_SEARCH, At.CLOSE_UP]
+	At.SHELF_SEARCH, At.CLOSE_UP, At.GAME_CLOSE_UP]
 const _DIRECTIONS: Array[Press] = [Press.LEFT, Press.RIGHT, Press.UP, Press.DOWN, Press.SHELF_UP, Press.SHELF_DOWN]
 
 var at := At.CONSOLES

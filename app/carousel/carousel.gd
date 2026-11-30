@@ -53,7 +53,7 @@ signal screen_changed(screen: Screen)
 ## added onto it.
 signal server_consoles_left(added: bool)
 
-enum Screen { CONSOLES, ENTERING, GAMES, LEAVING, PROPERTIES, CONSOLE_EDIT, ORDER, SHELF, SERVER, CLOSE_UP }
+enum Screen { CONSOLES, ENTERING, GAMES, LEAVING, PROPERTIES, CONSOLE_EDIT, ORDER, SHELF, SERVER, CLOSE_UP, GAME_CLOSE_UP }
 ## Who holds the presses, whatever the screen: the screens in front (and the start), the carousel, or the form adding
 ## a console, asked by the "+" (the screens not shown yet), coming in over the rail and the frame still in view,
 ## covering them, or given up (leaving, the consoles back once it is gone). Changed only by [method _cover],
@@ -221,6 +221,7 @@ var _heading_up := false
 @onready var _climb := ShelfClimb.new()
 @onready var _put_in := BoxPutIn.new()
 @onready var _close_up := BoxCloseUp.new()
+@onready var _game_close_up := GameCloseUp.new()
 @onready var _ring_climb := RingClimb.new()
 @onready var _loot := ConsoleLoot.new()
 
@@ -294,7 +295,7 @@ func _ready() -> void:
 	_states.finished.connect(_tell)
 	_states.choice_changed.connect(_show_shelf_keys)
 	_notice.allowed = func() -> bool:
-		return (_shown and _screen in [Screen.CONSOLES, Screen.GAMES, Screen.SHELF, Screen.CLOSE_UP]) \
+		return (_shown and _screen in [Screen.CONSOLES, Screen.GAMES, Screen.SHELF, Screen.CLOSE_UP, Screen.GAME_CLOSE_UP]) \
 			or _screens.shows_settings()
 	_notice.away = _game_launch.is_inserting
 	_put_in.boxes = _boxes
@@ -308,6 +309,10 @@ func _ready() -> void:
 		for text: CanvasItem in [_box_pill, _shelf_hints, _choice_hints, _games_logo, _switches]:
 			text.modulate.a = alpha)
 	add_child(_close_up)
+	_game_close_up.row = _row
+	_game_close_up.hints = _close_up_hints
+	_game_close_up.texts_faded.connect(_fade_games_texts)
+	add_child(_game_close_up)
 	_dots.row = _row
 	_dots.new_games = _new_games
 	# Over the games, under their title.
@@ -552,11 +557,17 @@ func _process(delta: float) -> void:
 	var stick := Input.get_vector(&"inspect_left", &"inspect_right", &"inspect_up", &"inspect_down")
 	_consoles.inspect(stick if (taken & CarouselState.Take.CONSOLE_STICK) != 0 else Vector2.ZERO)
 	if (under_way & CarouselState.FLYING) == 0:
-		_row.inspect(stick if _front() == CarouselState.Front.GAMES and not _on_boxes() else Vector2.ZERO)
+		_row.inspect(stick if _front() == CarouselState.Front.GAMES and not _on_boxes() and _screen != Screen.GAME_CLOSE_UP \
+			else Vector2.ZERO)
 		_boxes.inspect(stick if _screen == Screen.SHELF else Vector2.ZERO)
-	if _screen == Screen.CLOSE_UP and (taken & CarouselState.Take.PRESS) != 0:
-		_close_up.zoom(delta)
-		_close_up.look(Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down"), stick.x, delta)
+	if (taken & CarouselState.Take.PRESS) != 0:
+		var looking := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
+		if _screen == Screen.CLOSE_UP:
+			_close_up.zoom(delta)
+			_close_up.look(looking, stick.x, delta)
+		elif _screen == Screen.GAME_CLOSE_UP:
+			_game_close_up.zoom(delta)
+			_game_close_up.look(looking, stick.x, delta)
 	# Read as the row rests, not as it passes games nor at each letter of a search.
 	var resting := (taken & CarouselState.Take.PICK) != 0
 	if resting and not _row_resting:
@@ -584,6 +595,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if pinch:
 		if _screen == Screen.CLOSE_UP and _can(CarouselState.Take.FINGER):
 			_close_up.pinch(pinch)
+		elif _screen == Screen.GAME_CLOSE_UP and _can(CarouselState.Take.FINGER):
+			_game_close_up.pinch(pinch)
 		return
 	var moved := _direction.update(event)
 	var switched := _triggers.update(event) and _triggers.held
@@ -665,9 +678,15 @@ func _handle_input(event: InputEvent, moved: bool, switched := false) -> void:
 		CarouselState.Command.CLEAR_CHOICE:
 			_states.clear_choice()
 		CarouselState.Command.CLOSE_UP:
-			_bring_close()
+			if _screen == Screen.GAMES:
+				_bring_game_close()
+			else:
+				_bring_close()
 		CarouselState.Command.LEAVE_CLOSE_UP:
-			_send_back()
+			if _screen == Screen.GAME_CLOSE_UP:
+				_send_game_back()
+			else:
+				_send_back()
 		CarouselState.Command.SWITCH_CONSOLE:
 			_switch_console(_triggers.direction)
 		CarouselState.Command.SWITCH_SHELF:
@@ -711,7 +730,8 @@ func _share_clock() -> void:
 ## What is under way that stops the carousel taking something, read from the parts that own it: never kept here.
 func _busy() -> int:
 	return CarouselState.busy(_game_launch.is_busy(), _toss.is_busy(), _searched().is_open(), _row.is_settling(),
-		_consoles.is_settling(), _climb.is_moving() or _ring_climb.is_moving(), _put_in.is_busy(), _close_up.is_moving())
+		_consoles.is_settling(), _climb.is_moving() or _ring_climb.is_moving(), _put_in.is_busy(),
+		_close_up.is_moving() or _game_close_up.is_moving())
 
 
 ## What the carousel takes now ([method CarouselState.takes]).
@@ -962,8 +982,9 @@ func _pose() -> StringName:
 
 
 ## The selected platform's shelf behind the consoles screen, ready for the games screen, and the launch
-## animation of each of its media made now rather than on A.
-func _show_shelf() -> void:
+## animation of each of its media made now rather than on A; its games sliding in from [param slide] places before
+## the selected one when given.
+func _show_shelf(slide := 0.0) -> void:
 	var started := Time.get_ticks_usec()
 	var shelf := _shelves[_shelf]
 	_row_platform = shelf.platform_id
@@ -974,7 +995,7 @@ func _show_shelf() -> void:
 	var console := _appearance.console_of(shelf.platform_id)
 	_games_logo.show_logo(LogoView.Slot.GAMES_TOP, ConsoleManifest.folder_of(console))
 	_title_position = _positions[shelf.platform_id]
-	_row.show_shelf(shelf.games, _positions[shelf.platform_id], models, _appearance.look(platform, _demo))
+	_row.show_shelf(shelf.games, _positions[shelf.platform_id], models, _appearance.look(platform, _demo), slide)
 	_search.use_shelf(shelf.platform_id, shelf.games)
 	if Diagnostics.enabled:
 		Diagnostics.trace("carousel", "shelf %s prepared in %.1f ms, %d label viewports alive, %d holding a blank" % [shelf.platform_id,
@@ -1022,14 +1043,11 @@ func _switch_console(places: int) -> void:
 	_switches.nudge(signi(places))
 	_consoles.step(signi(places), absi(places))
 	_new_games.enter(_shelves[_shelf].platform_id)
-	_show_shelf()
+	# Its games glide in from the side pressed, the way the ring went: their labels are read meanwhile.
+	_show_shelf(signi(places) * _SWITCH_SLIDE)
 	# Up at the boxes, the console's launch animation stood its games row at the games: it goes back down under them.
 	if _on_boxes():
 		_climb.keep()
-	# Its games glide in from the side pressed, the way the ring went: their labels are read meanwhile.
-	if _row.has_games():
-		_row.jump(_row.selected_index(), signi(places), _SWITCH_SLIDE)
-		_row.arrange()
 	_show_title()
 	_show_chip()
 	Diagnostics.trace("carousel", "switched to the games of %s" % _shelves[_shelf].platform_id)
@@ -1121,7 +1139,7 @@ func _show_title() -> void:
 	# A console with no game yet: no title, and none of the hints that act on a game.
 	var empty := not _row.has_games()
 	_pill.visible = not empty
-	for hint: StringName in [&"Edit", &"SearchHint"]:
+	for hint: StringName in [&"Edit", &"SearchHint", &"GameCloseUpHint"]:
 		(_games_hints.get_node(NodePath(hint)) as CanvasItem).visible = not empty
 	if empty:
 		_clear_hint.visible = false
@@ -1783,6 +1801,29 @@ func _send_back() -> void:
 	if await _close_up.leave():
 		_go(Screen.SHELF)
 		_show_shelf_keys()
+
+
+## The selected game brought close, to read its label.
+func _bring_game_close() -> void:
+	_row.freeze()
+	if not _game_close_up.come():
+		return
+	Sounds.play(SoundEffects.Cue.PROPERTIES)
+	_go(Screen.GAME_CLOSE_UP)
+	Diagnostics.trace("carousel", "%s brought close" % _row.selected_game().title)
+
+
+## The game brought close back in its place in the row.
+func _send_game_back() -> void:
+	Sounds.play(SoundEffects.Cue.BACK)
+	if await _game_close_up.leave():
+		_go(Screen.GAMES)
+
+
+## The games screen's texts fade as the selected game is brought close.
+func _fade_games_texts(alpha: float) -> void:
+	for text: CanvasItem in [_pill, _games_hints, _games_logo, _switches, _dots]:
+		text.modulate.a = alpha
 
 
 ## The shelf's texts fade as a box is put in or brought close.

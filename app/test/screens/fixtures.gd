@@ -222,7 +222,8 @@ static func alive(carousel: Carousel) -> bool:
 	if focused != null and focused.is_visible_in_tree() and focused.can_process() and ScreenAgreement.seen(focused):
 		return screen == null or (screen.is_ancestor_of(focused) and not screen.call(&"holds_presses"))
 	return screen == null and ((carousel.is_shown() and not carousel._toss.is_busy() and not carousel._put_in.is_busy()
-		and not carousel._close_up.is_moving() and not carousel._ring_climb.is_moving() and not carousel._loot.is_playing()
+		and not carousel._close_up.is_moving() and not carousel._game_close_up.is_moving()
+		and not carousel._ring_climb.is_moving() and not carousel._loot.is_playing()
 		and carousel.is_visible_in_tree() and carousel.can_process()) or carousel._order.is_open())
 
 
