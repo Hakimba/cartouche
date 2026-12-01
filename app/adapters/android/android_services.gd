@@ -21,6 +21,8 @@ signal art_progress(download: LabelDownload)
 signal battery_changed(battery: Battery)
 ## An answer told the games not seen yet, as the plugin now marks them.
 signal arrivals_told(arrivals: Arrivals)
+## Emitted on Linux when an external emulator process started by [method launch_game] exits.
+signal emulator_exited
 ## Every operation's answer, read from its JSON; callers await the one carrying their request id.
 signal _answered(payload: Dictionary)
 
@@ -89,6 +91,10 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	if not Engine.has_singleton(_SINGLETON) and _wants_linux_plugin():
+		var linux := LinuxPlugin.new()
+		add_child(linux)
+		_plugin = linux
 	if is_available():
 		_plugin.connect(&"answered", func(text: String) -> void: _answered.emit(_object(text)))
 		_plugin.connect(&"art_changed", func(text: String) -> void: art_changed.emit(ArtChange.new(_object(text))))
@@ -96,6 +102,8 @@ func _ready() -> void:
 		_plugin.connect(&"label_variant_downloaded", func(text: String) -> void:
 			label_variant_downloaded.emit(LabelVariant.new(_object(text))))
 		_plugin.connect(&"battery_changed", func(text: String) -> void: battery_changed.emit(Battery.new(_object(text))))
+		if _plugin.has_signal(&"emulator_exited"):
+			_plugin.connect(&"emulator_exited", emulator_exited.emit)
 	else:
 		(_plugin as DesktopPlugin).load_snapshot(Diagnostics.argument("snapshot"))
 		(_plugin as DesktopPlugin).start_with_backdrop(Diagnostics.argument("backdrop"), Diagnostics.argument("pixel-veil"))
@@ -104,6 +112,24 @@ func _ready() -> void:
 	if OS.has_feature("android"):
 		AndroidButtons.follow_android()
 	_load_catalog()
+
+
+func has_active_emulator() -> bool:
+	return _plugin is LinuxPlugin and (_plugin as LinuxPlugin).has_active_emulator()
+
+
+func _wants_linux_plugin() -> bool:
+	if OS.get_name() != "Linux":
+		return false
+	if Diagnostics.flag("demo") or Diagnostics.flag("library-unreadable"):
+		return false
+	for arg: String in ["snapshot", "demo-games", "new-games"]:
+		if not Diagnostics.argument(arg).is_empty():
+			return false
+	for raw_arg: String in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+		if "gdUnit" in raw_arg or "/test" in raw_arg or "res://test" in raw_arg:
+			return false
+	return true
 
 
 func is_available() -> bool:

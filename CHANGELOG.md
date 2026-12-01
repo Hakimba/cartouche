@@ -5,6 +5,10 @@ follows [Keep a Changelog](https://keepachangelog.com).
 
 ## [Unreleased]
 
+### Added
+
+- Native Linux desktop backend (`LinuxPlugin`) supporting RetroArch/libretro cores and standalone emulators, local ROM scanning with No-Intro CRC32 identification, LaunchBox artwork fetching, embedded Wayland-friendly folder/image dialogs, and emulator process exit return.
+
 ## [0.5.1] - 2026-11-20
 
 **Official console logos, and a clean new-games badge on 720p screens.**
