@@ -70,6 +70,14 @@ var _presence: Dictionary[CanvasItem, float] = {}
 
 func _ready() -> void:
 	_enter(Stage.READY)
+	if android and android.has_signal(&"emulator_exited"):
+		android.emulator_exited.connect(_on_emulator_exited)
+
+
+func _on_emulator_exited() -> void:
+	if _stage == Stage.AWAY_LEFT:
+		Sounds.play(SoundEffects.Cue.RETURN)
+		_show_carousel()
 
 
 func _notification(what: int) -> void:
@@ -213,7 +221,7 @@ func launch(game: AndroidServices.Game, disc: int, insertion: Insertion) -> void
 		return
 	match _stage:
 		Stage.STARTING:
-			_enter(Stage.AWAY)
+			_enter(Stage.AWAY_LEFT if android.has_active_emulator() else Stage.AWAY)
 		Stage.STARTING_LEFT:
 			_enter(Stage.AWAY_LEFT)
 		Stage.STARTING_BACK:
