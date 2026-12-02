@@ -140,13 +140,38 @@ jobs:
           mv /tmp/godot_tpl/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      - name: Configure Gradle Maven mirror
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/maven-mirror.gradle.kts" <<'GRADLE'
+          gradle.settingsEvaluated {
+              pluginManagement.repositories.all {
+                  if (this is MavenArtifactRepository && url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
+                      setUrl("https://maven-central.storage-download.googleapis.com/maven2")
+                  }
+              }
+          }
+          allprojects {
+              buildscript.repositories.all {
+                  if (this is MavenArtifactRepository && url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
+                      setUrl("https://maven-central.storage-download.googleapis.com/maven2")
+                  }
+              }
+              repositories.all {
+                  if (this is MavenArtifactRepository && url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
+                      setUrl("https://maven-central.storage-download.googleapis.com/maven2")
+                  }
+              }
+          }
+          GRADLE
+
       - name: Kotlin checks, tests & Android plugin build
         working-directory: kotlin
         env:
           GRADLE_OPTS: "-Dorg.gradle.internal.http.maxConnections=2"
         run: |
           for attempt in 1 2 3; do
-            ./gradlew --no-daemon --max-workers=2 ktlintCheck :core:test :android:testDebugUnitTest :android:lintDebug :android:assemble && break
+            ./gradlew --no-daemon --no-configuration-cache --max-workers=2 ktlintCheck :core:test :android:testDebugUnitTest :android:lintDebug :android:assemble && break
             [ "$attempt" -lt 3 ] || exit 1
             echo "Gradle failed (attempt $attempt), retrying after backoff..."
             sleep $((attempt * 20))
