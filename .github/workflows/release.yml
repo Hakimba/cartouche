@@ -2,7 +2,7 @@ name: Build & Release
 
 on:
   push:
-    branches: [main, feat/linux-desktop, feat/v002-esde-scan]
+    branches: [main]
     tags: ["v*"]
   pull_request:
     branches: [main]
@@ -13,6 +13,10 @@ on:
         required: false
         default: ""
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -22,7 +26,7 @@ env:
 
 jobs:
   verify:
-    name: Docs, Kotlin & GDScript tests
+    name: Docs, Lint & GDScript Tests
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -32,12 +36,6 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install "gdtoolkit==4.*"
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
 
       - name: Install Godot ${{ env.GODOT_VERSION }}
         run: |
@@ -59,10 +57,6 @@ jobs:
             | xargs grep -lawE "$left_out"
           python3 scripts/specialized_pipelines.py listed
           python3 scripts/plinths.py check
-
-      - name: Run Kotlin checks & tests
-        working-directory: kotlin
-        run: ./gradlew --no-daemon ktlintCheck :core:test :android:testDebugUnitTest :android:lintDebug :android:assemble
 
       - name: Run GDScript test suite
         run: HOME="$PWD/build/home" scripts/test_godot.sh res://test
@@ -127,6 +121,11 @@ jobs:
         with:
           packages: "platforms;android-36 build-tools;36.1.0 ndk;29.0.14206865 cmake;3.22.1"
 
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
       - name: Install Godot & export templates
         run: |
           mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
@@ -141,7 +140,19 @@ jobs:
           mv /tmp/godot_tpl/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Build Kotlin Android plugin & export APK
+      - name: Kotlin checks, tests & Android plugin build
+        working-directory: kotlin
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.internal.http.maxConnections=2"
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew --no-daemon --max-workers=2 ktlintCheck :core:test :android:testDebugUnitTest :android:lintDebug :android:assemble && break
+            [ "$attempt" -lt 3 ] || exit 1
+            echo "Gradle failed (attempt $attempt), retrying after backoff..."
+            sleep $((attempt * 20))
+          done
+
+      - name: Export Android APK
         env:
           KEYSTORE_B64: ${{ secrets.GODOT_ANDROID_KEYSTORE_RELEASE_BASE64 }}
           GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.GODOT_ANDROID_KEYSTORE_RELEASE_USER }}
@@ -149,9 +160,9 @@ jobs:
           SCREENSCRAPER_DEVID: ${{ secrets.SCREENSCRAPER_DEVID }}
           SCREENSCRAPER_DEVPASSWORD: ${{ secrets.SCREENSCRAPER_DEVPASSWORD }}
           SCREENSCRAPER_SOFTNAME: ${{ secrets.SCREENSCRAPER_SOFTNAME }}
+          GRADLE_OPTS: "-Dorg.gradle.internal.http.maxConnections=2"
         run: |
           VERSION=$(sed -n 's/^version\/name="\([^"]*\)"/\1/p' app/export_presets.cfg | head -1)
-          (cd kotlin && ./gradlew --no-daemon :android:assemble)
           godot --headless --path app --import || true
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > /tmp/release.keystore
