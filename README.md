@@ -1,20 +1,20 @@
 # Cartouche
 
 Hi! This is an updated version of Cartouche. It has the following:
-Android and linux versions
-More settings
-Auto scans the game library and rom folder
-a web server so you can remotely add games to your device
-a library cleaner, that deletes duplicates and cleans the names of the files
-retro achievements, with a new sidebar 
-a greeting window on first run that finds your folders and logs you into retro achievements
-keyboard support
-an app drawer, so if you are using cartouche as the home screen you can access other apps
-PC games as a console (no 3d model)
-Recently Played 
-The ability to hide consoles
-a game shelf, whee you can view the games as a grid
-I think there is more, but I cant remember
+Android and linux versions, 
+More settings, 
+Auto scans the game library and rom folder, 
+a web server so you can remotely add games to your device, 
+a library cleaner, that deletes duplicates and cleans the names of the files, 
+retro achievements, with a new sidebar , 
+a greeting window on first run that finds your folders and logs you into retro achievements, 
+keyboard support, 
+an app drawer, so if you are using cartouche as the home screen you can access other apps, 
+PC games as a console (no 3d model), 
+Recently Played , 
+The ability to hide consoles, 
+a game shelf, whee you can view the games as a grid, 
+I think there is more, but I cant remember.
 
 Please feel free to add these features to the main build. 
 I am doing this because I am learning to use github, and I got carried away upgrading this app. 
