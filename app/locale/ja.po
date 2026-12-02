@@ -485,3 +485,129 @@ msgstr "ゲームを弧ではなく一直線に並べます"
 
 msgid "Your library could not be read. Add your consoles again."
 msgstr "ライブラリを読み込めませんでした。ゲーム機をもう一度追加してください。"
+
+msgid "Recent Achievement"
+msgstr "最近の実績"
+
+msgid "Locked Achievements"
+msgstr "未解除の実績"
+
+msgid "App Drawer"
+msgstr "アプリ一覧"
+
+msgid "0 apps"
+msgstr "0個のアプリ"
+
+msgid "Import Shortcuts"
+msgstr "ショートカットを取り込む"
+
+msgid "Launch"
+msgstr "起動"
+
+msgid "Import"
+msgstr "取り込む"
+
+msgid "RetroLauncher"
+msgstr "RetroLauncher"
+
+msgid "Resume"
+msgstr "再開"
+
+msgid "Quit"
+msgstr "終了"
+
+msgid "Select"
+msgstr "選択"
+
+msgid "Cartouche Game Loader"
+msgstr "Cartouche Game Loader"
+
+msgid "ROMs Folder"
+msgstr "ROMフォルダー"
+
+msgid "BIOS Folder"
+msgstr "BIOSフォルダー"
+
+msgid "Start File Server (1h Timer)"
+msgstr "ファイルサーバー開始 (1時間)"
+
+msgid "Power Down & Rescan"
+msgstr "停止して再スキャン"
+
+msgid "Recently Played"
+msgstr "最近プレイしたゲーム"
+
+msgid "No games found."
+msgstr "ゲームが見つかりません。"
+
+msgid "Visible Shelves"
+msgstr "表示する棚"
+
+msgid "Show All"
+msgstr "すべて表示"
+
+msgid "Duplicate Finder"
+msgstr "重複ファイルの検索"
+
+msgid "Duplicates"
+msgstr "重複"
+
+msgid "Name Cleaner"
+msgstr "タイトル整形"
+
+msgid "Auto-Select"
+msgstr "自動選択"
+
+msgid "Clean All"
+msgstr "すべて整形"
+
+msgid "Delete marked duplicates?"
+msgstr "選択した重複を削除しますか？"
+
+msgid "Confirm Delete"
+msgstr "削除を確認"
+
+msgid "Scan ROMs folder"
+msgstr "ROMフォルダーをスキャン"
+
+msgid "ROM Folders"
+msgstr "ROMフォルダー"
+
+msgid "Add & scan ROMs folder"
+msgstr "ROMフォルダーを追加してスキャン"
+
+msgid "Create folder structure"
+msgstr "フォルダー構成を作成"
+
+msgid "Rescan saved folders"
+msgstr "保存済みフォルダーを再スキャン"
+
+msgid "Clear"
+msgstr "クリア"
+
+msgid "Apply to carousel"
+msgstr "カルーセルに適用"
+
+msgid "ROM folders"
+msgstr "ROMフォルダー"
+
+msgid "Setup & Cores / RA"
+msgstr "初期設定・コア・RA"
+
+msgid "Visible shelves"
+msgstr "表示する棚"
+
+msgid "File transfer server"
+msgstr "ファイル転送サーバー"
+
+msgid "Duplicate finder"
+msgstr "重複検索"
+
+msgid "Name cleaner"
+msgstr "タイトル整形"
+
+msgid "Fullscreen"
+msgstr "フルスクリーン"
+
+msgid "Display edge-to-edge on desktop"
+msgstr "デスクトップで画面いっぱいに表示"

@@ -20,6 +20,7 @@ enum Kind { CHOICE, CHOICE_BELOW, SWITCH, LEVEL }
 
 const _PITCH := 89.6 # Row height plus the 7.68 px gap.
 const _SHOWN := 6
+const _MAX_SHOWN_LINUX := 9
 ## Where the arrows saying lines are hidden above and below stand, in the card; a finger on one scrolls a line.
 const _MORE_UP_Y := 127.64
 const _MORE_DOWN_Y := 689.24
@@ -47,6 +48,13 @@ const ROWS: Dictionary[StringName, Dictionary] = {
 	&"region": {&"label": "Preferred region of images", &"kind": Kind.CHOICE_BELOW},
 	&"sounds": {&"label": "Sounds", &"kind": Kind.LEVEL},
 	&"language": {&"label": "Language", &"kind": Kind.CHOICE_BELOW},
+	&"rom_folders": {&"label": "ROM folders", &"kind": Kind.CHOICE, &"linux": true},
+	&"setup_wizard": {&"label": "Setup & Cores / RA", &"kind": Kind.CHOICE, &"linux": true},
+	&"hidden_shelves": {&"label": "Visible shelves", &"kind": Kind.CHOICE, &"linux": true},
+	&"file_server": {&"label": "File transfer server", &"kind": Kind.CHOICE, &"linux": true},
+	&"duplicate_finder": {&"label": "Duplicate finder", &"kind": Kind.CHOICE, &"linux": true},
+	&"name_cleaner": {&"label": "Name cleaner", &"kind": Kind.CHOICE, &"linux": true},
+	&"fullscreen": {&"label": "Fullscreen", &"kind": Kind.SWITCH, &"note": "Display edge-to-edge on desktop", &"linux": true},
 }
 const _ROW := preload("res://screens/settings_row.tscn")
 
@@ -67,6 +75,7 @@ var gel := StudioTokens.GEL[&"ps2_slim"]:
 				switch.snap(switch.on, value)
 ## The save of the settings under way, owned by the screens' flow.
 var held: ScreenFlow.HeldSave
+var android: AndroidServices = Android
 var state := State.OPEN
 ## The card's clock: the opening's, or the closing's while [member _closing].
 var _clock := Motion.Timeline.new(_sample)
@@ -112,13 +121,13 @@ func _ready() -> void:
 		if kind_of(key) == Kind.SWITCH:
 			_switches[key] = Switch.new(row)
 	_card = SatinPanel.Backing.new(_panel, StudioTokens.Look.SATIN)
-	_card.place(Rect2(Vector2.ZERO, _panel.size), 28.16)
 	_cursor = SatinPanel.Backing.new(_items, StudioTokens.Look.FOCUS)
 	_cursor.tint = gel
 	_ink = Control.new()
 	_ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(_ink)
 	_ink.draw.connect(_draw_card)
+	_fit_panel_size()
 	_show_rows()
 	get_viewport().size_changed.connect(_follow_screen)
 	_clock.seconds = DURATION_S
@@ -147,8 +156,21 @@ func _input(event: InputEvent) -> void:
 		return
 	if state == State.OPEN:
 		var tap := event as InputEventMouseButton
-		if tap and tap.pressed and (_tapped_arrow(tap) or _tapped_level(tap)):
-			return
+		if tap and tap.pressed:
+			if tap.button_index == MOUSE_BUTTON_WHEEL_UP:
+				get_viewport().set_input_as_handled()
+				if _more(-1):
+					Sounds.play(SoundEffects.Cue.MOVE)
+					_scroll(-1)
+				return
+			if tap.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				get_viewport().set_input_as_handled()
+				if _more(1):
+					Sounds.play(SoundEffects.Cue.MOVE)
+					_scroll(1)
+				return
+			if _tapped_arrow(tap) or _tapped_level(tap):
+				return
 		if _rows_of[&"sounds"].has_focus() and (event.is_action_pressed(&"ui_left", true) or event.is_action_pressed(&"ui_right", true)):
 			get_viewport().set_input_as_handled()
 			# A key held repeats its step.
@@ -233,9 +255,42 @@ func _sample() -> void:
 	transition_frame.emit(subject, rail, chrome, state == State.OPENING or _panel.modulate.a > 0.0)
 
 
+func _shown_rows() -> int:
+	if android != null and android.supports_root_scan():
+		var vp_h := get_viewport().get_visible_rect().size.y if get_viewport() != null else 960.0
+		if vp_h > 100.0:
+			return clampi(floori((vp_h - 170.0) / _PITCH), _SHOWN, _MAX_SHOWN_LINUX)
+		return 8
+	return _SHOWN
+
+
+func _more_down_y() -> float:
+	return _ITEMS_TOP + _shown_rows() * _PITCH + 8.0
+
+
+func _fit_panel_size() -> void:
+	if _panel == null or _card == null:
+		return
+	var shown := _shown_rows()
+	var card_w := 768.0 if (android != null and android.supports_root_scan()) else 691.2
+	var card_h := 705.28 if shown == _SHOWN else _ITEMS_TOP + float(shown) * _PITCH + 40.0
+	_panel.anchor_left = 0.5
+	_panel.anchor_top = 0.5
+	_panel.anchor_right = 0.5
+	_panel.anchor_bottom = 0.5
+	_panel.offset_left = -card_w * 0.5
+	_panel.offset_right = card_w * 0.5
+	_panel.offset_top = -card_h * 0.5
+	_panel.offset_bottom = card_h * 0.5
+	_panel.size = Vector2(card_w, card_h)
+	_items.position.x = (card_w - _ROW_SIZE.x) * 0.5
+	_items.size = Vector2(_ROW_SIZE.x, float(shown) * _PITCH)
+	_card.place(Rect2(Vector2.ZERO, _panel.size), 28.16)
+
+
 func _focus_row(row: FieldButton) -> void:
 	var index := _rows.find(row)
-	_first = clampi(_first, index - _SHOWN + 1, index)
+	_first = clampi(_first, index - _shown_rows() + 1, index)
 	_place_rows()
 	_cursor_tween = Motion.restart(self, _cursor_tween)
 	var start := _cursor_y
@@ -247,7 +302,9 @@ func _focus_row(row: FieldButton) -> void:
 ## The rows this screen's shape shows, each linked to the ones above and below it, on their lines.
 func _show_rows() -> void:
 	var on_arc := not ScreenLayout.at(get_viewport()).format.shelf_level
-	_keys.assign(ROWS.keys().filter(func(key: StringName) -> bool: return on_arc or not ROWS[key].get(&"arc", false)))
+	var supports_roots := android != null and android.supports_root_scan()
+	_keys.assign(ROWS.keys().filter(func(key: StringName) -> bool:
+		return (on_arc or not ROWS[key].get(&"arc", false)) and (supports_roots or not ROWS[key].get(&"linux", false))))
 	_rows.clear()
 	for key: StringName in _rows_of:
 		_rows_of[key].visible = key in _keys
@@ -259,7 +316,7 @@ func _show_rows() -> void:
 		row.focus_neighbor_bottom = row.get_path_to(_rows[mini(_rows.size() - 1, i + 1)])
 		row.focus_next = row.focus_neighbor_bottom
 		row.focus_previous = row.focus_neighbor_top
-	_first = clampi(_first, 0, maxi(0, _rows.size() - _SHOWN))
+	_first = clampi(_first, 0, maxi(0, _rows.size() - _shown_rows()))
 	_place_rows()
 
 
@@ -268,6 +325,7 @@ func _show_rows() -> void:
 func _follow_screen() -> void:
 	var focused := get_viewport().gui_get_focus_owner() as FieldButton
 	var key: StringName = _rows_of.find_key(focused) if focused in _rows else &""
+	_fit_panel_size()
 	_show_rows()
 	_ink.queue_redraw()
 	if key.is_empty():
@@ -290,10 +348,11 @@ static func nearest_shown(key: StringName, shown: Array[StringName]) -> StringNa
 
 ## Each row on its line of the card; the rows scrolled out stay focusable, unseen and untouchable.
 func _place_rows() -> void:
+	var count := _shown_rows()
 	for i in _rows.size():
 		var row := _rows[i]
 		var line := i - _first
-		var shown := line >= 0 and line < _SHOWN
+		var shown := line >= 0 and line < count
 		row.position = Vector2(0, line * _PITCH)
 		row.modulate.a = 1.0 if shown else 0.0
 		row.mouse_filter = MOUSE_FILTER_STOP if shown else MOUSE_FILTER_IGNORE
@@ -303,7 +362,7 @@ func _place_rows() -> void:
 func _tapped_arrow(tap: InputEventMouseButton) -> bool:
 	var at := _panel.get_global_transform().affine_inverse() * tap.position
 	for way: int in [-1, 1]:
-		var y := _MORE_UP_Y if way < 0 else _MORE_DOWN_Y
+		var y := _MORE_UP_Y if way < 0 else _more_down_y()
 		if _more(way) and absf(at.y - y) < 24.0 and absf(at.x - _panel.size.x / 2.0) < 64.0:
 			get_viewport().set_input_as_handled()
 			_scroll(way)
@@ -344,12 +403,12 @@ func _step_level(way: int) -> void:
 func arrow_point(way: int) -> Vector2:
 	if not _more(way):
 		return Vector2.INF
-	return _panel.get_global_transform() * Vector2(_panel.size.x / 2.0, _MORE_UP_Y if way < 0 else _MORE_DOWN_Y)
+	return _panel.get_global_transform() * Vector2(_panel.size.x / 2.0, _MORE_UP_Y if way < 0 else _more_down_y())
 
 
 ## Whether lines are hidden [param way] (-1 above, 1 below).
 func _more(way: int) -> bool:
-	return _first > 0 if way < 0 else _first + _SHOWN < _rows.size()
+	return _first > 0 if way < 0 else _first + _shown_rows() < _rows.size()
 
 
 ## Scrolls the card a line [param way], the focus kept on a line shown.
@@ -357,7 +416,7 @@ func _scroll(way: int) -> void:
 	_first += way
 	_place_rows()
 	var focused := _rows.find(get_viewport().gui_get_focus_owner() as FieldButton)
-	var shown := clampi(focused, _first, _first + _SHOWN - 1)
+	var shown := clampi(focused, _first, _first + _shown_rows() - 1)
 	if shown != focused:
 		_rows[shown].grab_focus()
 	else:
@@ -374,7 +433,10 @@ func _place_cursor(y: float) -> void:
 
 func _draw_card() -> void:
 	StudioText.new(tr("Settings"), StudioTokens.Face.JAKARTA_800, 53.76, -0.04).draw(_ink, _HEADING_INSET, Backdrop.palette.ink)
-	var last := mini(_first + _SHOWN, _rows.size()) - 1
+	var x_inset := _items.position.x + 28.16
+	var val_right := _items.position.x + _ROW_SIZE.x - 49.92
+	var chev_x := _items.position.x + _ROW_SIZE.x - 28.3
+	var last := mini(_first + _shown_rows(), _rows.size()) - 1
 	for i in range(_first, last + 1):
 		var row := _rows[i]
 		var key := _keys[i]
@@ -383,26 +445,27 @@ func _draw_card() -> void:
 		var y := _ITEMS_TOP + (i - _first) * _PITCH
 		var switched := kind == Kind.SWITCH
 		var has_note := switched or kind == Kind.CHOICE_BELOW
-		name_line.draw(_ink, Vector2(61.44, y + (2.08 if has_note else 18.4)), Backdrop.palette.ink)
+		name_line.draw(_ink, Vector2(x_inset, y + (2.08 if has_note else 18.4)), Backdrop.palette.ink)
 		if has_note:
 			var note: String = ROWS[key].get(&"note", "")
 			note = tr(note) if switched else row.shown_value()
 			# The switch stands right of the note.
 			_fitted(note, StudioTokens.Face.JAKARTA_500, 21.76, 460.0 if switched else 512.0).draw(_ink,
-				Vector2(61.44, y + 47.2), Backdrop.palette.mute)
+				Vector2(x_inset, y + 47.2), Backdrop.palette.mute)
 		elif kind == Kind.LEVEL:
 			_draw_sound_level(y)
 		else:
 			var value := _fitted(row.shown_value(), StudioTokens.Face.JAKARTA_700, 26.88, 240.0)
-			value.draw(_ink, Vector2(608.0 - value.width, y + 20.8), Backdrop.palette.mute)
-			FormPaint.chevron(_ink, Vector2(629.61, y + 40.96), Vector2(-6.88, 0.0), Vector2(0.0, 6.88), Backdrop.palette.mute,
+			value.draw(_ink, Vector2(val_right - value.width, y + 20.8), Backdrop.palette.mute)
+			FormPaint.chevron(_ink, Vector2(chev_x, y + 40.96), Vector2(-6.88, 0.0), Vector2(0.0, 6.88), Backdrop.palette.mute,
 				3.584, false)
 		if i < last:
-			_ink.draw_line(Vector2(61.44, y + (_ROW_SIZE.y + _PITCH) / 2.0), Vector2(_items.position.x + _ROW_SIZE.x - 17.92,
+			_ink.draw_line(Vector2(x_inset, y + (_ROW_SIZE.y + _PITCH) / 2.0), Vector2(_items.position.x + _ROW_SIZE.x - 17.92,
 				y + (_ROW_SIZE.y + _PITCH) / 2.0), Backdrop.palette.line, 1.0)
 	for way: int in [-1, 1]:
 		if _more(way):
-			FormPaint.chevron(_ink, Vector2(_panel.size.x / 2.0, (_MORE_UP_Y if way < 0 else _MORE_DOWN_Y) + way * 4.0),
+			var arrow_y := _MORE_UP_Y if way < 0 else _more_down_y()
+			FormPaint.chevron(_ink, Vector2(_panel.size.x / 2.0, arrow_y + way * 4.0),
 				Vector2(0.0, -way * 7.68), Vector2(11.52, 0.0), Backdrop.palette.mute, 3.584, false)
 
 
@@ -414,8 +477,8 @@ func _draw_sound_level(y: float) -> void:
 
 
 ## Where the sounds' step [param i] starts, in x of the card.
-static func _step_x(i: int) -> float:
-	return 629.61 - (SoundEffects.LEVELS - i) * (_STEP_SIZE.x + _STEP_GAP)
+func _step_x(i: int) -> float:
+	return _items.position.x + _ROW_SIZE.x - 28.3 - (SoundEffects.LEVELS - i) * (_STEP_SIZE.x + _STEP_GAP)
 
 
 func _row_name(row: FieldButton, kind: Kind) -> StudioText:
@@ -489,6 +552,17 @@ func show_choices(region: String, language: String) -> void:
 	_rows_of[&"backdrop"].show_value(tr(Backdrop.NAMES[Backdrop.choice]))
 	_rows_of[&"region"].show_value(region_name(region))
 	_rows_of[&"language"].show_value(Locale.name_of(language))
+	if android != null and android.supports_root_scan():
+		var count := android.rom_roots().size()
+		_rows_of[&"rom_folders"].show_value("None" if count == 0 else ("%d folder" % count if count == 1 else "%d folders" % count))
+		var st := android.onboarding_state()
+		var ra_user := str(st.get("ra_username", ""))
+		_rows_of[&"setup_wizard"].show_value(ra_user if not ra_user.is_empty() else "Configure")
+		var hidden_cnt := LinuxStore.as_array(st.get("hidden_shelves", [])).size()
+		_rows_of[&"hidden_shelves"].show_value("All shown" if hidden_cnt == 0 else "%d hidden" % hidden_cnt)
+		_rows_of[&"file_server"].show_value("LAN Upload")
+		_rows_of[&"duplicate_finder"].show_value("Scan & Delete")
+		_rows_of[&"name_cleaner"].show_value("Tidy Titles")
 
 
 ## How the settings name [param region] (empty: none).

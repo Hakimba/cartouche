@@ -11,6 +11,14 @@ const LEFT := 8.96
 const RIGHT := 25.6
 const VERTICAL := 7.68
 
+var center_ratio := 0.5:
+	set(value):
+		if center_ratio != value:
+			center_ratio = value
+			if is_node_ready():
+				_centre()
+var max_width_override := -1.0
+
 var _panel := SatinPanel.Backing.new(self, StudioTokens.Look.SATIN)
 var _key := SatinPanel.Backing.new(self, StudioTokens.Look.KEY)
 var _line := StudioText.new("", StudioTokens.Face.JAKARTA_800, 29.44, -0.01)
@@ -53,7 +61,8 @@ func _draw() -> void:
 
 func show_title(text: String, marks: Array[Vector2i], direction := 0) -> void:
 	_line = StudioText.new(text, StudioTokens.Face.JAKARTA_800, 29.44, -0.01)
-	_line.fit(MAX_WIDTH - LEFT - KEY - GAP - RIGHT)
+	var limit := max_width_override if max_width_override > 0.0 else MAX_WIDTH
+	_line.fit(limit - LEFT - KEY - GAP - RIGHT)
 	size = Vector2(LEFT + KEY + GAP + _line.width + RIGHT, maxf(KEY, _line.height) + 2.0 * VERTICAL)
 	_marks.clear()
 	_bold.clear()
@@ -74,6 +83,7 @@ func show_title(text: String, marks: Array[Vector2i], direction := 0) -> void:
 
 
 func move_top(top: float) -> void:
+	top = maxf(top, 84.0)
 	if top == _wanted_top:
 		return
 	if _move:
@@ -87,4 +97,5 @@ func move_top(top: float) -> void:
 
 
 func _centre() -> void:
-	position.x = (get_parent_control().size.x - size.x) / 2.0
+	var pw := get_parent_control().size.x
+	position.x = clampf(pw * center_ratio - size.x / 2.0, 16.0, maxf(16.0, pw - size.x - 16.0))

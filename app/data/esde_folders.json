@@ -1,0 +1,245 @@
+{
+  "skip_dirs": [
+    "bios",
+    "cache",
+    "cheats",
+    "cheats_ni",
+    "cheats_ws",
+    "config",
+    "cores",
+    "covers",
+    "downloaded_media",
+    "gamesettings",
+    "hostfs",
+    "images",
+    "inputprofiles",
+    "load",
+    "logs",
+    "media",
+    "memcard-backups",
+    "memcards",
+    "nand",
+    "overlays",
+    "patches",
+    "ppsspp_state",
+    "resourcepacks",
+    "resources",
+    "savedata",
+    "saves",
+    "savestates",
+    "screenshots",
+    "sdmc",
+    "shaders",
+    "snaps",
+    "sstates",
+    "states",
+    "statesaves",
+    "sysdata",
+    "system",
+    "textures",
+    "thumbnails",
+    "videos"
+  ],
+  "platforms": {
+    "atari2600": {
+      "era_year": 1977,
+      "ra_console_id": 25,
+      "esde_dir": "atari2600",
+      "folders": ["atari2600", "2600"],
+      "unique_extensions": ["a26"],
+      "preferred_linux_players": ["stella", "stella2014"]
+    },
+    "nes": {
+      "era_year": 1983,
+      "ra_console_id": 7,
+      "esde_dir": "nes",
+      "folders": ["nes", "famicom", "fc", "fds", "nintendoentertainmentsystem"],
+      "unique_extensions": ["nes", "fds", "unf", "unif"],
+      "preferred_linux_players": ["nestopia", "fceumm", "mesen", "quicknes"]
+    },
+    "master": {
+      "era_year": 1985,
+      "ra_console_id": 11,
+      "esde_dir": "mastersystem",
+      "folders": ["mastersystem", "master", "sms", "markiii"],
+      "unique_extensions": ["sms"],
+      "preferred_linux_players": ["genesis_plus_gx", "picodrive", "gearsystem"]
+    },
+    "tg16": {
+      "era_year": 1987,
+      "ra_console_id": 8,
+      "esde_dir": "tg16",
+      "folders": ["tg16", "pcengine", "pce", "turbografx16", "turbografx"],
+      "unique_extensions": ["pce"],
+      "preferred_linux_players": ["mednafen_pce_fast", "mednafen_pce"]
+    },
+    "genesis": {
+      "era_year": 1988,
+      "ra_console_id": 1,
+      "esde_dir": "genesis",
+      "folders": ["genesis", "megadrive", "md", "gen", "segagenesis", "segamegadrive"],
+      "unique_extensions": ["md", "gen", "smd", "68k"],
+      "preferred_linux_players": ["genesis_plus_gx", "picodrive", "blastem"]
+    },
+    "gb": {
+      "era_year": 1989,
+      "ra_console_id": 4,
+      "esde_dir": "gb",
+      "folders": ["gb", "gameboy", "dmg"],
+      "unique_extensions": ["gb", "sgb"],
+      "preferred_linux_players": ["gambatte", "sameboy", "mgba", "gearboy"]
+    },
+    "snes": {
+      "era_year": 1990,
+      "ra_console_id": 3,
+      "esde_dir": "snes",
+      "folders": ["snes", "sfc", "superfamicom", "supernintendo", "supernes", "satellaview"],
+      "unique_extensions": ["sfc", "smc", "fig", "swc"],
+      "preferred_linux_players": ["snes9x", "bsnes", "mesen-s"]
+    },
+    "gamegear": {
+      "era_year": 1990,
+      "ra_console_id": 15,
+      "esde_dir": "gamegear",
+      "folders": ["gamegear", "gg"],
+      "unique_extensions": ["gg"],
+      "preferred_linux_players": ["genesis_plus_gx", "gearsystem"]
+    },
+    "segacd": {
+      "era_year": 1991,
+      "ra_console_id": 9,
+      "esde_dir": "segacd",
+      "folders": ["segacd", "megacd", "mega-cd"],
+      "unique_extensions": [],
+      "preferred_linux_players": ["genesis_plus_gx", "picodrive"]
+    },
+    "psx": {
+      "era_year": 1994,
+      "ra_console_id": 12,
+      "esde_dir": "psx",
+      "folders": ["psx", "ps1", "playstation", "psone", "playstation1"],
+      "unique_extensions": ["pbp"],
+      "preferred_linux_players": ["swanstation", "mednafen_psx_hw", "pcsx_rearmed", "linux.duckstation"]
+    },
+    "saturn": {
+      "era_year": 1994,
+      "ra_console_id": 39,
+      "esde_dir": "saturn",
+      "folders": ["saturn", "segasaturn"],
+      "unique_extensions": [],
+      "preferred_linux_players": ["mednafen_saturn", "kronos", "yabause"]
+    },
+    "n64": {
+      "era_year": 1996,
+      "ra_console_id": 2,
+      "esde_dir": "n64",
+      "folders": ["n64", "nintendo64", "n64dd"],
+      "unique_extensions": ["n64", "z64", "v64", "ndd"],
+      "preferred_linux_players": ["mupen64plus_next", "parallel_n64"]
+    },
+    "gbc": {
+      "era_year": 1998,
+      "ra_console_id": 6,
+      "esde_dir": "gbc",
+      "folders": ["gbc", "gameboycolor"],
+      "unique_extensions": ["gbc"],
+      "preferred_linux_players": ["gambatte", "sameboy", "mgba", "gearboy"]
+    },
+    "dreamcast": {
+      "era_year": 1998,
+      "ra_console_id": 40,
+      "esde_dir": "dreamcast",
+      "folders": ["dreamcast", "dc"],
+      "unique_extensions": ["cdi", "gdi"],
+      "preferred_linux_players": ["flycast", "linux.flycast"]
+    },
+    "ps2": {
+      "era_year": 2000,
+      "ra_console_id": 21,
+      "esde_dir": "ps2",
+      "folders": ["ps2", "playstation2"],
+      "unique_extensions": [],
+      "preferred_linux_players": ["linux.pcsx2", "pcsx2", "lrps2"]
+    },
+    "gba": {
+      "era_year": 2001,
+      "ra_console_id": 5,
+      "esde_dir": "gba",
+      "folders": ["gba", "gameboyadvance"],
+      "unique_extensions": ["gba"],
+      "preferred_linux_players": ["mgba", "vbam", "gpsp", "linux.mgba"]
+    },
+    "gc": {
+      "era_year": 2001,
+      "ra_console_id": 16,
+      "esde_dir": "gc",
+      "folders": ["gc", "gamecube", "ngc", "gcn"],
+      "unique_extensions": ["gcm", "gcz", "tgc", "rvz"],
+      "preferred_linux_players": ["linux.dolphin", "dolphin"]
+    },
+    "xbox": {
+      "era_year": 2001,
+      "ra_console_id": 0,
+      "esde_dir": "xbox",
+      "folders": ["xbox"],
+      "unique_extensions": [],
+      "preferred_linux_players": []
+    },
+    "nds": {
+      "era_year": 2004,
+      "ra_console_id": 18,
+      "esde_dir": "nds",
+      "folders": ["nds", "ds", "nintendods", "dsi"],
+      "unique_extensions": ["nds", "dsi"],
+      "preferred_linux_players": ["melondsds", "melonds", "desmume", "linux.melonds"]
+    },
+    "psp": {
+      "era_year": 2004,
+      "ra_console_id": 41,
+      "esde_dir": "psp",
+      "folders": ["psp", "playstationportable"],
+      "unique_extensions": ["cso"],
+      "preferred_linux_players": ["ppsspp", "linux.ppsspp"]
+    },
+    "xbox360": {
+      "era_year": 2005,
+      "ra_console_id": 0,
+      "esde_dir": "xbox360",
+      "folders": ["xbox360", "x360"],
+      "unique_extensions": [],
+      "preferred_linux_players": []
+    },
+    "wii": {
+      "era_year": 2006,
+      "ra_console_id": 19,
+      "esde_dir": "wii",
+      "folders": ["wii", "nintendowii"],
+      "unique_extensions": ["wbfs"],
+      "preferred_linux_players": ["linux.dolphin", "dolphin"]
+    },
+    "3ds": {
+      "era_year": 2011,
+      "ra_console_id": 0,
+      "esde_dir": "n3ds",
+      "folders": ["n3ds", "3ds", "nintendo3ds"],
+      "unique_extensions": ["3ds", "cci", "cxi", "cia"],
+      "preferred_linux_players": ["azahar", "citra", "panda3ds"]
+    },
+    "psvita": {
+      "era_year": 2011,
+      "ra_console_id": 0,
+      "esde_dir": "psvita",
+      "folders": ["psvita", "vita"],
+      "unique_extensions": ["vpk"],
+      "preferred_linux_players": []
+    },
+    "switch": {
+      "era_year": 2017,
+      "ra_console_id": 0,
+      "esde_dir": "switch",
+      "folders": ["switch", "nsw", "nintendoswitch"],
+      "unique_extensions": ["nsp", "xci"],
+      "preferred_linux_players": []
+    }
+  }
+}

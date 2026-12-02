@@ -23,6 +23,14 @@ signal battery_changed(battery: Battery)
 signal arrivals_told(arrivals: Arrivals)
 ## Emitted on Linux when an external emulator process started by [method launch_game] exits.
 signal emulator_exited
+## Emitted on Linux when background ES-DE root scanning starts, updates, or finishes.
+signal scan_progress(info: Dictionary)
+## Emitted on Linux when a background root scan finds changes and reloads the library.
+signal library_reloaded(answer: LibraryAnswer)
+## Emitted on Linux as recommended RetroArch cores download.
+signal core_download_progress(info: Dictionary)
+## Emitted on Linux when local/RetroAchievements details for a focused game load or update.
+signal game_details_loaded(details: Dictionary)
 ## Every operation's answer, read from its JSON; callers await the one carrying their request id.
 signal _answered(payload: Dictionary)
 
@@ -75,6 +83,8 @@ const ArtAnswer := AndroidWire.ArtAnswer
 
 ## The catalog, loaded when the app starts.
 var catalog := CatalogSummary.new({})
+## Last one-sweep ES-DE scan summary (`[{"platform_id", "folder", "games", "player_id"}]`).
+var last_root_summary: Array[Dictionary] = []
 ## The library's revision, as the latest answer told it: one more at each write of the plugin.
 var library_revision := 0
 
@@ -104,6 +114,14 @@ func _ready() -> void:
 		_plugin.connect(&"battery_changed", func(text: String) -> void: battery_changed.emit(Battery.new(_object(text))))
 		if _plugin.has_signal(&"emulator_exited"):
 			_plugin.connect(&"emulator_exited", emulator_exited.emit)
+		if _plugin.has_signal(&"scan_progress"):
+			_plugin.connect(&"scan_progress", func(text: String) -> void: scan_progress.emit(_object(text)))
+		if _plugin.has_signal(&"library_reloaded"):
+			_plugin.connect(&"library_reloaded", func(text: String) -> void: library_reloaded.emit(_typed(_object(text))))
+		if _plugin.has_signal(&"core_download_progress"):
+			_plugin.connect(&"core_download_progress", func(text: String) -> void: core_download_progress.emit(_object(text)))
+		if _plugin.has_signal(&"game_details_loaded"):
+			_plugin.connect(&"game_details_loaded", func(text: String) -> void: game_details_loaded.emit(_object(text)))
 	else:
 		(_plugin as DesktopPlugin).load_snapshot(Diagnostics.argument("snapshot"))
 		(_plugin as DesktopPlugin).start_with_backdrop(Diagnostics.argument("backdrop"), Diagnostics.argument("pixel-veil"))
@@ -116,6 +134,124 @@ func _ready() -> void:
 
 func has_active_emulator() -> bool:
 	return _plugin is LinuxPlugin and (_plugin as LinuxPlugin).has_active_emulator()
+
+
+func supports_root_scan() -> bool:
+	return _plugin is LinuxPlugin
+
+
+func rom_roots() -> PackedStringArray:
+	if not supports_root_scan():
+		return PackedStringArray()
+	var raw := _object(_query(&"romRoots", []))
+	var out := PackedStringArray()
+	for r_var: Variant in raw.get("roots", []):
+		out.append(str(r_var))
+	return out
+
+
+func play_stats() -> Dictionary:
+	if not supports_root_scan():
+		return {}
+	return _object(_query(&"playStats", []))
+
+
+func file_server_paths() -> Dictionary:
+	if not supports_root_scan():
+		return {"roms": [], "bios": ""}
+	return _object(_query(&"fileServerPaths", []))
+
+
+func cleanup_report() -> Dictionary:
+	if not supports_root_scan():
+		return {"name_candidates": [], "duplicates": []}
+	return _object(_query(&"cleanupReport", []))
+
+
+func delete_game_files(game_id: String) -> LibraryAnswer:
+	return _typed(await _request(&"deleteGameFiles", [game_id]))
+
+
+func delete_games_batch(game_ids: PackedStringArray) -> LibraryAnswer:
+	return _typed(await _request(&"deleteGamesBatch", [game_ids]))
+
+
+func save_rom_roots(roots: PackedStringArray) -> Dictionary:
+	return await _request(&"saveRomRoots", [roots])
+
+
+func create_esde_folders(root_path: String) -> Dictionary:
+	return await _request(&"createEsdeFolders", [root_path])
+
+
+func preview_rom_roots(roots: PackedStringArray) -> Dictionary:
+	return await _request(&"previewRomRoots", [roots])
+
+
+func apply_rom_roots(roots: PackedStringArray) -> LibraryAnswer:
+	var payload := await _request(&"applyRomRoots", [roots])
+	last_root_summary.clear()
+	for entry_var: Variant in payload.get("summary", []):
+		if entry_var is Dictionary:
+			last_root_summary.append(entry_var)
+	return _typed(payload)
+
+
+func needs_onboarding() -> bool:
+	if not supports_root_scan():
+		return false
+	var st := onboarding_state()
+	return not LinuxStore.as_bool(st.get("onboarding_done", false)) or not LinuxStore.as_bool(st.get("has_ra_key", false))
+
+
+func onboarding_state() -> Dictionary:
+	if not supports_root_scan():
+		return {"onboarding_done": true, "has_ra_key": false, "bios_dir": "", "ra_username": "", "rom_roots": []}
+	return _object(_query(&"onboardingState", []))
+
+
+func suggested_paths() -> Dictionary:
+	if not supports_root_scan():
+		return {}
+	return _object(_query(&"suggestedPaths", []))
+
+
+func create_bios_folder(path: String) -> Dictionary:
+	return await _request(&"createBiosFolder", [path])
+
+
+func recommended_cores() -> Dictionary:
+	if not supports_root_scan():
+		return {}
+	return _object(_query(&"recommendedCores", []))
+
+
+func download_recommended_cores() -> Dictionary:
+	return await _request(&"downloadRecommendedCores")
+
+
+func verify_retro_achievements(username: String, api_key: String) -> Dictionary:
+	return await _request(&"verifyRetroAchievements", [username, api_key])
+
+
+func complete_onboarding(payload: Dictionary) -> Dictionary:
+	return await _request(&"completeOnboarding", [payload])
+
+
+func start_background_root_scan() -> void:
+	if supports_root_scan() and _plugin.has_method(&"startBackgroundRootScan"):
+		_plugin.call(&"startBackgroundRootScan")
+
+
+func game_details_snapshot(game_id: String) -> Dictionary:
+	if not supports_root_scan() or not _plugin.has_method(&"gameDetailsSnapshot"):
+		return {}
+	return _object(_query(&"gameDetailsSnapshot", [game_id]))
+
+
+func request_game_details(game_id: String, force_refresh := false) -> void:
+	if supports_root_scan() and _plugin.has_method(&"fetchGameDetails"):
+		_plugin.call(&"fetchGameDetails", game_id, force_refresh)
 
 
 func _wants_linux_plugin() -> bool:

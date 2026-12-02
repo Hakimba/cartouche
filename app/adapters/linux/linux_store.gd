@@ -7,7 +7,12 @@ const LIBRARY_FILE := "user://linux_library.json"
 const SETTINGS_FILE := "user://linux_settings.json"
 const SELECTION_FILE := "user://linux_selection.json"
 const ARRIVALS_FILE := "user://linux_arrivals.json"
+const FACTS_FILE := "user://linux_facts_cache.json"
+const PLAY_STATS_FILE := "user://linux_play_stats.json"
+const ART_ABSENT_FILE := "user://linux_art_absent.json"
 const ART_DIR := "user://linux_art"
+const CORES_DIR := "user://linux_cores"
+const RA_CACHE_DIR := "user://linux_ra_cache"
 const SCHEMA_VERSION := 1
 
 
@@ -96,11 +101,18 @@ static func write_json_atomic(path: String, data: Dictionary) -> bool:
 static func default_settings() -> Dictionary:
 	return {
 		"first_launch": true,
+		"onboarding_done": false,
+		"rom_roots": [],
+		"bios_dir": "",
+		"ra_username": "",
+		"ra_api_key": "",
+		"window_fullscreen": false,
 		"edge_smoothing": "4x",
 		"games_float": false,
 		"sound_level": 10,
 		"backdrop": "light",
 		"pixel_veil": true,
+		"pink_mode": false,
 		"games_in_line": false,
 		"preferred_region": "North America",
 		"button_styles": ["xbox", "nintendo", "playstation"],
@@ -111,6 +123,7 @@ static func default_settings() -> Dictionary:
 		],
 		"languages": ["en", "fr", "de", "es", "it", "pt", "pt_BR", "ja"],
 		"backdrops": ["light", "dark", "light_grey", "anthracite", "device"],
+		"hidden_shelves": [],
 		"ok": true,
 	}
 
@@ -170,3 +183,45 @@ static func load_selection() -> Dictionary:
 
 static func save_selection(selection: Dictionary) -> bool:
 	return write_json_atomic(SELECTION_FILE, selection)
+
+
+static func load_facts_cache() -> Dictionary:
+	return read_json_dict(FACTS_FILE)
+
+
+static func save_facts_cache(facts: Dictionary) -> bool:
+	return write_json_atomic(FACTS_FILE, facts)
+
+
+static func load_play_stats() -> Dictionary:
+	return read_json_dict(PLAY_STATS_FILE)
+
+
+static func save_play_stats(stats: Dictionary) -> bool:
+	return write_json_atomic(PLAY_STATS_FILE, stats)
+
+
+static func load_art_absent() -> Dictionary:
+	return read_json_dict(ART_ABSENT_FILE)
+
+
+static func save_art_absent(absent: Dictionary) -> bool:
+	return write_json_atomic(ART_ABSENT_FILE, absent)
+
+
+static func ensure_cores_dir() -> String:
+	var path := ProjectSettings.globalize_path(CORES_DIR)
+	DirAccess.make_dir_recursive_absolute(path)
+	return path
+
+
+static func ra_console_cache_path(ra_console_id: int) -> String:
+	var dir := ProjectSettings.globalize_path(RA_CACHE_DIR)
+	DirAccess.make_dir_recursive_absolute(dir)
+	return dir.path_join("console_%d.json" % ra_console_id)
+
+
+static func ra_game_cache_path(ra_game_id: int) -> String:
+	var dir := ProjectSettings.globalize_path(RA_CACHE_DIR)
+	DirAccess.make_dir_recursive_absolute(dir)
+	return dir.path_join("game_%d.json" % ra_game_id)

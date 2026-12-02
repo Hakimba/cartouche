@@ -26,6 +26,7 @@ Build and check commands, the rules of the code and what a pull request needs ar
 | try a build on a device, measure it | [device-testing.md](device-testing.md) |
 | drive a running build from a script | [debug-bridge.md](debug-bridge.md) |
 | publish a version (maintainers) | [releasing.md](releasing.md) |
+| fork release & upstream handoff notes | [handoff.md](handoff.md) |
 
 ## Repository layout
 

@@ -83,7 +83,17 @@ var _shelves: Array[AndroidServices.Shelf]:
 	get:
 		return _screens.library.shelves if _screens.library else [] as Array[AndroidServices.Shelf]
 var _shelf := 0
+var _console_pos := 0
+var _rail_entries: Array[Dictionary] = []
+var _hidden_shelves: Array[String] = []
 var _screen := Screen.CONSOLES
+var _row_suppressed := false
+var _shelf_zoom_out := false
+var _was_launching := false
+var _returning_to_grid := false
+var _last_browser_mode := "grid"
+var _split_tween: Tween
+var _fly_tween: Tween
 var _console_arrival: ConsoleArrival
 var _positions: Dictionary[String, int] = {}
 var _platforms: Dictionary[String, AndroidServices.Platform] = {}
@@ -124,6 +134,7 @@ var _room_energy := NAN
 var _row_platform := ""
 ## The game in the middle of the games screen as last seen there; none elsewhere.
 var _middle: AndroidServices.Game
+var _left_focus := false
 
 @onready var _room: WorldEnvironment = $Environment
 @onready var _row: ShelfRow = %Row
@@ -150,15 +161,18 @@ var _middle: AndroidServices.Game
 @onready var _games_hints: Control = %GamesHints
 @onready var _properties: DiscProperties = %Properties
 @onready var _order: ConsoleOrder = %ConsoleOrder
+@onready var _edit_hint: Control = $ConsoleTitle/ConsoleHints/Edit
 @onready var _arrange_hint: Control = %Arrange
 @onready var _search: GameSearch = %Search
 @onready var _title_marks: TitleMarks = %TitleMarks
 @onready var _clear_hint: Control = %ClearFilter
 @onready var _random_hint: Control = %RandomHint
+@onready var _side_panel: GameSidePanel = %GameSidePanel
 @onready var _touch := CarouselTouch.new(_consoles, _row, _rail, _add_ball)
 @onready var _toss := GameToss.new()
 @onready var _new_games := NewGames.new()
 @onready var _dots := NewGameDots.new()
+var _ra_timer := Timer.new()
 
 
 func _enter_tree() -> void:
@@ -225,7 +239,7 @@ func _ready() -> void:
 	# Read at once, before the first frame: it is drawn on the backdrop chosen, whatever the library's size.
 	var stored := android.backdrop()
 	Diagnostics.trace("backdrop", "%s; the system's theme dark=%s, followed=%s" % [Backdrop.show(stored.backdrop,
-		stored.pixel_veil), Backdrop.system_dark.call(), DisplayServer.is_dark_mode_supported()])
+		stored.pixel_veil, stored.pink_mode), Backdrop.system_dark.call(), DisplayServer.is_dark_mode_supported()])
 	# Asked first, its art looked for as soon as it is sent: the plugin reads the library while the
 	# scene sets itself up.
 	android.art_changed.connect(_on_art_changed)
@@ -250,7 +264,7 @@ func _ready() -> void:
 	_search.changed.connect(_on_search_changed)
 	_search.opened.connect(_on_search_opened)
 	_screens.place = _place_console
-	_touch.entered.connect(_enter)
+	_touch.entered.connect(_open_selected_tile)
 	_sequence.games_arrived.connect(_show_games_logo)
 	_touch.long_pressed.connect(_long_press)
 	_touch.lifted.connect(_let_go)
@@ -289,6 +303,16 @@ func _ready() -> void:
 	_on_clock_timeout()
 	_battery.show_battery(android.battery())
 	android.battery_changed.connect(_battery.show_battery)
+	if android.has_signal(&"scan_progress"):
+		android.scan_progress.connect(_on_background_scan_progress)
+	if android.has_signal(&"library_reloaded"):
+		android.library_reloaded.connect(_on_background_library_reloaded)
+	if android.has_signal(&"game_details_loaded"):
+		android.game_details_loaded.connect(_on_game_details_loaded)
+	_ra_timer.one_shot = true
+	_ra_timer.wait_time = 0.25
+	_ra_timer.timeout.connect(_on_ra_fetch_timeout)
+	add_child(_ra_timer)
 	var awaited_ms := Time.get_ticks_msec()
 	var answer: AndroidServices.LibraryAnswer = await asked_library.taken()
 	if not answer.ok:
@@ -299,12 +323,16 @@ func _ready() -> void:
 	_row.games_in_line = settings.games_in_line
 	if settings.has_button_style:
 		Controls.style = settings.button_style
+	if android.supports_root_scan() and not OS.has_feature("headless"):
+		if LinuxStore.as_bool(android.onboarding_state().get("window_fullscreen", false)):
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	EdgeSmoothingScreen.smooth(get_viewport(), EdgeSmoothingScreen.MSAA[settings.edge_smoothing])
 	get_tree().call_group(&"edge_smoothing", &"smoothing_changed")
 	for art in answer.art:
 		_art.add(art)
 	for game_id in answer.absent:
 		_art.mark_absent(game_id)
+	_refresh_hidden_shelves()
 	_show_library(answer.library)
 	# The damaged file is kept aside, but the consoles it held are gone: they must be added again.
 	if answer.has_load_problem:
@@ -315,6 +343,7 @@ func _ready() -> void:
 	var screens_ms := Time.get_ticks_msec()
 	_uncover(not _screens.arrived)
 	_new_games.read_again()
+	android.start_background_root_scan()
 	# Once the carousel is on screen: reading sounds and the other shelves' media must not delay it.
 	get_tree().process_frame.connect(_game_launch.prepare.bind(_appearance.insertions.values()),
 		CONNECT_ONE_SHOT)
@@ -326,10 +355,18 @@ func _ready() -> void:
 		var trace: Node = (load("res://dev/start_trace.gd") as GDScript).new(self, _row, _art, answer.library.games.size(),
 			_shelves.size(), [started, read_ms, awaited_ms, answered_ms, library_shown_ms, screens_ms])
 		add_child(trace)
+	if not _demo and not OS.has_feature("headless"):
+		UpdateChecker.new().check_async(self, func(info: Dictionary) -> void:
+			if LinuxStore.as_bool(info.get("update_available", false)):
+				_show_message("Update available: %s" % str(info.get("latest", ""))))
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED:
+	var desktop_out := not OS.has_feature("android") and what == NOTIFICATION_APPLICATION_FOCUS_OUT
+	var desktop_in := not OS.has_feature("android") and what == NOTIFICATION_APPLICATION_FOCUS_IN and _left_focus
+	if what == NOTIFICATION_APPLICATION_PAUSED or desktop_out:
+		if desktop_out:
+			_left_focus = true
 		_toss.finish()
 		_let_go()
 		_remember()
@@ -338,13 +375,16 @@ func _notification(what: int) -> void:
 		_direction.let_go()
 		_ways.let_go()
 		_add_ball.close(false)
-	elif what == NOTIFICATION_APPLICATION_RESUMED:
+	elif what == NOTIFICATION_APPLICATION_RESUMED or desktop_in:
+		_left_focus = false
 		# Where the system tells no change of its theme, it is read again on the way back.
 		_follow_system_theme()
 		# Games may have been copied into the folders meanwhile, or deleted. The first comes before the carousel is set up,
 		# which reads them once shown.
 		if is_node_ready():
 			_new_games.read_again()
+			if not android.has_active_emulator():
+				android.start_background_root_scan()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		Diagnostics.trace("touch", "back requested")
 		_press_back.call_deferred()
@@ -383,7 +423,7 @@ func _process(delta: float) -> void:
 	if room != _room_energy:
 		_room_energy = room
 		_room.environment.ambient_light_energy = room
-	var gone := _front() == CarouselState.Front.GAMES and not _game_launch.is_inserting()
+	var gone := _front() == CarouselState.Front.GAMES and not _game_launch.is_inserting() and not _row_suppressed
 	# While a launch is checked, and as the black fades after the game, they stay away.
 	var behind := 0.0 if gone and _game_launch.is_busy() \
 		else move_toward(_sequence.behind_amount, 0.0 if gone else 1.0, delta / _BEHIND_FADE_S)
@@ -409,6 +449,13 @@ func _process(delta: float) -> void:
 	_row_resting = resting
 	if _row_is_behind() and (taken & CarouselState.Take.SHELF) != 0:
 		_show_waiting_shelf()
+	var launching := _game_launch.is_busy()
+	if _was_launching and not launching:
+		_was_launching = false
+		_sync_split_layout(true)
+		_sync_side_panel()
+	elif launching:
+		_was_launching = true
 	# A library read before a name or a label the properties still wait for would show without it.
 	if _new_games.has_library() and _can(CarouselState.Take.LIBRARY) and not _properties.awaits_answer():
 		var library := _new_games.take_library()
@@ -425,12 +472,105 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key and key.pressed and not key.echo:
+		if key.keycode == KEY_F11:
+			get_viewport().set_input_as_handled()
+			var is_full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+			if android.supports_root_scan():
+				android.save_setting(&"window_fullscreen", not is_full)
+			return
+		if key.keycode == KEY_ESCAPE:
+			if _screen == Screen.GAMES and android.supports_root_scan() and _can(CarouselState.Take.PRESS) and _shown:
+				if _returning_to_grid:
+					return
+				get_viewport().set_input_as_handled()
+				_back_to_shelf_grid()
+				return
+			if _can_open_escape_menu():
+				get_viewport().set_input_as_handled()
+				_open_escape_menu()
+				return
+		if _handle_desktop_key(key):
+			return
+	var pad := event as InputEventJoypadButton
+	if pad and pad.pressed and pad.button_index == JOY_BUTTON_START and _can_open_escape_menu():
+		get_viewport().set_input_as_handled()
+		_open_escape_menu()
+		return
+	var wheel := event as InputEventMouseButton
+	if wheel and wheel.pressed and _handle_mouse_wheel(wheel):
+		return
 	var moved := _direction.update(event)
 	if _toss.is_busy():
 		if event.is_pressed() and not event.is_echo() and Diagnostics.enabled:
 			Diagnostics.trace("carousel", "press during the toss ignored: %s" % event.as_text())
 		return
 	_handle_input(event, moved)
+
+
+func _handle_desktop_key(key: InputEventKey) -> bool:
+	if not _shown or _search.is_open() or _toss.is_busy() or _game_launch.is_busy() or _properties.is_open() or _order.is_open():
+		return false
+	if _screen not in [Screen.CONSOLES, Screen.GAMES]:
+		return false
+	match key.keycode:
+		KEY_A:
+			_step_direction(-1)
+		KEY_D:
+			_step_direction(1)
+		KEY_W:
+			if _screen == Screen.GAMES:
+				_toss_selected()
+			elif _screen == Screen.CONSOLES and _can(CarouselState.Take.PRESS):
+				_add_ball.open()
+		KEY_S:
+			if _screen == Screen.CONSOLES and _shelves.size() > 1 and _can(CarouselState.Take.PRESS):
+				_open_order()
+		KEY_G:
+			if not _shelves.is_empty():
+				if _screen == Screen.CONSOLES and android.supports_root_scan():
+					_enter_shelf_grid()
+				else:
+					_open_game_browser("grid", _row.selected_game().id if _row.has_games() else "")
+		KEY_R:
+			if not _shelves.is_empty():
+				_open_game_browser("recent", _row.selected_game().id if _row.has_games() else "")
+		_:
+			return false
+	get_viewport().set_input_as_handled()
+	return true
+
+
+func _handle_mouse_wheel(wheel: InputEventMouseButton) -> bool:
+	if not _shown or _search.is_open() or _toss.is_busy() or _game_launch.is_busy() or _properties.is_open() or _order.is_open():
+		return false
+	if _side_panel.is_pointer_inside():
+		return false
+	if _screen not in [Screen.CONSOLES, Screen.GAMES]:
+		return false
+	var dir := 0
+	if wheel.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_LEFT]:
+		dir = -1
+	elif wheel.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_RIGHT]:
+		dir = 1
+	if dir == 0:
+		return false
+	_step_direction(dir)
+	get_viewport().set_input_as_handled()
+	return true
+
+
+func _step_direction(dir: int) -> void:
+	if not _can(CarouselState.Take.PRESS):
+		return
+	_resting.wake()
+	if _screen == Screen.CONSOLES:
+		_add_ball.close()
+		_consoles.step(dir)
+	elif _screen == Screen.GAMES:
+		_row.step(dir)
 
 
 func _handle_input(event: InputEvent, moved: bool) -> void:
@@ -455,7 +595,7 @@ func _handle_input(event: InputEvent, moved: bool) -> void:
 		CarouselState.Command.ADD_CONSOLE:
 			_add_console()
 		CarouselState.Command.ENTER:
-			_enter()
+			_open_selected_tile()
 		CarouselState.Command.HOLD_ROW:
 			_row.hold(_direction.direction)
 		CarouselState.Command.RELEASE_ROW:
@@ -472,7 +612,11 @@ func _handle_input(event: InputEvent, moved: bool) -> void:
 			Sounds.play(SoundEffects.Cue.BACK)
 			_search.clear()
 		CarouselState.Command.LEAVE:
-			_leave()
+			if android.supports_root_scan():
+				if not _returning_to_grid:
+					_back_to_shelf_grid()
+			else:
+				_leave()
 		CarouselState.Command.PROPERTIES:
 			_open_properties()
 	get_viewport().set_input_as_handled()
@@ -596,8 +740,12 @@ func _show_emptied(library: AndroidServices.Library) -> void:
 ## Each console's rail tile tells how many new games it has.
 func _show_badges() -> void:
 	var counts: Array[int] = []
-	for shelf in _shelves:
-		counts.append(_new_games.count(shelf))
+	for entry in _rail_entries:
+		if str(entry.get("kind", "")) == "shelf":
+			var idx := LinuxStore.as_int(entry.get("shelf_idx", -1), -1)
+			counts.append(_new_games.count(_shelves[idx]) if idx >= 0 and idx < _shelves.size() else 0)
+		else:
+			counts.append(0)
 	_rail.announce(counts)
 
 
@@ -629,6 +777,7 @@ func _lay_out() -> void:
 	StageLens.aim(_camera, _camera.fov, layout)
 	_screens.console_point = layout.on_stage(
 		Vector2(CarouselLayout.FRAME.x / 2.0, _CONSOLE_Y + _CONSOLES_LOWER_PX - ConsoleRow.RAISE_PX))
+	_sync_split_layout(false)
 
 
 ## Forgets the finger, as if lifted: a screen changing under it leaves nothing pending.
@@ -662,6 +811,8 @@ func _show_library(library: AndroidServices.Library, shown := "", middles: Dicti
 		if _shelves[i].platform_id == asked:
 			_shelf = i
 	if _shelves.is_empty():
+		_rail_entries.clear()
+		_console_pos = 0
 		_rail.show_consoles([] as Array[String], 0)
 		_show_rail()
 		return
@@ -669,20 +820,13 @@ func _show_library(library: AndroidServices.Library, shown := "", middles: Dicti
 	# others' load once the carousel shows.
 	_shelf_models.clear()
 	var models: Array[PackedScene] = []
-	var items: Array[ConsoleRow.Item] = []
-	var folders: Array[String] = []
 	for shelf in _shelves:
 		if _shown or shelf == _shelves[_shelf]:
 			models.append_array(_models_of(shelf).values())
 		_positions[shelf.platform_id] = _kept_position(shelf, middles[shelf.platform_id]) \
 			if middles.has(shelf.platform_id) else shelf.selected
-		items.append(_console_item(shelf))
-		folders.append(items.back().folder)
 	_row.keep_models(models)
-	_consoles.show_consoles(items, _shelf)
-	_rail.show_consoles(folders, _shelf)
-	_show_badges()
-	_show_rail()
+	_sync_rail_items(true)
 	# A console alone has no order to be put in.
 	_arrange_hint.visible = _shelves.size() > 1
 	_show_platform()
@@ -690,6 +834,127 @@ func _show_library(library: AndroidServices.Library, shown := "", middles: Dicti
 		var game := _row.selected_game()
 		Diagnostics.trace("carousel", "restored %s on %s in %.1f ms" % [
 			game.title, game.platform_id, (Time.get_ticks_usec() - started) / 1000.0])
+
+
+static var _hub_idle_anim: Animation
+
+
+func _is_hub_selected() -> bool:
+	return _console_pos >= 0 and _console_pos < _rail_entries.size() \
+		and str(_rail_entries[_console_pos].get("kind", "")) == "hub"
+
+
+func _refresh_hidden_shelves() -> void:
+	_hidden_shelves.clear()
+	if android == null:
+		return
+	for h_var: Variant in LinuxStore.as_array(android.onboarding_state().get("hidden_shelves", [])):
+		var hid := str(h_var).strip_edges()
+		if not hid.is_empty():
+			_hidden_shelves.append(hid)
+
+
+func _sync_rail_items(include_hubs: bool) -> void:
+	var items: Array[ConsoleRow.Item] = []
+	var folders: Array[String] = []
+	_rail_entries.clear()
+	for i in _shelves.size():
+		if include_hubs and _hidden_shelves.has(_shelves[i].platform_id):
+			continue
+		var item := _console_item(_shelves[i])
+		items.append(item)
+		folders.append(item.folder)
+		_rail_entries.append({"kind": "shelf", "shelf_idx": i, "folder": item.folder})
+	if include_hubs and android != null and android.supports_root_scan() and not _shelves.is_empty():
+		var hubs := [
+			{"id": "__hub:recent", "label": "Last Played", "sub": "Resume recent games"},
+			{"id": "__hub:pc", "label": "PC Games", "sub": "PC & GameNative titles"},
+			{"id": "__hub:apps", "label": "App Drawer", "sub": "Desktop applications"},
+		]
+		for h_dict: Dictionary in hubs:
+			var hid := str(h_dict["id"])
+			if _hidden_shelves.has(hid):
+				continue
+			var h_item := _hub_console_item(hid, str(h_dict["label"]), str(h_dict["sub"]), RailTile.hub_gel(hid))
+			items.append(h_item)
+			folders.append(hid)
+			_rail_entries.append({"kind": "hub", "id": hid, "folder": hid})
+	var target_pos := -1
+	for r_i in _rail_entries.size():
+		var entry := _rail_entries[r_i]
+		if str(entry.get("kind", "")) == "shelf" and LinuxStore.as_int(entry.get("shelf_idx", -1), -1) == _shelf:
+			target_pos = r_i
+			break
+	if target_pos < 0 and not _rail_entries.is_empty():
+		target_pos = 0
+		if str(_rail_entries[0].get("kind", "")) == "shelf":
+			_shelf = LinuxStore.as_int(_rail_entries[0].get("shelf_idx", 0), 0)
+	_console_pos = clampi(target_pos, 0, maxi(_rail_entries.size() - 1, 0))
+	_edit_hint.visible = not _rail_entries.is_empty() and not _is_hub_selected()
+	_consoles.show_consoles(items, _console_pos)
+	_rail.show_consoles(folders, _console_pos)
+	_show_badges()
+	_show_rail()
+
+
+static func _hub_console_item(hub_id: String, label: String, sub: String, gel: Color) -> ConsoleRow.Item:
+	var root := Node3D.new()
+	root.name = hub_id.replace(":", "_")
+
+	var plinth := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.24, 0.145, 0.026)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.14, 0.15, 0.19)
+	mat.roughness = 0.35
+	mat.metallic = 0.25
+	box.material = mat
+	plinth.mesh = box
+	root.add_child(plinth)
+
+	var accent := MeshInstance3D.new()
+	var bar := BoxMesh.new()
+	bar.size = Vector3(0.242, 0.014, 0.028)
+	var bar_mat := StandardMaterial3D.new()
+	bar_mat.albedo_color = gel
+	bar_mat.emission_enabled = true
+	bar_mat.emission = gel
+	bar_mat.emission_energy_multiplier = 0.55
+	bar.material = bar_mat
+	accent.mesh = bar
+	accent.position = Vector3(0.0, 0.068, 0.0)
+	root.add_child(accent)
+
+	var title_lbl := Label3D.new()
+	title_lbl.text = label
+	title_lbl.font_size = 38
+	title_lbl.pixel_size = 0.001
+	title_lbl.outline_size = 6
+	title_lbl.modulate = Color.WHITE
+	title_lbl.outline_modulate = Color(0.08, 0.08, 0.12)
+	title_lbl.position = Vector3(0.0, 0.014, 0.015)
+	root.add_child(title_lbl)
+
+	var sub_lbl := Label3D.new()
+	sub_lbl.text = sub
+	sub_lbl.font_size = 18
+	sub_lbl.pixel_size = 0.001
+	sub_lbl.outline_size = 4
+	sub_lbl.modulate = Color(0.84, 0.86, 0.92)
+	sub_lbl.outline_modulate = Color(0.08, 0.08, 0.12)
+	sub_lbl.position = Vector3(0.0, -0.028, 0.015)
+	root.add_child(sub_lbl)
+
+	return ConsoleRow.Item.new(root, ConsoleRow.Rest.new(), hub_id)
+
+
+static func _hub_idle_animation() -> Animation:
+	if _hub_idle_anim != null:
+		return _hub_idle_anim
+	var anim := Animation.new()
+	anim.length = 0.1
+	_hub_idle_anim = anim
+	return anim
 
 
 ## The index of [param middle] (a game id) in [param shelf], or the place it stood at when it is gone.
@@ -778,6 +1043,7 @@ func _enter() -> void:
 
 
 func _leave() -> void:
+	_stop_fly_tween()
 	Sounds.play(SoundEffects.Cue.BACK)
 	_go(Screen.LEAVING)
 	_row.freeze()
@@ -786,12 +1052,15 @@ func _leave() -> void:
 	_rail.rise(StudioTokens.TR_GAMES_RAIL_BACK_S, maxf(0.0, _sequence.trip_s() - StudioTokens.TR_GAMES_RAIL_BACK_S))
 	_sequence.leave()
 	await _sequence.finished
+	_row_suppressed = false
 	_show_title()
 	_go(Screen.CONSOLES)
 
 
 ## Going in, the games' logo comes with the games, fading in over them.
 func _show_games_logo() -> void:
+	if _row_suppressed:
+		return
 	_games_logo.visible = true
 	_games_logo.modulate.a = 0.0
 	_games_logo_fade = Motion.restart(self, _games_logo_fade)
@@ -815,10 +1084,11 @@ func _go(screen_to: Screen) -> void:
 		"%s cannot follow %s" % [Screen.keys()[screen_to], Screen.keys()[_screen]])
 	_toss.finish()
 	_show_waiting_shelf()
-	_games_logo.visible = CarouselState.front(screen_to) == CarouselState.Front.GAMES
-	var games := screen_to == Screen.GAMES and _screen != Screen.PROPERTIES
+	_games_logo.visible = CarouselState.front(screen_to) == CarouselState.Front.GAMES and not _row_suppressed
+	var games := screen_to == Screen.GAMES and _screen != Screen.PROPERTIES and not _row_suppressed
 	var from := _screen
 	_screen = screen_to
+	_sync_split_layout(false)
 	# Arrived, by the animation into or out of the console or straight from another screen; with no console, nothing
 	# stands.
 	if screen_to in [Screen.CONSOLES, Screen.GAMES] and not _shelves.is_empty():
@@ -839,12 +1109,14 @@ func _go(screen_to: Screen) -> void:
 		if screen_to == Screen.LEAVING:
 			_games_hints.modulate.a = 0.0
 		_games_hint_fade.tween_property(_games_hints, ^"modulate:a",
-			1.0 if screen_to == Screen.GAMES else 0.0, StudioTokens.TR_GAMES_HINTS_S)
+			1.0 if screen_to == Screen.GAMES and not _row_suppressed else 0.0, StudioTokens.TR_GAMES_HINTS_S)
 	Diagnostics.trace("carousel", "screen %s" % Screen.keys()[screen_to])
+	_sync_side_panel()
 	screen_changed.emit(screen_to)
 
 
 func _launch() -> void:
+	_stop_fly_tween()
 	Sounds.play(SoundEffects.Cue.LAUNCH)
 	var game := _row.selected_game()
 	# The launch fades the hints from there and gives them back whole.
@@ -854,6 +1126,9 @@ func _launch() -> void:
 	# The placeholder brings the game's own medium from its own length away.
 	_stand(_appearance.animation_of(platform, game.medium))
 	_game_launch.launch(game, game.last_disc, _appearance.insertions[platform.media])
+	_was_launching = _game_launch.is_busy()
+	_sync_split_layout(true)
+	_sync_side_panel()
 
 
 ## Stores the selected game and its platform, for the next start.
@@ -901,6 +1176,7 @@ func _on_row_selection_changed(_game: AndroidServices.Game) -> void:
 	_art_focus.start()
 	if _screen == Screen.GAMES:
 		_show_title()
+		_sync_side_panel()
 
 
 func _on_search_changed() -> void:
@@ -908,6 +1184,7 @@ func _on_search_changed() -> void:
 	_title_position = _row.selected_position()
 	if _front() == CarouselState.Front.GAMES:
 		_show_title()
+		_sync_side_panel()
 
 
 func _on_search_opened(open: bool) -> void:
@@ -918,10 +1195,21 @@ func _on_search_opened(open: bool) -> void:
 
 func _on_consoles_selection_changed(index: int) -> void:
 	_rail.go_to(_consoles.target())
-	_shelf = index
-	_use_platform()
-	_row_platform = ""
-	Diagnostics.trace("carousel", "platform %s" % _shelves[_shelf].platform_id)
+	_console_pos = index
+	if _console_pos < 0 or _console_pos >= _rail_entries.size():
+		return
+	var entry := _rail_entries[_console_pos]
+	if str(entry.get("kind", "")) == "shelf":
+		_shelf = LinuxStore.as_int(entry.get("shelf_idx", 0), 0)
+		_use_platform()
+		_row_platform = ""
+		_edit_hint.visible = true
+		Diagnostics.trace("carousel", "platform %s" % _shelves[_shelf].platform_id)
+	elif str(entry.get("kind", "")) == "hub":
+		_stand(_hub_idle_animation())
+		_focus.gel = _selected_gel()
+		_edit_hint.visible = false
+		Diagnostics.trace("carousel", "hub %s" % str(entry.get("id", "")))
 
 
 func _on_clock_timeout() -> void:
@@ -943,22 +1231,152 @@ func _on_game_launch_failed(code: StringName) -> void:
 
 
 func _selected_gel() -> Color:
+	if _is_hub_selected():
+		return RailTile.hub_gel(str(_rail_entries[_console_pos].get("id", "")))
 	return StudioTokens.NEUTRAL if _shelves.is_empty() else _appearance.gel(_shelves[_shelf].platform_id)
 
 
+func _open_selected_tile() -> void:
+	if _rail_entries.is_empty():
+		return
+	if _is_hub_selected():
+		match str(_rail_entries[_console_pos].get("id", "")):
+			"__hub:recent":
+				_shelf_zoom_out = false
+				_open_game_browser("recent")
+			"__hub:pc":
+				_open_app_drawer("pc")
+			"__hub:apps":
+				_open_app_drawer("apps")
+		return
+	if android != null and android.supports_root_scan():
+		_enter_shelf_grid()
+		return
+	_enter()
+
+
+func _enter_shelf_grid() -> void:
+	if _shelves.is_empty():
+		return
+	_shelf_zoom_out = true
+	_row_suppressed = true
+	_row.visible = false
+	Sounds.play(SoundEffects.Cue.SELECT)
+	_new_games.enter(_shelves[_shelf].platform_id)
+	_go(Screen.ENTERING)
+	_consoles.face_front()
+	_sequence.enter()
+	await _sequence.finished
+	_go(Screen.GAMES)
+	_open_game_browser("grid")
+
+
+func _back_to_shelf_grid() -> void:
+	if _returning_to_grid:
+		return
+	if _shelves.is_empty():
+		_leave()
+		return
+	_returning_to_grid = true
+	_stop_fly_tween()
+	_remember()
+	var game := _row.selected_game() if _row.has_games() else null
+	var cur_id := game.id if game != null else ""
+	var pid := _shelves[_shelf].platform_id
+	Sounds.play(SoundEffects.Cue.BACK)
+	_side_panel.hide_cleanly()
+
+	if game != null and _camera != null and _screens.library != null:
+		var pred := _screens.predict_game_slot({
+			"mode": _last_browser_mode,
+			"library": _screens.library,
+			"platform_id": pid,
+			"play_stats": android.play_stats(),
+		}, cur_id)
+		if LinuxStore.as_bool(pred.get("ok", false)) and pred.get("screen_pos") is Vector2:
+			var dest_screen: Vector2 = pred["screen_pos"]
+			var dest_tx := _grid_to_stage_tx(dest_screen, game.medium)
+			_fly_tween = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+			_fly_tween.tween_method(func(t: float) -> void:
+				if _row != null and _row.has_games():
+					_row.stand(SelectedStand.staged(dest_tx, t))
+			, 0.0, 1.0, 0.3)
+			_fly_tween.tween_property(_row, ^"neighbours", 0.0, 0.2)
+			_fly_tween.tween_property(_pill, ^"modulate:a", 0.0, 0.16)
+			_fly_tween.tween_property(_games_logo, ^"modulate:a", 0.0, 0.16)
+			_fly_tween.tween_property(_games_hints, ^"modulate:a", 0.0, 0.16)
+			await _fly_tween.finished
+			_fly_tween = null
+
+	_row_suppressed = true
+	_row.visible = false
+	_row.stand(SelectedStand.new())
+	_row.neighbours = 1.0
+	_pill.visible = false
+	_pill.modulate.a = 1.0
+	_games_logo.visible = false
+	_games_logo.modulate.a = 1.0
+	_games_hints.visible = false
+	_games_hints.modulate.a = 1.0
+	_sequence.behind_amount = 1.0
+	_returning_to_grid = false
+	_open_game_browser(_last_browser_mode, cur_id)
+
+
 func _show_front(front: bool) -> void:
-	for part: Node3D in [_row, _consoles]:
-		part.visible = not front
+	_row.visible = not front and not _row_suppressed
+	_consoles.visible = not front
 	_console_title.visible = not front
 	_search.visible = not front
-	_games_logo.visible = not front and _front() == CarouselState.Front.GAMES
-	_pill.visible = not front and not _shelves.is_empty()
-	_games_hints.visible = not front
+	_games_logo.visible = not front and not _row_suppressed and _front() == CarouselState.Front.GAMES
+	_pill.visible = not front and not _row_suppressed and not _shelves.is_empty()
+	_games_hints.visible = not front and not _row_suppressed
 	_show_rail()
 	if front:
-		_sequence.behind_amount = 0.0
+		if not _row_suppressed:
+			_sequence.behind_amount = 0.0
 		_art_progress.hide()
+		_side_panel.hide_cleanly()
 		_focus.gel = _selected_gel()
+	else:
+		_sync_split_layout(false)
+		_sync_side_panel()
+
+
+func _left_split_world_dx() -> float:
+	var vp := get_viewport().get_visible_rect().size
+	if vp.x <= 1.0 or _camera == null or _row == null:
+		return 0.0
+	var depth := _camera.global_position.z - _row.global_position.z
+	var center_y := _camera.unproject_position(_row.to_global(Vector3.ZERO)).y
+	var stage_mid := ScreenLayout.at(get_viewport()).on_stage(CarouselLayout.FRAME / 2.0).x
+	var origin_world := _camera.project_position(Vector2(stage_mid, center_y), depth)
+	var target_world := _camera.project_position(Vector2(vp.x * 0.27, center_y), depth)
+	return target_world.x - origin_world.x
+
+
+func _sync_split_layout(animated := false) -> void:
+	if not is_node_ready() or _camera == null or _row == null:
+		return
+	var split := android != null and android.supports_root_scan() and _screen == Screen.GAMES \
+		and not _row_suppressed and not _game_launch.is_busy()
+	var target_x := _left_split_world_dx() if split else 0.0
+	if _split_tween:
+		_split_tween.kill()
+	if animated:
+		_split_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_split_tween.tween_property(_row, ^"position:x", target_x, 0.24)
+	else:
+		_row.position.x = target_x
+	var vp_w := get_viewport().get_visible_rect().size.x
+	_pill.max_width_override = maxf(320.0, vp_w * 0.46) if split and vp_w > 0.0 else -1.0
+	_pill.center_ratio = 0.27 if split else 0.5
+	var anchor_x := 0.27 if split else 0.5
+	var logo_w := _games_logo.size.x if _games_logo.size.x > 0.0 else 416.0
+	_games_logo.anchor_left = anchor_x
+	_games_logo.anchor_right = anchor_x
+	_games_logo.offset_left = -logo_w / 2.0
+	_games_logo.offset_right = logo_w / 2.0
 
 
 func _come_in() -> void:
@@ -1029,13 +1447,166 @@ func _open_settings() -> void:
 	var transition := SettingsTransition.new(settings, _screen == Screen.GAMES, _row, _consoles,
 		_console_title, _pill, _games_hints, _search, _sequence, _rail, _games_logo, [_arrival, _title_fade])
 	var emptied := await _screens.open_settings()
+	var prev_hidden := _hidden_shelves.duplicate()
+	_refresh_hidden_shelves()
 	transition.restore(_screens.arrived)
 	_uncover(emptied and not _screens.arrived)
+	if not emptied and _screens.library != null and not _shelves.is_empty() and _hidden_shelves != prev_hidden:
+		_sync_rail_items(_screen != Screen.ORDER)
+		_show_platform()
 	transition.resume([_arrival, _title_fade])
+
+
+func _can_open_escape_menu() -> bool:
+	return android != null and android.supports_root_scan() and _shown and _screen == Screen.CONSOLES \
+		and _can(CarouselState.Take.PRESS) \
+		and not (_search.is_open() or _toss.is_busy() or _game_launch.is_busy() or _properties.is_open() or _order.is_open())
+
+
+func _open_escape_menu() -> void:
+	Sounds.play(SoundEffects.Cue.SETTINGS)
+	_add_ball.close(false)
+	_cover()
+	var choice := await _screens.open_escape_menu()
+	if choice == &"quit":
+		_remember()
+		get_tree().quit()
+		return
+	_uncover(choice == &"settings_emptied" and not _screens.arrived)
+
+
+func _open_app_drawer(mode: String = "apps") -> void:
+	Sounds.play(SoundEffects.Cue.OPEN)
+	_cover()
+	await _screens.open_app_drawer(mode, _row.games_float)
+	_uncover(false)
+
+
+func _open_game_browser(mode: String, selected_game_id := "") -> void:
+	if _shelves.is_empty() or _screens.library == null:
+		return
+	_last_browser_mode = mode
+	Sounds.play(SoundEffects.Cue.OPEN)
+	_cover()
+	var current_pid := _shelves[_shelf].platform_id
+	var pick := await _screens.open_game_browser({
+		"mode": mode,
+		"library": _screens.library,
+		"platform_id": current_pid,
+		"selected_game_id": selected_game_id,
+		"platforms": _platforms,
+		"appearance": _appearance,
+		"demo": _demo,
+		"art": _art,
+		"games_float": _row.games_float,
+		"play_stats": android.play_stats(),
+	})
+	if str(pick.get("action", "")) == "jump":
+		_row_suppressed = false
+		_uncover(false)
+		_jump_to_library_game(str(pick.get("platform_id", "")), str(pick.get("game_id", "")), pick)
+		return
+	_uncover(false)
+	if _shelf_zoom_out and _screen == Screen.GAMES:
+		_shelf_zoom_out = false
+		_row_suppressed = true
+		await _leave()
+		_row_suppressed = false
+	else:
+		_row_suppressed = false
+
+
+func _jump_to_library_game(platform_id: String, game_id: String, pick: Dictionary = {}) -> void:
+	if platform_id.is_empty() or game_id.is_empty():
+		return
+	var target_idx := -1
+	for shelf in _shelves:
+		if shelf.platform_id == platform_id:
+			for gi in shelf.games.size():
+				if shelf.games[gi].id == game_id:
+					target_idx = gi
+					break
+			break
+	if target_idx < 0:
+		return
+	if _screen == Screen.GAMES and _shelves[_shelf].platform_id == platform_id:
+		if _search.is_filtered():
+			_search.clear()
+		_positions[platform_id] = target_idx
+		_row.jump(target_idx, 1, 0.0)
+		_reveal_jumped_game(pick)
+		return
+	_show_library(_screens.library, platform_id, {platform_id: game_id})
+	if _screen == Screen.CONSOLES:
+		_shelf_zoom_out = true
+		await _enter()
+		_play_pick_zoom(pick)
+	elif _screen == Screen.GAMES:
+		_reveal_jumped_game(pick)
+
+
+func _reveal_jumped_game(pick: Dictionary) -> void:
+	_row.visible = true
+	_sync_split_layout(false)
+	_play_pick_zoom(pick)
+	_row.arrange()
+	_show_title()
+	_games_hints.visible = true
+	_games_hints.modulate.a = 1.0
+	_show_games_logo()
+	_sync_side_panel()
+
+
+func _stop_fly_tween() -> void:
+	if _fly_tween:
+		_fly_tween.kill()
+		_fly_tween = null
+	if _row != null:
+		_row.stand(SelectedStand.new())
+		_row.neighbours = 1.0
+	if _pill != null:
+		_pill.modulate.a = 1.0
+
+
+func _grid_to_stage_tx(screen_pos: Vector2, medium: String) -> Transform3D:
+	var depth := _camera.global_position.z - _row.global_position.z
+	var world_pt := _camera.project_position(screen_pos, depth)
+	var grid_rot := GamesLayout.new(medium).chosen.basis.orthonormalized()
+	return Transform3D(grid_rot.scaled(Vector3.ONE * 0.58), _row.to_local(world_pt))
+
+
+func _play_pick_zoom(pick: Dictionary) -> void:
+	_stop_fly_tween()
+	if not LinuxStore.as_bool(pick.get("has_origin", false)):
+		return
+	var pos_var: Variant = pick.get("from_screen_pos")
+	if not (pos_var is Vector2) or _camera == null or _row == null or not _row.has_games():
+		return
+	var from_screen: Vector2 = pos_var
+	var start_tx := _grid_to_stage_tx(from_screen, _row.selected_game().medium)
+
+	_row.neighbours = 0.0
+	_row.stand(SelectedStand.staged(start_tx, 1.0))
+	_pill.modulate.a = 0.0
+	_fly_tween = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_fly_tween.tween_method(func(t: float) -> void:
+		if _row != null and _row.has_games():
+			_row.stand(SelectedStand.staged(start_tx, t))
+	, 1.0, 0.0, 0.38)
+	_fly_tween.tween_property(_row, ^"neighbours", 1.0, 0.34)
+	_fly_tween.tween_property(_pill, ^"modulate:a", 1.0, 0.24).set_delay(0.14)
+	_fly_tween.chain().tween_callback(func() -> void:
+		_fly_tween = null
+		if _row != null:
+			_row.stand(SelectedStand.new())
+			_row.neighbours = 1.0
+	)
 
 
 ## The selected console shown as the model in [param folder], the library's choice unchanged.
 func _show_variant(folder: String) -> void:
+	if _is_hub_selected():
+		return
 	if folder == _consoles.selected().folder:
 		return
 	var shown := _console_variants.duplicate()
@@ -1053,6 +1624,8 @@ func _show_variants(variants: Dictionary[String, String]) -> void:
 ## The selected console's edit, over the ring until it is saved, given up or removed; the consoles come in again if
 ## the last one was removed and another added meanwhile.
 func _edit_console() -> void:
+	if _is_hub_selected():
+		return
 	Sounds.play(SoundEffects.Cue.PROPERTIES)
 	_cover()
 	_leave_consoles(Screen.CONSOLE_EDIT)
@@ -1077,6 +1650,8 @@ func _reopen_add_ball() -> void:
 func _open_order() -> void:
 	Sounds.play(SoundEffects.Cue.RING_OPEN)
 	_leave_consoles(Screen.ORDER)
+	if _rail_entries.size() > _shelves.size():
+		_sync_rail_items(false)
 	_order.open(_platform_ids(), _shelf)
 
 
@@ -1123,6 +1698,11 @@ func _on_order_closing(duration: float) -> void:
 
 
 func _on_order_closed() -> void:
+	_shelf = _consoles.selected_index()
+	if android != null and android.supports_root_scan():
+		_sync_rail_items(true)
+	else:
+		_console_pos = _shelf
 	_go(Screen.CONSOLES)
 	_reopen_add_ball()
 
@@ -1256,11 +1836,16 @@ func _place_console(library: AndroidServices.Library, platform_id: String) -> bo
 		# Landed whole: what stands around it comes with it.
 		_come_back(1.0)
 		return true
+	if _rail_entries.size() > _shelves.size():
+		_sync_rail_items(false)
 	_consoles.show()
 	_console_title.modulate.a = 0.0
 	_rail.ground_alpha = 0.0
 	_rail.sunk = 1.0
 	var placed := await _order.place(_platform_ids(), platform_id)
+	if placed and android != null and android.supports_root_scan():
+		_shelf = _consoles.selected_index()
+		_sync_rail_items(true)
 	if not placed:
 		_show_front(true)
 	return placed
@@ -1275,8 +1860,59 @@ func _on_screens_library_edited(library: AndroidServices.Library) -> void:
 		_go(Screen.CONSOLES)
 
 
+func _on_game_details_loaded(details: Dictionary) -> void:
+	_side_panel.apply_loaded_details(details)
+
+
+func _on_ra_fetch_timeout() -> void:
+	if not android.supports_root_scan() or _screen != Screen.GAMES or not _shown or not _row.has_games():
+		return
+	var g := _row.selected_game()
+	if g != null:
+		android.request_game_details(g.id, false)
+
+
+func _sync_side_panel() -> void:
+	var show_panel := android.supports_root_scan() and _shown and _screen == Screen.GAMES \
+		and not _row_suppressed and not _shelves.is_empty() and _row.has_games() \
+		and not _properties.is_open() and not _game_launch.is_busy()
+	if not show_panel:
+		_ra_timer.stop()
+		_side_panel.hide_cleanly()
+		return
+	var game := _row.selected_game()
+	if game == null:
+		_side_panel.hide_cleanly()
+		return
+	_side_panel.set_gel(_selected_gel())
+	_side_panel.show_animated()
+	_side_panel.show_snapshot(game, android.game_details_snapshot(game.id))
+	_ra_timer.start()
+
+
 func _on_screens_welcome_closed() -> void:
 	_top_bar.show()
+
+
+func _on_background_scan_progress(info: Dictionary) -> void:
+	if not _shown:
+		return
+	var msg := str(info.get("message", ""))
+	if not msg.is_empty():
+		_show_message(msg)
+
+
+func _on_background_library_reloaded(answer: AndroidServices.LibraryAnswer) -> void:
+	if not answer.ok:
+		return
+	for art in answer.art:
+		_art.add(art)
+	for game_id in answer.absent:
+		_art.mark_absent(game_id)
+	_art.keep_only(answer.library.games)
+	if not _game_launch.is_busy():
+		var shown_id := _shelves[_shelf].platform_id if _shelf >= 0 and _shelf < _shelves.size() else ""
+		_show_library(answer.library, shown_id)
 
 
 func _on_message_timer_timeout() -> void:

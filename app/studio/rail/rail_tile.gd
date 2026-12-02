@@ -10,11 +10,25 @@ const SIZE := Vector2(151.04, 102.4)
 const RADIUS := 19.2
 ## The reflection starts this far under the tile's bottom edge.
 const REFLECTION_GAP := 4.48
+const HUBS := {
+	"__hub:recent": {"title": "Last\nPlayed", "gel": Color(0.95, 0.72, 0.25)},
+	"__hub:pc": {"title": "PC\nGames", "gel": Color(0.32, 0.72, 1.0)},
+	"__hub:apps": {"title": "App\nDrawer", "gel": Color(0.68, 0.45, 0.98)},
+}
 
 var _console := ""
 var _logo := LogoView.new()
+var _hub_label: Label
 ## None on a reflection.
 var _badge: RailBadge
+
+
+static func is_hub(folder: String) -> bool:
+	return HUBS.has(folder)
+
+
+static func hub_gel(folder: String) -> Color:
+	return LinuxStore.as_dict(HUBS[folder]).get("gel", StudioTokens.NEUTRAL) if HUBS.has(folder) else StudioTokens.NEUTRAL
 
 
 ## The face: the satin box with its radius, which is the tile's own and not satin's.
@@ -72,10 +86,40 @@ static func of(folder: String) -> RailTile:
 
 func show_console(folder: String) -> void:
 	_console = folder
+	if HUBS.has(folder):
+		_logo.visible = false
+		if _hub_label == null:
+			_hub_label = Label.new()
+			_hub_label.mouse_filter = MOUSE_FILTER_IGNORE
+			_hub_label.position = Vector2.ZERO
+			_hub_label.size = SIZE
+			_hub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_hub_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			_hub_label.add_theme_font_size_override(&"font_size", 22)
+			add_child(_hub_label)
+		_hub_label.visible = true
+		_hub_label.text = str(LinuxStore.as_dict(HUBS[folder]).get("title", ""))
+		_apply_hub_color()
+		return
+	_logo.visible = true
+	if _hub_label != null:
+		_hub_label.visible = false
 	_logo.show_logo(LogoView.Slot.RAIL_TILE, folder)
 	var picture := _logo.texture.get_size()
 	_logo.size = picture
 	_logo.position = ((SIZE - picture) / 2.0).round()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED and _hub_label != null:
+		_apply_hub_color()
+
+
+func _apply_hub_color() -> void:
+	if _hub_label == null:
+		return
+	var ink := Backdrop.palette.ink if Backdrop.palette else Color.WHITE
+	_hub_label.add_theme_color_override(&"font_color", ink)
 
 
 ## The console shown, its folder.

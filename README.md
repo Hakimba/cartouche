@@ -46,8 +46,11 @@ System, Mega Drive and Dreamcast are shown greyed as coming soon until their lau
 
 ## Install
 
-Download the APK from this repository's Releases page and install it on your handheld. You need Android 11 or
-later on an arm64 device with Vulkan, and the emulators of the consoles you want to play.
+Download either the **Android APK** or the **Linux `x86_64` AppImage** from this repository's Releases page:
+
+- **Android:** Android 11 or later on an arm64 device with Vulkan, plus the emulators for the consoles you want to play.
+- **Linux desktop:** Make the `.AppImage` executable (`chmod +x Cartouche-*.AppImage`) and run it on an `x86_64` Vulkan
+  desktop with RetroArch (or standalone emulators) installed.
 
 ## How a label is found
 
@@ -84,6 +87,7 @@ maps the code and has one short guide per kind of addition.
 export JAVA_HOME=/path/to/jdk-17 ANDROID_HOME=/path/to/android-sdk GODOT=/path/to/godot
 scripts/build.sh                # every check and test, then the debug APK in build/
 scripts/build.sh --install      # the same, then installs and starts it on the connected device
+scripts/export_appimage.sh      # exports the Linux build and packages an x86_64 AppImage in build/
 ```
 
 You need Godot 4.7.2 with its export templates, JDK 17, the Android SDK, Python 3 and gdtoolkit 4; the exact
@@ -94,8 +98,9 @@ heavier ([docs/README.md](docs/README.md#the-engine-template)).
 
 ## Stack
 
-- **Android only**, from Android 11 (API 30) to Android 16 (API 36), arm64 with Vulkan. On a desktop the Godot
-  project runs on a demo library, to work on the screens without a device.
+- **Android & Linux desktop:** Android 11 (API 30) to Android 16 (API 36), arm64 with Vulkan, plus a native Linux
+  desktop backend (`LinuxPlugin`) with ES-DE folder scanning, RetroAchievements integration, and AppImage packaging. On
+  non-Linux desktops without the native backend, the Godot project runs on a demo library.
 - **App:** [Godot](https://godotengine.org) 4.7.2 (GDScript, Mobile renderer).
 - **Domain and Android plugin:** Kotlin 2.1.21 with [Arrow](https://arrow-kt.io) 2.1.2, kotlinx.serialization 1.8.1
   and kotlinx.coroutines 1.10.2; Gradle 8.11.1, Android Gradle Plugin 8.6.1, JDK 17.

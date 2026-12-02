@@ -12,6 +12,14 @@
 
 [ext_resource type="PackedScene" path="res://screens/card_choice_screen.tscn" id="cards"]
 [ext_resource type="PackedScene" path="res://screens/backdrop_screen.tscn" id="backdrop"]
+[ext_resource type="PackedScene" path="res://screens/scan_roots_screen.tscn" id="scan_roots"]
+[ext_resource type="PackedScene" path="res://screens/onboarding_screen.tscn" id="onboarding"]
+[ext_resource type="PackedScene" path="res://screens/escape_menu_screen.tscn" id="escape_menu"]
+[ext_resource type="PackedScene" path="res://screens/game_browser_screen.tscn" id="game_browser"]
+[ext_resource type="PackedScene" path="res://screens/app_drawer_screen.tscn" id="app_drawer"]
+[ext_resource type="PackedScene" path="res://screens/file_server_screen.tscn" id="file_server"]
+[ext_resource type="PackedScene" path="res://screens/library_cleanup_screen.tscn" id="library_cleanup"]
+[ext_resource type="PackedScene" path="res://screens/hidden_shelves_screen.tscn" id="hidden_shelves"]
 
 [node name="Screens" type="Control"]
 layout_mode = 3
@@ -100,6 +108,46 @@ visible = false
 layout_mode = 1
 
 [node name="Confirm" parent="." instance=ExtResource("10")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="ScanRoots" parent="." instance=ExtResource("scan_roots")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="Onboarding" parent="." instance=ExtResource("onboarding")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="EscapeMenu" parent="." instance=ExtResource("escape_menu")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="GameBrowser" parent="." instance=ExtResource("game_browser")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="AppDrawer" parent="." instance=ExtResource("app_drawer")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="FileServer" parent="." instance=ExtResource("file_server")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="LibraryCleanup" parent="." instance=ExtResource("library_cleanup")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="HiddenShelves" parent="." instance=ExtResource("hidden_shelves")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1

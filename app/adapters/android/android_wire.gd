@@ -172,10 +172,12 @@ class Mark:
 class BackdropAnswer:
 	var backdrop: StringName
 	var pixel_veil: bool
+	var pink_mode: bool
 
 	func _init(item: Dictionary = {}) -> void:
 		backdrop = item.get("backdrop", &"light")
 		pixel_veil = item.get("pixel_veil", true)
+		pink_mode = item.get("pink_mode", false)
 
 
 class Battery:
@@ -545,6 +547,7 @@ class SettingsAnswer extends Result:
 	var language: StringName
 	var backdrop: StringName
 	var pixel_veil: bool
+	var pink_mode: bool
 	var games_in_line: bool
 	var button_styles: PackedStringArray
 	var edge_smoothings: PackedStringArray
@@ -566,6 +569,7 @@ class SettingsAnswer extends Result:
 		language = item.get("language", &"")
 		backdrop = item.get("backdrop", &"light")
 		pixel_veil = item.get("pixel_veil", true)
+		pink_mode = item.get("pink_mode", false)
 		games_in_line = item.get("games_in_line", false)
 		button_styles = AndroidWire._strings(item, "button_styles")
 		edge_smoothings = AndroidWire._strings(item, "edge_smoothings")

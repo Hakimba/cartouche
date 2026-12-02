@@ -1,0 +1,208 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main, feat/linux-desktop, feat/v002-esde-scan]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional version tag to publish (e.g. v0.6.0)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_RELEASE: "4.7.2-stable"
+
+jobs:
+  verify:
+    name: Docs, Kotlin & GDScript tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python & gdtoolkit
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "gdtoolkit==4.*"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Godot ${{ env.GODOT_VERSION }}
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL -o godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
+          unzip -q godot.zip -d "$HOME/.local/bin"
+          mv "$HOME/.local/bin/Godot_v${GODOT_RELEASE}_linux.x86_64" "$HOME/.local/bin/godot"
+          chmod +x "$HOME/.local/bin/godot"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Check docs, gdlint, pipelines, plinths & gdbuild
+        run: |
+          python3 scripts/check_docs.py
+          scripts=$(git ls-files -co --exclude-standard 'app/*.gd' ':!app/addons/*' ':!app/android/*' ':!app/studio/studio_tokens.gd')
+          echo "$scripts" | xargs gdlint
+          left_out=$(grep -o '"[A-Z][A-Za-z0-9]*"' tools/godot/cartouche.gdbuild | tr -d '"' | paste -sd'|' -)
+          ! git ls-files -co --exclude-standard 'app/*.gd' 'app/*.tscn' 'app/*.tres' 'app/*.res' ':!app/addons/gdUnit4/*' ':!app/test/*' \
+            | xargs grep -lawE "$left_out"
+          python3 scripts/specialized_pipelines.py listed
+          python3 scripts/plinths.py check
+
+      - name: Run Kotlin checks & tests
+        working-directory: kotlin
+        run: ./gradlew --no-daemon ktlintCheck :core:test :android:testDebugUnitTest :android:lintDebug :android:assemble
+
+      - name: Run GDScript test suite
+        run: HOME="$PWD/build/home" scripts/test_godot.sh res://test
+
+  build-appimage:
+    name: Build Linux AppImage
+    needs: verify
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot & export templates
+        run: |
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          curl -sSfL -o godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
+          unzip -q godot.zip -d "$HOME/.local/bin"
+          mv "$HOME/.local/bin/Godot_v${GODOT_RELEASE}_linux.x86_64" "$HOME/.local/bin/godot"
+          chmod +x "$HOME/.local/bin/godot"
+          curl -sSfL -o templates.tpz \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_export_templates.tpz"
+          unzip -q templates.tpz -d /tmp/godot_tpl
+          mv /tmp/godot_tpl/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install appimagetool
+        run: |
+          sudo apt-get update && sudo apt-get install -y libfuse2t64 desktop-file-utils
+          curl -sSfL -o "$HOME/.local/bin/appimagetool" \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x "$HOME/.local/bin/appimagetool"
+
+      - name: Export AppImage
+        run: |
+          VERSION=$(sed -n 's/^version\/name="\([^"]*\)"/\1/p' app/export_presets.cfg | head -1)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          APPIMAGE_EXTRACT_AND_RUN=1 bash scripts/export_appimage.sh "build/Cartouche-${VERSION}-x86_64.AppImage"
+          (cd build && sha256sum "Cartouche-${VERSION}-x86_64.AppImage" > "Cartouche-${VERSION}-x86_64.AppImage.sha256")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-appimage
+          path: |
+            build/Cartouche-*-x86_64.AppImage
+            build/Cartouche-*-x86_64.AppImage.sha256
+
+  build-apk:
+    name: Build Android APK
+    needs: verify
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36 build-tools;36.1.0 ndk;29.0.14206865 cmake;3.22.1"
+
+      - name: Install Godot & export templates
+        run: |
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          curl -sSfL -o godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
+          unzip -q godot.zip -d "$HOME/.local/bin"
+          mv "$HOME/.local/bin/Godot_v${GODOT_RELEASE}_linux.x86_64" "$HOME/.local/bin/godot"
+          chmod +x "$HOME/.local/bin/godot"
+          curl -sSfL -o templates.tpz \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_export_templates.tpz"
+          unzip -q templates.tpz -d /tmp/godot_tpl
+          mv /tmp/godot_tpl/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Build Kotlin Android plugin & export APK
+        env:
+          KEYSTORE_B64: ${{ secrets.GODOT_ANDROID_KEYSTORE_RELEASE_BASE64 }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.GODOT_ANDROID_KEYSTORE_RELEASE_USER }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD }}
+          SCREENSCRAPER_DEVID: ${{ secrets.SCREENSCRAPER_DEVID }}
+          SCREENSCRAPER_DEVPASSWORD: ${{ secrets.SCREENSCRAPER_DEVPASSWORD }}
+          SCREENSCRAPER_SOFTNAME: ${{ secrets.SCREENSCRAPER_SOFTNAME }}
+        run: |
+          VERSION=$(sed -n 's/^version\/name="\([^"]*\)"/\1/p' app/export_presets.cfg | head -1)
+          (cd kotlin && ./gradlew --no-daemon :android:assemble)
+          godot --headless --path app --import || true
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > /tmp/release.keystore
+            export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=/tmp/release.keystore
+            scripts/export_apk.sh release "build/cartouche-${VERSION}-android-arm64.apk"
+          else
+            scripts/export_apk.sh debug "build/cartouche-${VERSION}-android-arm64-debug.apk"
+          fi
+          (cd build && sha256sum cartouche-*.apk > cartouche-android.apk.sha256)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: |
+            build/cartouche-*.apk
+            build/cartouche-android.apk.sha256
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-appimage, build-apk]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Extract changelog notes
+        run: |
+          TAG="${{ github.ref_name }}"
+          if [ -n "${{ inputs.tag }}" ]; then TAG="${{ inputs.tag }}"; fi
+          VER="${TAG#v}"
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+          echo "RELEASE_VER=$VER" >> "$GITHUB_ENV"
+          python3 - "$VER" > dist/notes.md <<'PY'
+          import re, sys
+          from pathlib import Path
+          ver = sys.argv[1]
+          text = Path("CHANGELOG.md").read_text()
+          m = re.search(rf"^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|^\[|\Z)", text, re.M | re.S)
+          print((m.group(1).strip() if m else f"Cartouche {ver} release."))
+          PY
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            dist/linux-appimage/* \
+            dist/android-apk/* \
+            --title "Cartouche $RELEASE_VER" \
+            --notes-file dist/notes.md \
+          || gh release upload "$RELEASE_TAG" dist/linux-appimage/* dist/android-apk/* --clobber

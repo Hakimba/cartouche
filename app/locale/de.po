@@ -488,3 +488,129 @@ msgstr "Die Spiele stehen in einer geraden Reihe statt im Bogen"
 
 msgid "Your library could not be read. Add your consoles again."
 msgstr "Deine Bibliothek konnte nicht gelesen werden. Füge deine Konsolen erneut hinzu."
+
+msgid "Recent Achievement"
+msgstr "Letzte Errungenschaft"
+
+msgid "Locked Achievements"
+msgstr "Gesperrte Errungenschaften"
+
+msgid "App Drawer"
+msgstr "App-Übersicht"
+
+msgid "0 apps"
+msgstr "0 Apps"
+
+msgid "Import Shortcuts"
+msgstr "Verknüpfungen importieren"
+
+msgid "Launch"
+msgstr "Starten"
+
+msgid "Import"
+msgstr "Importieren"
+
+msgid "RetroLauncher"
+msgstr "RetroLauncher"
+
+msgid "Resume"
+msgstr "Fortsetzen"
+
+msgid "Quit"
+msgstr "Beenden"
+
+msgid "Select"
+msgstr "Auswählen"
+
+msgid "Cartouche Game Loader"
+msgstr "Cartouche Game Loader"
+
+msgid "ROMs Folder"
+msgstr "ROMs-Ordner"
+
+msgid "BIOS Folder"
+msgstr "BIOS-Ordner"
+
+msgid "Start File Server (1h Timer)"
+msgstr "Dateiserver starten (1 Std.)"
+
+msgid "Power Down & Rescan"
+msgstr "Beenden & neu scannen"
+
+msgid "Recently Played"
+msgstr "Zuletzt gespielt"
+
+msgid "No games found."
+msgstr "Keine Spiele gefunden."
+
+msgid "Visible Shelves"
+msgstr "Sichtbare Regale"
+
+msgid "Show All"
+msgstr "Alle anzeigen"
+
+msgid "Duplicate Finder"
+msgstr "Duplikatsuche"
+
+msgid "Duplicates"
+msgstr "Duplikate"
+
+msgid "Name Cleaner"
+msgstr "Namensbereinigung"
+
+msgid "Auto-Select"
+msgstr "Auto-Auswahl"
+
+msgid "Clean All"
+msgstr "Alle bereinigen"
+
+msgid "Delete marked duplicates?"
+msgstr "Markierte Duplikate löschen?"
+
+msgid "Confirm Delete"
+msgstr "Löschen bestätigen"
+
+msgid "Scan ROMs folder"
+msgstr "ROMs-Ordner scannen"
+
+msgid "ROM Folders"
+msgstr "ROM-Ordner"
+
+msgid "Add & scan ROMs folder"
+msgstr "ROMs-Ordner hinzufügen & scannen"
+
+msgid "Create folder structure"
+msgstr "Ordnerstruktur erstellen"
+
+msgid "Rescan saved folders"
+msgstr "Gespeicherte Ordner neu scannen"
+
+msgid "Clear"
+msgstr "Leeren"
+
+msgid "Apply to carousel"
+msgstr "Auf Karussell anwenden"
+
+msgid "ROM folders"
+msgstr "ROM-Ordner"
+
+msgid "Setup & Cores / RA"
+msgstr "Einrichtung, Kerne & RA"
+
+msgid "Visible shelves"
+msgstr "Sichtbare Regale"
+
+msgid "File transfer server"
+msgstr "Dateiübertragungsserver"
+
+msgid "Duplicate finder"
+msgstr "Duplikatsuche"
+
+msgid "Name cleaner"
+msgstr "Namensbereinigung"
+
+msgid "Fullscreen"
+msgstr "Vollbild"
+
+msgid "Display edge-to-edge on desktop"
+msgstr "Auf dem Desktop randlos anzeigen"

@@ -99,9 +99,15 @@ func core_search_dirs() -> Array[String]:
 	for d in _core_dirs_override:
 		if not d.is_empty() and d not in dirs:
 			dirs.append(d)
+	var managed_cores := ProjectSettings.globalize_path(LinuxStore.CORES_DIR)
+	if not managed_cores.is_empty() and managed_cores not in dirs:
+		dirs.append(managed_cores)
 	var env_cores := OS.get_environment("LIBRETRO_CORES_DIR").strip_edges()
 	if not env_cores.is_empty() and env_cores not in dirs:
 		dirs.append(env_cores)
+	var cfg_cores := _read_retroarch_cfg_value("libretro_directory")
+	if not cfg_cores.is_empty() and cfg_cores not in dirs:
+		dirs.append(cfg_cores)
 	var home := OS.get_environment("HOME")
 	if not home.is_empty():
 		for h_dir: String in [
@@ -114,6 +120,82 @@ func core_search_dirs() -> Array[String]:
 		if sys_dir not in dirs:
 			dirs.append(sys_dir)
 	return dirs
+
+
+static func retroarch_cfg_path() -> String:
+	var home := OS.get_environment("HOME")
+	if home.is_empty():
+		return ""
+	for candidate: String in [
+		home.path_join(".config/retroarch/retroarch.cfg"),
+		home.path_join(".var/app/org.libretro.RetroArch/config/retroarch/retroarch.cfg"),
+	]:
+		if FileAccess.file_exists(candidate):
+			return candidate
+	return home.path_join(".config/retroarch/retroarch.cfg")
+
+
+static func preferred_writable_cores_dir() -> String:
+	var cfg_dir := _read_retroarch_cfg_value("libretro_directory")
+	if not cfg_dir.is_empty():
+		DirAccess.make_dir_recursive_absolute(cfg_dir)
+		if DirAccess.dir_exists_absolute(cfg_dir):
+			return cfg_dir
+	var home := OS.get_environment("HOME")
+	if not home.is_empty():
+		var default_dir := home.path_join(".config/retroarch/cores")
+		DirAccess.make_dir_recursive_absolute(default_dir)
+		if DirAccess.dir_exists_absolute(default_dir):
+			return default_dir
+	return LinuxStore.ensure_cores_dir()
+
+
+static func configured_bios_dir() -> String:
+	return _read_retroarch_cfg_value("system_directory")
+
+
+static func _read_retroarch_cfg_value(key: String) -> String:
+	var cfg_path := retroarch_cfg_path()
+	if cfg_path.is_empty() or not FileAccess.file_exists(cfg_path):
+		return ""
+	var text := FileAccess.get_file_as_string(cfg_path)
+	return parse_cfg_value(text, key)
+
+
+static func parse_cfg_value(cfg_text: String, key: String) -> String:
+	var home := OS.get_environment("HOME")
+	for raw_line: String in cfg_text.split("\n", false):
+		var line := raw_line.strip_edges()
+		if line.is_empty() or line.begins_with("#") or "=" not in line:
+			continue
+		var parts := line.split("=", true, 1)
+		if parts[0].strip_edges() == key:
+			var val := parts[1].strip_edges()
+			if val.length() >= 2 and val.begins_with("\"") and val.ends_with("\""):
+				val = val.substr(1, val.length() - 2)
+			if val == "default" or val.is_empty():
+				return ""
+			if val.begins_with("~/") and not home.is_empty():
+				val = home.path_join(val.trim_prefix("~/"))
+			return val
+	return ""
+
+
+static func record_session_end(stats: Dictionary, game_id: String, elapsed_s: int, ended_unix: int) -> Dictionary:
+	var next := stats.duplicate(true)
+	if game_id.is_empty() or elapsed_s < 1:
+		return next
+	var prev := LinuxStore.as_dict(next.get(game_id, {}))
+	var plays := LinuxStore.as_int(prev.get("plays", 0))
+	if elapsed_s >= 5:
+		plays += 1
+	next[game_id] = {
+		"plays": plays,
+		"playtime_s": LinuxStore.as_int(prev.get("playtime_s", 0)) + elapsed_s,
+		"last_session_s": elapsed_s,
+		"last_played_at": ended_unix,
+	}
+	return next
 
 
 func find_core_so(core_base: String) -> String:
@@ -203,6 +285,22 @@ func resolve_player(platform_id: String, player_id: String, catalog: LinuxCatalo
 	return {}
 
 
+## Returns the highest-ranked installed player ID for [param platform_id], or empty when none exist.
+func pick_default_player(platform_id: String, catalog: LinuxCatalog, preferred_names: Array = []) -> String:
+	var available := installed_players(platform_id, catalog)
+	if available.is_empty():
+		return ""
+	for pref_var: Variant in preferred_names:
+		var pref := str(pref_var).strip_edges().to_lower()
+		if pref.is_empty():
+			continue
+		for p in available:
+			var pid := str(p.get("id", "")).to_lower()
+			if pid == pref or pid.ends_with("." + pref):
+				return str(p["id"])
+	return str(available[0]["id"])
+
+
 func check_launch(platform_id: String, player_id: String, file_path: String, catalog: LinuxCatalog) -> Dictionary:
 	if file_path.is_empty() or not FileAccess.file_exists(file_path):
 		return {"ok": false, "code": AndroidServices.Result.GAME_MISSING, "detail": "File not found: %s" % file_path}
@@ -218,19 +316,40 @@ func check_launch(platform_id: String, player_id: String, file_path: String, cat
 	return {"ok": true, "player": player}
 
 
-func build_launch_args(player: Dictionary, file_path: String) -> PackedStringArray:
+func build_launch_args(player: Dictionary, file_path: String, bios_dir := "") -> PackedStringArray:
 	if str(player.get("kind", "")) == "retroarch":
-		return PackedStringArray(["-L", str(player["core_so"]), file_path])
+		var args := PackedStringArray()
+		var clean_bios := bios_dir.strip_edges()
+		if not clean_bios.is_empty() and DirAccess.dir_exists_absolute(clean_bios):
+			var cfg_path := write_bios_append_config(clean_bios)
+			if not cfg_path.is_empty():
+				args.append("--appendconfig")
+				args.append(cfg_path)
+		args.append("-L")
+		args.append(str(player["core_so"]))
+		args.append(file_path)
+		return args
 	return PackedStringArray([file_path])
 
 
-func start_game(platform_id: String, player_id: String, file_path: String, catalog: LinuxCatalog) -> Dictionary:
+static func write_bios_append_config(bios_dir: String) -> String:
+	var cfg_global := ProjectSettings.globalize_path("user://linux_retroarch_bios.cfg")
+	DirAccess.make_dir_recursive_absolute(cfg_global.get_base_dir())
+	var f := FileAccess.open(cfg_global, FileAccess.WRITE)
+	if f == null:
+		return ""
+	f.store_string("system_directory = \"%s\"\n" % bios_dir.replace("\"", ""))
+	f.close()
+	return cfg_global
+
+
+func start_game(platform_id: String, player_id: String, file_path: String, catalog: LinuxCatalog, bios_dir := "") -> Dictionary:
 	var checked := check_launch(platform_id, player_id, file_path, catalog)
 	if not LinuxStore.as_bool(checked.get("ok", false)):
 		return checked
 	var player: Dictionary = checked["player"]
 	var binary := str(player["binary"])
-	var args := build_launch_args(player, file_path)
+	var args := build_launch_args(player, file_path, bios_dir)
 	var pid := OS.create_process(binary, args, false)
 	if pid <= 0:
 		return {"ok": false, "code": AndroidServices.Result.ACTIVITY_NOT_FOUND, "detail": "Could not start %s" % binary}

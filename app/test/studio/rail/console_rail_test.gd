@@ -146,3 +146,9 @@ func test_a_sunk_or_hidden_rail_answers_no_tile() -> void:
 	rail.sunk = 0.0
 	rail.hide()
 	assert_int(rail.slot_under(point)).is_equal(ConsoleRail.NO_TILE)
+
+
+func test_wide_rail_only_uses_a_strip_when_end_tiles_and_frame_fit_unclipped() -> void:
+	var widescreen_reach := ConsoleRail.HIDDEN_BEYOND + (1780.0 - CarouselLayout.FRAME.x) / 2.0 / ConsoleRail.PITCH
+	assert_bool(ConsoleRail.is_strip(9, widescreen_reach)).is_true()
+	assert_bool(ConsoleRail.is_strip(11, widescreen_reach)).is_false()

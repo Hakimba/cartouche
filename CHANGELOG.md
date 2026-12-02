@@ -5,9 +5,36 @@ follows [Keep a Changelog](https://keepachangelog.com).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-01
+
+**Native Linux desktop support, ES-DE library scanning, RetroAchievements panel, and desktop quality-of-life tools.**
+
 ### Added
 
-- Native Linux desktop backend (`LinuxPlugin`) supporting RetroArch/libretro cores and standalone emulators, local ROM scanning with No-Intro CRC32 identification, LaunchBox artwork fetching, embedded Wayland-friendly folder/image dialogs, and emulator process exit return.
+- **Native Linux desktop backend (`LinuxPlugin`)**: RetroArch/libretro core discovery and standalone emulator launching,
+  ROM scanning with No-Intro CRC32 and PlayStation `SYSTEM.CNF` serial extraction, LaunchBox / libretro thumbnail /
+  optional ScreenScraper artwork fetching, and persistent desktop settings.
+- **One-sweep ES-DE scanner & chronological loading**: Recognizes standard ES-DE folder aliases (`app/data/esde_folders.json`),
+  deduplicates multi-disc `.m3u` / `.cue` / `.gdi` sheets, and loads consoles chronologically in the background.
+- **Guided 4-step setup & core installer**: Select or create ROM and BIOS folders, download recommended `x86_64`
+  libretro cores, and sign in to RetroAchievements.
+- **RetroAchievements & game info side panel (`GameSidePanel`)**: Displays release info, play stats, mastery badge,
+  completion progress, recent achievement, and locked achievements on the games screen.
+- **Desktop shelves & utilities**: Recently Played and game grid browser (`GameBrowserScreen`), Linux `.desktop` app
+  drawer and PC shortcut importer (`AppDrawerScreen`), visible shelves filter (`HiddenShelvesScreen`), LAN ROM/BIOS
+  upload server (`FileServerScreen`), duplicate finder and title cleaner (`LibraryCleanupScreen`), Escape pause menu
+  (`EscapeMenuScreen`), warm pink theme option, and GitHub release update checker (`UpdateChecker`).
+- **Desktop packaging & release workflow**: Added `Linux` export preset, `scripts/export_appimage.sh` for Linux
+  `x86_64` AppImage packaging, and `.github/workflows/release.yml` to build and publish both AppImage and Android APK
+  artifacts.
+- **Translations**: Added French, German, Spanish, Italian, Portuguese, Brazilian Portuguese, and Japanese translations
+  for all new desktop screens and settings.
+
+### Changed
+
+- Added keyboard (`WASD`, `Escape`, `PageUp`/`PageDown`, `F11` fullscreen) and mouse-wheel navigation across the
+  carousel and settings screens, and prevented accidental cartridge spinning when swiping horizontally on the shelf.
+- Re-enabled `CheckButton`, `HSeparator`, `HTTPRequest`, and `Label3D` in `tools/godot/cartouche.gdbuild`.
 
 ## [0.5.1] - 2026-11-20
 
@@ -193,6 +220,7 @@ the emulators you already have. NES, Super Nintendo, Nintendo 64, GameCube, Wii,
 Game Boy Advance, PlayStation, PlayStation 2, Xbox and Xbox 360; labels from ScreenScraper and LaunchBox; filters,
 a wheel to order your consoles, renaming; controller and touch; English and French.
 
+[0.6.0]: ../../compare/v0.5.1...v0.6.0
 [0.5.1]: ../../compare/v0.5.0...v0.5.1
 [0.5.0]: ../../compare/v0.4.1...v0.5.0
 [0.4.1]: ../../compare/v0.4.0...v0.4.1

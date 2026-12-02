@@ -34,6 +34,14 @@ var android: AndroidServices = Android:
 		if is_node_ready():
 			_permission.android = services
 			_add_console.android = services
+			_no_console.android = services
+			_scan_roots.android = services
+			_settings.android = services
+			_onboarding.android = services
+			_escape_menu.android = services
+			_file_server.android = services
+			_library_cleanup.android = services
+			_hidden_shelves.android = services
 ## Milliseconds since the start, as a held save's two seconds are counted: the engine's clock, a fake one in tests.
 var clock := Callable(Time, &"get_ticks_msec")
 ## Brings the added console to the hero, through the placing ring from the third console
@@ -71,10 +79,27 @@ var _page: Page
 @onready var _pending: Label = %Saving
 @onready var _settings: SettingsMenu = %Settings
 @onready var _confirm: ConfirmRemoval = %Confirm
+@onready var _scan_roots: ScanRootsScreen = %ScanRoots
+@onready var _onboarding: OnboardingScreen = %Onboarding
+@onready var _escape_menu: EscapeMenuScreen = %EscapeMenu
+@onready var _game_browser: GameBrowserScreen = %GameBrowser
+@onready var _app_drawer: AppDrawerScreen = %AppDrawer
+@onready var _file_server: FileServerScreen = %FileServer
+@onready var _library_cleanup: LibraryCleanupScreen = %LibraryCleanup
+@onready var _hidden_shelves: HiddenShelvesScreen = %HiddenShelves
 
 
 func _ready() -> void:
 	_settings.held = _held
+	_settings.android = android
+	_no_console.android = android
+	_scan_roots.android = android
+	_onboarding.android = android
+	_escape_menu.android = android
+	_game_browser.android = android
+	_file_server.android = android
+	_library_cleanup.android = android
+	_hidden_shelves.android = android
 	_settings.sound_level_changed.connect(_change_sound_level)
 	_add_console.leaving.connect(func() -> void:
 		if not _add_console.is_editing():
@@ -103,9 +128,22 @@ func run(settings: AndroidServices.SettingsAnswer) -> void:
 		await _save(&"button_style", Controls.style)
 		if not android.curtain_allowed():
 			await _present(_permission)
+	if android.supports_root_scan() and android.needs_onboarding():
+		await _open_onboarding()
 	if not _has_games():
 		await _add_first_console()
 	_close()
+
+
+func _open_onboarding() -> void:
+	await _present(_onboarding)
+	var current := await android.current_library()
+	if current.ok:
+		_edited(current.library)
+	if not _has_games() and not android.rom_roots().is_empty():
+		var applied := await android.apply_rom_roots(android.rom_roots())
+		if applied.ok:
+			_edited(applied.library)
 
 
 ## The settings over the carousel, until B closes them; then, when no console has games any more,
@@ -119,6 +157,57 @@ func open_settings() -> bool:
 		await _add_first_console()
 	_close()
 	return _emptied
+
+
+## Opens the desktop Escape/Start pause menu (Resume, Settings, Quit). Returns `"quit"` when exiting,
+## `"settings_emptied"` if Settings emptied and re-populated the library, or `"resume"`.
+func open_escape_menu() -> StringName:
+	arrived = false
+	_emptied = false
+	var choice: StringName = await _present(_escape_menu)
+	if choice == &"settings":
+		await _settings_menu()
+		if not _has_games():
+			await _add_first_console()
+		_close()
+		return &"settings_emptied" if _emptied else &"resume"
+	_close()
+	return choice
+
+
+func open_game_browser(request: Dictionary) -> Dictionary:
+	arrived = false
+	var res: Variant = await _present(_game_browser, request)
+	_close()
+	return res if res is Dictionary else {}
+
+
+func predict_game_slot(request: Dictionary, game_id: String) -> Dictionary:
+	return _game_browser.predict_slot_screen_pos(request, game_id)
+
+
+func open_app_drawer(mode: String = "apps", floating: Variant = null) -> void:
+	arrived = false
+	var use_float: bool = LinuxStore.as_bool(floating, _stored.games_float if _stored != null else false) \
+		if floating != null else (_stored.games_float if _stored != null else false)
+	await _present(_app_drawer, {"mode": mode, "games_float": use_float})
+	_close()
+
+
+func open_file_server() -> void:
+	arrived = false
+	await _present(_file_server)
+	_close()
+
+
+func open_library_cleanup(mode: String = "duplicates") -> bool:
+	arrived = false
+	var res: Variant = await _present(_library_cleanup, {"mode": mode})
+	var changed: bool = res == &"applied" and _library_cleanup.library != null
+	if changed:
+		_edited(_library_cleanup.library)
+	_close()
+	return changed
 
 
 ## The form adding one more console, over the carousel, until it is added and placed, or given up; whether one was.
@@ -295,11 +384,24 @@ func _add_first_console() -> void:
 			if _has_games():
 				return
 			continue
+		if choice == &"scan_roots":
+			if await _open_scan_roots():
+				arrived = false
+				return
+			continue
 		if await _form_closed(library.on_ring()) == AddConsole.Outcome.DONE:
 			break
 	library = _add_console.library
 	var platform_id := _add_console.platform_id
 	arrived = await place.call(library, platform_id)
+
+
+func _open_scan_roots() -> bool:
+	var outcome: Variant = await _present(_scan_roots)
+	if outcome == &"applied" and _scan_roots.library != null:
+		_edited(_scan_roots.library)
+		return _has_games()
+	return false
 
 
 ## "Settings" until B; a switch whose save is still under way shows as asked, and holds the card until answered.
@@ -332,10 +434,38 @@ func _settings_menu() -> void:
 				await _choose_preferred_region()
 			&"language":
 				await _choose_language()
+			&"rom_folders":
+				await _open_scan_roots()
+			&"setup_wizard":
+				await _open_onboarding()
+			&"file_server":
+				await _present(_file_server)
+			&"hidden_shelves":
+				var plat_map: Dictionary = {}
+				if android != null and android.catalog != null:
+					for p: AndroidServices.Platform in android.catalog.platforms:
+						plat_map[p.id] = p
+				await _present(_hidden_shelves, {"library": library, "platforms": plat_map})
+			&"duplicate_finder":
+				var dup_res: Variant = await _present(
+					_library_cleanup,
+					{"mode": "duplicates", "single_mode": true}
+				)
+				if dup_res == &"applied" and _library_cleanup.library != null:
+					_edited(_library_cleanup.library)
+			&"name_cleaner":
+				var name_res: Variant = await _present(
+					_library_cleanup,
+					{"mode": "names", "single_mode": true}
+				)
+				if name_res == &"applied" and _library_cleanup.library != null:
+					_edited(_library_cleanup.library)
 
 
 ## Whether the switch [param key] (a setting's key) is on as stored.
 func _switched(key: StringName) -> bool:
+	if key == &"fullscreen":
+		return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	return _stored.get(key)
 
 
@@ -371,6 +501,11 @@ func _turn_switch(switch: StringName) -> void:
 	var target := not _switched(switch)
 	Sounds.play(SoundEffects.Cue.TOGGLE if target else SoundEffects.Cue.UNTOGGLE)
 	_settings.slide_switch(switch, target)
+	if switch == &"fullscreen":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if target else DisplayServer.WINDOW_MODE_WINDOWED)
+		_save_held(&"window_fullscreen", target, func(_saved: bool) -> void:
+			_settings.slide_switch(switch, _switched(switch)))
+		return
 	_save_held(switch, target, func(saved: bool) -> void:
 		if saved:
 			_stored.set(switch, target)

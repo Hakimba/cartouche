@@ -21,6 +21,7 @@ const MASK := Vector4(76.8, 256.0, 1024.0, 1203.2)
 const FRAME := Rect2(553.6, 700.8, 172.8, 124.16)
 const _FRAME_BORDER := 5.76
 const _FRAME_RADIUS := 29.44
+const _STRIP_EDGE_MARGIN := 24.0
 ## The pool of light under the frame: its box, and the rim's alpha at its centre.
 const POOL := Rect2(513.28, 788.48, 253.44, 64.0)
 const _POOL_ALPHA := 0.32
@@ -128,10 +129,16 @@ static func frame_slot(along: float, count: int, reach := HIDDEN_BEYOND) -> floa
 	return along - (count - 1) / 2.0 if is_strip(count, reach) else 0.0
 
 
-## Whether a ring of [param count] consoles shows whole on a rail showing tiles up to [param reach] slots from the
-## centre, as a strip: wrapping it would show a tile on both sides, or move one across the rail.
+## Whether a ring of [param count] consoles shows whole without clipping its end tiles or frame on a rail
+## reaching [param reach] slots from the centre, as a strip: wrapping it would show a tile on both sides, or
+## move one across the rail.
 static func is_strip(count: int, reach := HIDDEN_BEYOND) -> bool:
-	return count <= 2 * floori(reach) + 1
+	if count <= 1:
+		return true
+	var spare := (reach - HIDDEN_BEYOND) * PITCH
+	var half_width := CarouselLayout.FRAME.x / 2.0 + spare
+	var strip_half := (count - 1) / 2.0 * PITCH + FRAME.size.x / 2.0 + _STRIP_EDGE_MARGIN
+	return strip_half <= half_width
 
 
 ## Whether a tile [param slots] from the centre shows on a rail reaching [param reach] slots.
@@ -345,6 +352,8 @@ func _set_pop(seconds: float) -> void:
 ## The gel of the console [param target] stands for on the ring.
 func _gel_of(target: int) -> Color:
 	var folder := _folders[posmod(target, _folders.size())]
+	if RailTile.is_hub(folder):
+		return RailTile.hub_gel(folder)
 	return ConsoleManifest.gel_of(folder)
 
 

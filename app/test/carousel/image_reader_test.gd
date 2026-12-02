@@ -92,3 +92,14 @@ func test_an_image_cancelled_once_read_leaves_the_reader_quiet() -> void:
 		await await_idle_frame()
 	assert_bool(_reader.is_processing()).is_false()
 	assert_array(_told).is_empty()
+
+
+func test_a_jpeg_named_as_png_is_sniffed_and_read() -> void:
+	var path := ProjectSettings.globalize_path(FOLDER.path_join("misnamed.png"))
+	assert_int(Image.create_empty(16, 16, false, Image.FORMAT_RGB8).save_jpg(path)).is_equal(OK)
+	_reader.request("jpg", path, "jpg")
+	await _idle()
+	assert_int(_told.size()).is_equal(1)
+	var texture: Texture2D = _told[0][1]
+	assert_object(texture).is_not_null()
+	assert_that(texture.get_size()).is_equal(Vector2(16, 16))

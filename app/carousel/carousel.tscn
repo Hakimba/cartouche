@@ -30,6 +30,7 @@
 [ext_resource type="Script" path="res://carousel/search/title_marks.gd" id="31"]
 [ext_resource type="PackedScene" path="res://studio/rail/console_rail.tscn" id="rail"]
 [ext_resource type="Script" path="res://carousel/art_bar.gd" id="art_bar"]
+[ext_resource type="PackedScene" path="res://carousel/game_side_panel.tscn" id="side_panel"]
 
 [sub_resource type="ShaderMaterial" id="studio_material"]
 shader = ExtResource("4")
@@ -367,6 +368,11 @@ grow_vertical = 0
 horizontal_alignment = 1
 autowrap_mode = 3
 
+[node name="GameSidePanel" parent="." instance=ExtResource("side_panel")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
 [node name="Screens" parent="." instance=ExtResource("13")]
 unique_name_in_owner = true
 layout_mode = 1
@@ -424,7 +430,7 @@ row = NodePath("../Row")
 spindle = NodePath("../Row/Spindle")
 sequence = NodePath("../Sequence")
 blackout = NodePath("../Front/Blackout")
-controls = [NodePath("../TopBar"), NodePath("../ArtProgress"), NodePath("../Pill"), NodePath("../ConsoleTitle"), NodePath("../ConsoleRail"), NodePath("../Search"), NodePath("../GamesLogo"), NodePath("../GamesHints")]
+controls = [NodePath("../TopBar"), NodePath("../ArtProgress"), NodePath("../Pill"), NodePath("../ConsoleTitle"), NodePath("../ConsoleRail"), NodePath("../Search"), NodePath("../GamesLogo"), NodePath("../GamesHints"), NodePath("../GameSidePanel")]
 
 [node name="Art" type="Node" parent="."]
 unique_name_in_owner = true

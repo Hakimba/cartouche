@@ -89,9 +89,8 @@ func _tap(screen: Carousel.Screen, selected: Vector2) -> void:
 		_step_beside(screen, 1 if _finger.at.x > selected.x else -1)
 
 
-## Over a game's properties, or on the game in the middle, a drag turns that game; anywhere else (on
-## the consoles screen, even on the console, so that a swipe there is never mistaken for a turn), once swiped far
-## enough, it moves one console or game, the way the finger goes, and no more until it is lifted.
+## Over a game's properties, a drag turns that game; on the consoles and games screens, swiping left or right moves one
+## console or game without spinning it.
 func _drag(screen: Carousel.Screen) -> void:
 	if screen == Carousel.Screen.PROPERTIES or (screen == Carousel.Screen.GAMES and _on_selected):
 		_row.touch_turn(_finger.moved)
