@@ -140,27 +140,33 @@ jobs:
           mv /tmp/godot_tpl/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      - name: Cache Robolectric Android jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-jars-v1-${{ hashFiles('kotlin/gradle/libs.versions.toml', 'kotlin/android/src/test/resources/robolectric.properties') }}
+
       - name: Configure Gradle Maven mirror
         run: |
           mkdir -p "$HOME/.gradle/init.d"
           cat > "$HOME/.gradle/init.d/maven-mirror.gradle.kts" <<'GRADLE'
+          fun MavenArtifactRepository.redirectMavenCentral() {
+              val current = url.toString()
+              if (current.startsWith("https://repo.maven.apache.org/maven2") || current.startsWith("https://repo1.maven.org/maven2")) {
+                  setUrl("https://maven-central.storage-download.googleapis.com/maven2")
+              }
+          }
           gradle.settingsEvaluated {
               pluginManagement.repositories.all {
-                  if (this is MavenArtifactRepository && url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
-                      setUrl("https://maven-central.storage-download.googleapis.com/maven2")
-                  }
+                  if (this is MavenArtifactRepository) redirectMavenCentral()
               }
           }
           allprojects {
               buildscript.repositories.all {
-                  if (this is MavenArtifactRepository && url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
-                      setUrl("https://maven-central.storage-download.googleapis.com/maven2")
-                  }
+                  if (this is MavenArtifactRepository) redirectMavenCentral()
               }
               repositories.all {
-                  if (this is MavenArtifactRepository && url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
-                      setUrl("https://maven-central.storage-download.googleapis.com/maven2")
-                  }
+                  if (this is MavenArtifactRepository) redirectMavenCentral()
               }
           }
           GRADLE
@@ -171,7 +177,10 @@ jobs:
           GRADLE_OPTS: "-Dorg.gradle.internal.http.maxConnections=2"
         run: |
           for attempt in 1 2 3; do
-            ./gradlew --no-daemon --no-configuration-cache --max-workers=2 ktlintCheck :core:test :android:testDebugUnitTest :android:lintDebug :android:assemble && break
+            ./gradlew --no-daemon --no-configuration-cache --max-workers=2 \
+              -Probolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2 \
+              -Probolectric.dependency.repo.id=google-mirror \
+              ktlintCheck :core:test :android:testDebugUnitTest :android:lintDebug :android:assemble && break
             [ "$attempt" -lt 3 ] || exit 1
             echo "Gradle failed (attempt $attempt), retrying after backoff..."
             sleep $((attempt * 20))

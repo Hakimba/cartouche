@@ -74,6 +74,12 @@ tasks.withType<Test>().configureEach {
     systemProperty("cartouche.build", layout.buildDirectory.get().asFile.path)
     // `-Probolectric.enabledSdks=33` runs the Robolectric tests on one Android only, for quick runs.
     providers.gradleProperty("robolectric.enabledSdks").orNull?.let { systemProperty("robolectric.enabledSdks", it) }
+    providers.gradleProperty("robolectric.dependency.repo.url").orNull?.let {
+        systemProperty("robolectric.dependency.repo.url", it)
+    }
+    providers.gradleProperty("robolectric.dependency.repo.id").orNull?.let {
+        systemProperty("robolectric.dependency.repo.id", it)
+    }
     // WireScriptTest checks app/adapters/android/android_wire.gd against the types the plugin sends; `-Pwire.write=true`
     // writes it.
     inputs.file(rootProject.file("../app/adapters/android/android_wire.gd"))
