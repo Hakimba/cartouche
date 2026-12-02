@@ -69,6 +69,8 @@ const _RING_BACK_S := 0.279
 const _SEARCH_LIFT_PX := 54.0
 const _BEHIND_FADE_S := 0.3
 
+static var _hub_idle_anim: Animation
+
 var android: AndroidServices = Android
 ## Milliseconds since the start, as fingers are read: the engine's clock, a fake one in tests.
 var clock := Callable(Time, &"get_ticks_msec"):
@@ -135,6 +137,7 @@ var _row_platform := ""
 ## The game in the middle of the games screen as last seen there; none elsewhere.
 var _middle: AndroidServices.Game
 var _left_focus := false
+var _ra_timer := Timer.new()
 
 @onready var _room: WorldEnvironment = $Environment
 @onready var _row: ShelfRow = %Row
@@ -172,7 +175,6 @@ var _left_focus := false
 @onready var _toss := GameToss.new()
 @onready var _new_games := NewGames.new()
 @onready var _dots := NewGameDots.new()
-var _ra_timer := Timer.new()
 
 
 func _enter_tree() -> void:
@@ -834,9 +836,6 @@ func _show_library(library: AndroidServices.Library, shown := "", middles: Dicti
 		var game := _row.selected_game()
 		Diagnostics.trace("carousel", "restored %s on %s in %.1f ms" % [
 			game.title, game.platform_id, (Time.get_ticks_usec() - started) / 1000.0])
-
-
-static var _hub_idle_anim: Animation
 
 
 func _is_hub_selected() -> bool:

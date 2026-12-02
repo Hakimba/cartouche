@@ -2,6 +2,8 @@
 extends GdUnitTestSuite
 ## Tests for Cartouche's native Linux desktop backend (`LinuxPlugin`, `LinuxScanner`, `LinuxPlayers`, `LinuxArt`).
 
+const _SIDE_PANEL_SCENE := preload("res://carousel/game_side_panel.tscn")
+
 var _tmp_dir := ""
 var _plugin: LinuxPlugin
 
@@ -387,7 +389,7 @@ func test_settings_rows_and_rail_hubs() -> void:
 	assert_bool(RailTile.is_hub("__hub:apps")).is_true()
 	assert_bool(RailTile.is_hub("gc")).is_false()
 
-	var panel := preload("res://carousel/game_side_panel.tscn").instantiate() as GameSidePanel
+	var panel := _SIDE_PANEL_SCENE.instantiate() as GameSidePanel
 	add_child(panel)
 	var container := panel.get_node("%Panel") as Control
 	assert_float(container.anchor_left).is_equal_approx(0.52, 0.001)
@@ -514,7 +516,7 @@ func test_ra_parse_game_info_and_progress() -> void:
 
 
 func test_side_panel_keeps_studio_title_transparent_and_omits_null_achievement_type() -> void:
-	var panel: GameSidePanel = auto_free((load("res://carousel/game_side_panel.tscn") as PackedScene).instantiate())
+	var panel: GameSidePanel = auto_free(_SIDE_PANEL_SCENE.instantiate())
 	add_child(panel)
 	var game := AndroidServices.Game.new({"id": "gb:test", "platform_id": "gb", "title": "Frogger"})
 	panel.show_snapshot(game, {

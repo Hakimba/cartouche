@@ -3,16 +3,16 @@ class_name LinuxCleanup
 extends RefCounted
 ## Library cleanup helpers: non-destructive display-title cleaning and duplicate ROM detection.
 
-static var _tag_re := RegEx.create_from_string("\\s*[\\(\\[][^\\)\\]]+[\\)\\]]")
-static var _article_re := RegEx.create_from_string("^(.+?),\\s*(The|A|An)$")
-static var _spaces_re := RegEx.create_from_string("\\s{2,}")
-static var _esde_cache: Dictionary = {}
-
 const _ESDE_FOLDERS_PATH := "res://data/esde_folders.json"
 const _EXT_QUALITY := {
 	"rvz": 30, "chd": 25, "pbp": 20, "cso": 15, "gcz": 14,
 	"ciso": 12, "iso": 10, "zip": 4, "7z": 2,
 }
+
+static var _tag_re := RegEx.create_from_string("\\s*[\\(\\[][^\\)\\]]+[\\)\\]]")
+static var _article_re := RegEx.create_from_string("^(.+?),\\s*(The|A|An)$")
+static var _spaces_re := RegEx.create_from_string("\\s{2,}")
+static var _esde_cache: Dictionary = {}
 
 
 static func clean_display_title(raw_title: String) -> String:
