@@ -90,6 +90,10 @@ var library_revision := 0
 
 var _plugin: Object = Engine.get_singleton(_SINGLETON) if Engine.has_singleton(_SINGLETON) else DesktopPlugin.new()
 var _last_request_id := 0
+var _fork_ra := LinuxRa.new()
+var _fork_ra_fetching_id := ""
+var _cached_library: Library
+var _game_facts: Dictionary = {}
 ## The system's font list, read on a worker while the main scene loads (nothing shapes text before the
 ## tree starts): read on first need instead, by the first text with a letter its font lacks, such as a
 ## Japanese title, it stalls that frame (about 200 ms on a handheld).
@@ -113,7 +117,10 @@ func _ready() -> void:
 			label_variant_downloaded.emit(LabelVariant.new(_object(text))))
 		_plugin.connect(&"battery_changed", func(text: String) -> void: battery_changed.emit(Battery.new(_object(text))))
 		if _plugin.has_signal(&"emulator_exited"):
-			_plugin.connect(&"emulator_exited", emulator_exited.emit)
+			if _plugin is LinuxPlugin:
+				_plugin.connect(&"emulator_exited", emulator_exited.emit)
+			else:
+				_plugin.connect(&"emulator_exited", _on_android_emulator_exited)
 		if _plugin.has_signal(&"scan_progress"):
 			_plugin.connect(&"scan_progress", func(text: String) -> void: scan_progress.emit(_object(text)))
 		if _plugin.has_signal(&"library_reloaded"):
@@ -136,40 +143,112 @@ func has_active_emulator() -> bool:
 	return _plugin is LinuxPlugin and (_plugin as LinuxPlugin).has_active_emulator()
 
 
+func is_fork_enabled() -> bool:
+	return _plugin is LinuxPlugin or Engine.has_singleton(_SINGLETON)
+
+
+func supports_game_browser() -> bool:
+	return is_fork_enabled()
+
+
+func supports_side_panel() -> bool:
+	return is_fork_enabled()
+
+
+func supports_hidden_shelves() -> bool:
+	return is_fork_enabled()
+
+
+func supports_escape_menu() -> bool:
+	return is_fork_enabled()
+
+
+func supports_retro_achievements() -> bool:
+	return is_fork_enabled()
+
+
+func supports_cleanup() -> bool:
+	return is_fork_enabled()
+
+
 func supports_root_scan() -> bool:
+	return is_fork_enabled()
+
+
+func supports_apps_hub() -> bool:
+	return is_fork_enabled()
+
+
+func supports_pc_hub() -> bool:
+	return _plugin is LinuxPlugin
+
+
+func supports_core_downloads() -> bool:
+	return _plugin is LinuxPlugin
+
+
+func supports_bios_step() -> bool:
+	return _plugin is LinuxPlugin
+
+
+func supports_file_server() -> bool:
+	return _plugin is LinuxPlugin
+
+
+func supports_fullscreen_toggle() -> bool:
 	return _plugin is LinuxPlugin
 
 
 func rom_roots() -> PackedStringArray:
 	if not supports_root_scan():
 		return PackedStringArray()
-	var raw := _object(_query(&"romRoots", []))
-	var out := PackedStringArray()
-	for r_var: Variant in raw.get("roots", []):
-		out.append(str(r_var))
-	return out
+	if _plugin is LinuxPlugin:
+		var raw := _object(_query(&"romRoots", []))
+		var out := PackedStringArray()
+		for r_var: Variant in raw.get("roots", []):
+			out.append(str(r_var))
+		return out
+	var out_android := PackedStringArray()
+	for r_var: Variant in LinuxStore.as_array(ForkStore.load_state().get("rom_roots", [])):
+		var s := str(r_var).strip_edges()
+		if not s.is_empty():
+			out_android.append(s)
+	return out_android
 
 
 func play_stats() -> Dictionary:
-	if not supports_root_scan():
+	if not is_fork_enabled():
 		return {}
-	return _object(_query(&"playStats", []))
+	if _plugin is LinuxPlugin:
+		return _object(_query(&"playStats", []))
+	return ForkStore.load_play_stats()
 
 
 func file_server_paths() -> Dictionary:
-	if not supports_root_scan():
+	if not supports_file_server():
 		return {"roms": [], "bios": ""}
 	return _object(_query(&"fileServerPaths", []))
 
 
 func cleanup_report() -> Dictionary:
-	if not supports_root_scan():
+	if not supports_cleanup():
 		return {"name_candidates": [], "duplicates": []}
-	return _object(_query(&"cleanupReport", []))
+	if _plugin is LinuxPlugin:
+		return _object(_query(&"cleanupReport", []))
+	var facts_map := {}
+	if _plugin.has_method(&"libraryFacts"):
+		facts_map = _object(_query(&"libraryFacts", []))
+	var lib_dict := ForkStore.library_to_dict(_cached_library, facts_map)
+	return {
+		"name_candidates": LinuxCleanup.name_clean_candidates(lib_dict),
+		"duplicates": LinuxCleanup.find_duplicates(lib_dict),
+	}
 
 
 func delete_game_files(game_id: String) -> LibraryAnswer:
-	return _typed(await _request(&"deleteGameFiles", [game_id]))
+	if _plugin is LinuxPlugin:
+		return _typed(await _request(&"deleteGameFiles", [game_id]))
+	return _typed(await _request(&"deleteGamesBatch", [PackedStringArray([game_id])]))
 
 
 func delete_games_batch(game_ids: PackedStringArray) -> LibraryAnswer:
@@ -177,7 +256,13 @@ func delete_games_batch(game_ids: PackedStringArray) -> LibraryAnswer:
 
 
 func save_rom_roots(roots: PackedStringArray) -> Dictionary:
-	return await _request(&"saveRomRoots", [roots])
+	if _plugin is LinuxPlugin:
+		return await _request(&"saveRomRoots", [roots])
+	var clean := _clean_roots(roots)
+	var st := ForkStore.load_state()
+	st["rom_roots"] = clean
+	ForkStore.save_state(st)
+	return {"ok": true, "roots": clean}
 
 
 func create_esde_folders(root_path: String) -> Dictionary:
@@ -189,6 +274,10 @@ func preview_rom_roots(roots: PackedStringArray) -> Dictionary:
 
 
 func apply_rom_roots(roots: PackedStringArray) -> LibraryAnswer:
+	if _plugin is not LinuxPlugin:
+		var st := ForkStore.load_state()
+		st["rom_roots"] = _clean_roots(roots)
+		ForkStore.save_state(st)
 	var payload := await _request(&"applyRomRoots", [roots])
 	last_root_summary.clear()
 	for entry_var: Variant in payload.get("summary", []):
@@ -198,60 +287,242 @@ func apply_rom_roots(roots: PackedStringArray) -> LibraryAnswer:
 
 
 func needs_onboarding() -> bool:
-	if not supports_root_scan():
+	if not supports_retro_achievements():
 		return false
 	var st := onboarding_state()
-	return not LinuxStore.as_bool(st.get("onboarding_done", false)) or not LinuxStore.as_bool(st.get("has_ra_key", false))
+	return not LinuxStore.as_bool(st.get("onboarding_done", false))
 
 
 func onboarding_state() -> Dictionary:
-	if not supports_root_scan():
+	if not is_fork_enabled():
 		return {"onboarding_done": true, "has_ra_key": false, "bios_dir": "", "ra_username": "", "rom_roots": []}
-	return _object(_query(&"onboardingState", []))
+	if _plugin is LinuxPlugin:
+		return _object(_query(&"onboardingState", []))
+	var st := ForkStore.load_state()
+	return {
+		"onboarding_done": LinuxStore.as_bool(st.get("onboarding_done", false)),
+		"bios_dir": str(st.get("bios_dir", "")),
+		"ra_username": str(st.get("ra_username", "")),
+		"has_ra_key": not str(st.get("ra_api_key", "")).strip_edges().is_empty(),
+		"window_fullscreen": false,
+		"rom_roots": LinuxStore.as_array(st.get("rom_roots", [])),
+		"hidden_shelves": LinuxStore.as_array(st.get("hidden_shelves", [])),
+	}
 
 
 func suggested_paths() -> Dictionary:
 	if not supports_root_scan():
 		return {}
-	return _object(_query(&"suggestedPaths", []))
+	if _plugin is LinuxPlugin:
+		return _object(_query(&"suggestedPaths", []))
+	return {"rom_candidates": [], "bios_guess": ""}
 
 
 func create_bios_folder(path: String) -> Dictionary:
-	return await _request(&"createBiosFolder", [path])
+	if _plugin is LinuxPlugin:
+		return await _request(&"createBiosFolder", [path])
+	return {"ok": false, "detail": "Not used on Android"}
 
 
 func recommended_cores() -> Dictionary:
-	if not supports_root_scan():
+	if not supports_core_downloads():
 		return {}
 	return _object(_query(&"recommendedCores", []))
 
 
 func download_recommended_cores() -> Dictionary:
+	if not supports_core_downloads():
+		return {"ok": false, "downloaded": 0, "failed": []}
 	return await _request(&"downloadRecommendedCores")
 
 
 func verify_retro_achievements(username: String, api_key: String) -> Dictionary:
-	return await _request(&"verifyRetroAchievements", [username, api_key])
+	if _plugin is LinuxPlugin:
+		return await _request(&"verifyRetroAchievements", [username, api_key])
+	var res := await _fork_ra.verify_credentials(username, api_key, self)
+	if LinuxStore.as_bool(res.get("ok", false)):
+		var st := ForkStore.load_state()
+		st["ra_username"] = str(res.get("user", username.strip_edges()))
+		st["ra_api_key"] = api_key.strip_edges()
+		ForkStore.save_state(st)
+	return res
+
+
+func clear_retro_achievements() -> void:
+	if _plugin is LinuxPlugin:
+		(_plugin as LinuxPlugin).call(&"clearRetroAchievements")
+		return
+	var st := ForkStore.load_state()
+	st["ra_username"] = ""
+	st["ra_api_key"] = ""
+	ForkStore.save_state(st)
 
 
 func complete_onboarding(payload: Dictionary) -> Dictionary:
-	return await _request(&"completeOnboarding", [payload])
+	if _plugin is LinuxPlugin:
+		return await _request(&"completeOnboarding", [payload])
+	var st := ForkStore.load_state()
+	var roots := _clean_roots(PackedStringArray(LinuxStore.as_array(payload.get("rom_roots", []))))
+	if not roots.is_empty():
+		st["rom_roots"] = roots
+	st["onboarding_done"] = true
+	ForkStore.save_state(st)
+	return {"ok": true}
 
 
 func start_background_root_scan() -> void:
-	if supports_root_scan() and _plugin.has_method(&"startBackgroundRootScan"):
+	if not supports_root_scan() or not _plugin.has_method(&"startBackgroundRootScan"):
+		return
+	if _plugin is LinuxPlugin:
 		_plugin.call(&"startBackgroundRootScan")
+	else:
+		var roots := rom_roots()
+		if not roots.is_empty():
+			_plugin.call(&"startBackgroundRootScan", roots)
 
 
 func game_details_snapshot(game_id: String) -> Dictionary:
-	if not supports_root_scan() or not _plugin.has_method(&"gameDetailsSnapshot"):
+	if not supports_side_panel():
 		return {}
-	return _object(_query(&"gameDetailsSnapshot", [game_id]))
+	if _plugin is LinuxPlugin:
+		if not _plugin.has_method(&"gameDetailsSnapshot"):
+			return {}
+		return _object(_query(&"gameDetailsSnapshot", [game_id]))
+	var g := _find_cached_game(game_id)
+	if g == null:
+		return {"ok": false}
+	var ra_ids := ForkStore.load_ra_ids()
+	var ra_gid := LinuxStore.as_int(ra_ids.get(game_id, 0))
+	var cached_ra := _fork_ra.cached_game_panel_info(ra_gid) if ra_gid > 0 else {}
+	var facts := LinuxStore.as_dict(_game_facts.get(game_id, {}))
+	if facts.is_empty() and _plugin.has_method(&"gameFacts"):
+		facts = _object(_query(&"gameFacts", [game_id]))
+		if not facts.is_empty():
+			_game_facts[game_id] = facts
+	var game_dict := ForkStore.game_to_dict(g, facts, ra_ids)
+	var stats := LinuxStore.as_dict(ForkStore.load_play_stats().get(game_id, {}))
+	return ForkStore.compose_game_details(game_dict, cached_ra, stats, ForkStore.platform_meta(g.platform_id))
 
 
 func request_game_details(game_id: String, force_refresh := false) -> void:
-	if supports_root_scan() and _plugin.has_method(&"fetchGameDetails"):
-		_plugin.call(&"fetchGameDetails", game_id, force_refresh)
+	if not supports_side_panel():
+		return
+	if _plugin is LinuxPlugin:
+		if _plugin.has_method(&"fetchGameDetails"):
+			_plugin.call(&"fetchGameDetails", game_id, force_refresh)
+		return
+	_fetch_android_game_details(game_id, force_refresh)
+
+
+func installed_apps() -> Array[Dictionary]:
+	if not supports_apps_hub():
+		return []
+	if _plugin is LinuxPlugin:
+		return LinuxApps.scan_desktop_apps()
+	if not _plugin.has_method(&"installedApps"):
+		return []
+	return _parse_apps_payload(_object(_query(&"installedApps", [])))
+
+
+func installed_apps_async() -> Array[Dictionary]:
+	if not supports_apps_hub():
+		return []
+	if _plugin is LinuxPlugin:
+		return LinuxApps.scan_desktop_apps()
+	if _plugin.has_method(&"loadInstalledApps"):
+		var res := await _request(&"loadInstalledApps", [])
+		if LinuxStore.as_bool(res.get("ok", false)):
+			return _parse_apps_payload(res)
+	return installed_apps()
+
+
+static func _parse_apps_payload(raw: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for item_var: Variant in LinuxStore.as_array(raw.get("apps", [])):
+		var d := LinuxStore.as_dict(item_var)
+		if not d.is_empty():
+			out.append(d)
+	return out
+
+
+func launch_installed_app(item: Dictionary) -> bool:
+	if _plugin is LinuxPlugin:
+		return LinuxApps.launch_app(item)
+	var pkg := str(item.get("package", item.get("id", "")))
+	if pkg.is_empty():
+		return false
+	var activity := str(item.get("activity", "")).strip_edges()
+	var target := pkg if activity.is_empty() else "%s/%s" % [pkg, activity]
+	var res := await _request(&"launchApp", [target])
+	return LinuxStore.as_bool(res.get("ok", false))
+
+
+func _fetch_android_game_details(game_id: String, force_refresh: bool) -> void:
+	var g := _find_cached_game(game_id)
+	if g == null:
+		return
+	var meta := ForkStore.platform_meta(g.platform_id)
+	var ra_cid := LinuxStore.as_int(meta.get("ra_console_id", 0))
+	var st := ForkStore.load_state()
+	var username := str(st.get("ra_username", "")).strip_edges()
+	var api_key := str(st.get("ra_api_key", "")).strip_edges()
+	var stats := LinuxStore.as_dict(ForkStore.load_play_stats().get(game_id, {}))
+	var ra_ids := ForkStore.load_ra_ids()
+	var facts := LinuxStore.as_dict(_game_facts.get(game_id, {}))
+	if username.is_empty() or api_key.is_empty() or ra_cid <= 0:
+		var offline_status := "no_ra_credentials" if username.is_empty() or api_key.is_empty() else "no_ra_platform"
+		var game_dict := ForkStore.game_to_dict(g, facts, ra_ids)
+		game_details_loaded.emit(ForkStore.compose_game_details(
+			game_dict, {"ok": false, "status": offline_status}, stats, meta))
+		return
+	if _fork_ra_fetching_id == game_id and not force_refresh:
+		return
+	_fork_ra_fetching_id = game_id
+	if str(facts.get("ra_hash", "")).is_empty() and _plugin.has_method(&"gameFactsAsync"):
+		var fetched_facts := await _request(&"gameFactsAsync", [game_id])
+		if LinuxStore.as_bool(fetched_facts.get("ok", false)):
+			facts = fetched_facts
+			_game_facts[game_id] = facts
+	var game_dict := ForkStore.game_to_dict(g, facts, ra_ids)
+	var ra_info := await _fork_ra.fetch_game_panel_info(game_dict, ra_cid, username, api_key, self, force_refresh)
+	if _fork_ra_fetching_id == game_id:
+		_fork_ra_fetching_id = ""
+	var resolved_ra_gid := LinuxStore.as_int(ra_info.get("ra_game_id", 0))
+	if resolved_ra_gid > 0 and LinuxStore.as_int(ra_ids.get(game_id, 0)) != resolved_ra_gid:
+		ra_ids[game_id] = resolved_ra_gid
+		ForkStore.save_ra_ids(ra_ids)
+	game_details_loaded.emit(ForkStore.compose_game_details(game_dict, ra_info, stats, meta))
+
+
+func _on_android_emulator_exited(text: String) -> void:
+	var info := _object(text)
+	var gid := str(info.get("game_id", ""))
+	var elapsed_s := LinuxStore.as_int(info.get("elapsed_s", 0))
+	if not gid.is_empty():
+		var stats := ForkStore.load_play_stats()
+		stats = LinuxPlayers.record_session_end(
+			stats, gid, maxi(1, elapsed_s), int(Time.get_unix_time_from_system()))
+		ForkStore.save_play_stats(stats)
+		request_game_details(gid, true)
+	emulator_exited.emit()
+
+
+func _find_cached_game(game_id: String) -> Game:
+	if _cached_library == null:
+		return null
+	for g in _cached_library.games:
+		if g.id == game_id:
+			return g
+	return null
+
+
+static func _clean_roots(roots: PackedStringArray) -> Array[String]:
+	var clean: Array[String] = []
+	for r: String in roots:
+		var trimmed := r.strip_edges()
+		if not trimmed.is_empty() and not (trimmed in clean):
+			clean.append(trimmed)
+	return clean
 
 
 func _wants_linux_plugin() -> bool:
@@ -355,6 +626,13 @@ func pick_folder() -> Pick:
 	return Pick.new(await _request(&"pickFolder"))
 
 
+## Opens the system folder picker requesting write access too (used when creating ES-DE folders).
+func pick_writable_folder() -> Pick:
+	if _plugin is not LinuxPlugin and _plugin.has_method(&"pickWritableFolder"):
+		return Pick.new(await _request(&"pickWritableFolder"))
+	return await pick_folder()
+
+
 ## Folders whose access survived until now.
 func persisted_folders() -> FolderList:
 	return FolderList.new(await _request(&"persistedFolders"))
@@ -368,7 +646,10 @@ func library() -> LibraryAnswer:
 
 ## Stores the choices made for [param platform_id].
 func set_up_platform(platform_id: String, setup: PlatformSetup) -> LibraryAnswer:
-	return LibraryAnswer.new(await _request(&"setUpPlatform", [platform_id, setup.to_wire()]))
+	var answer := LibraryAnswer.new(await _request(&"setUpPlatform", [platform_id, setup.to_wire()]))
+	if answer.ok and answer.library != null:
+		_cached_library = answer.library
+	return answer
 
 
 ## Looks for the art of [param games] (the game on screen and its neighbours) before the others'.
@@ -405,18 +686,30 @@ func settings() -> SettingsAnswer:
 ## settings do not declare; a preferred region changed looks again for the labels it changes, as
 ## [signal art_changed] tells.
 func save_setting(key: StringName, value: Variant) -> Result:
+	if _plugin is not LinuxPlugin and _plugin is not DesktopPlugin and key == &"hidden_shelves":
+		var parsed: Variant = JSON.parse_string(str(value))
+		var st := ForkStore.load_state()
+		st["hidden_shelves"] = LinuxStore.as_array(parsed) if parsed is Array else []
+		ForkStore.save_state(st)
+		return Result.new({"ok": true})
 	return Result.new(await _request(&"saveSetting", [String(key), str(value)]))
 
 
 ## Scans the folder of [param platform_id] and replaces its games.
 func scan_platform(platform_id: String) -> ScanAnswer:
-	return ScanAnswer.new(await _request(&"scanPlatform", [platform_id]))
+	var answer := ScanAnswer.new(await _request(&"scanPlatform", [platform_id]))
+	if answer.ok and answer.library != null:
+		_cached_library = answer.library
+	return answer
 
 
 ## Reads the folder of [param platform_id] again, the user not asking: its games change as a scan's, and those it
 ## brings are marked as new.
 func refresh_platform(platform_id: String) -> RefreshAnswer:
-	return RefreshAnswer.new(await _request(&"refreshPlatform", [platform_id]))
+	var answer := RefreshAnswer.new(await _request(&"refreshPlatform", [platform_id]))
+	if answer.ok and answer.has_library and answer.library != null:
+		_cached_library = answer.library
+	return answer
 
 
 ## The user entered [param platform_id]'s console: it announces no new game any more ([signal arrivals_told]).
@@ -431,13 +724,19 @@ func leave_game(game: Game) -> ArrivalsAnswer:
 
 ## The library as the plugin now stores it.
 func current_library() -> LibraryAnswer:
-	return LibraryAnswer.new(await _request(&"currentLibrary"))
+	var answer := LibraryAnswer.new(await _request(&"currentLibrary"))
+	if answer.ok and answer.library != null:
+		_cached_library = answer.library
+	return answer
 
 
 ## Removes [param platform_id] from the library: its choices, games and art, and the access to its
 ## folder unless another platform uses it. The game files stay.
 func remove_platform(platform_id: String) -> LibraryAnswer:
-	return LibraryAnswer.new(await _request(&"removePlatform", [platform_id]))
+	var answer := LibraryAnswer.new(await _request(&"removePlatform", [platform_id]))
+	if answer.ok and answer.library != null:
+		_cached_library = answer.library
+	return answer
 
 
 ## Remembers [param game] as the selected game of its platform, and that platform as the one shown.
@@ -550,6 +849,8 @@ func _query(method: StringName, args: Array, nothing := "{}") -> String:
 func _typed(payload: Dictionary) -> LibraryAnswer:
 	var started := Time.get_ticks_usec()
 	var answer := LibraryAnswer.new(payload)
+	if answer.ok and answer.library != null:
+		_cached_library = answer.library
 	Diagnostics.trace("library", "%d games typed in %.1f ms" % [answer.library.games.size(),
 		(Time.get_ticks_usec() - started) / 1000.0])
 	return answer

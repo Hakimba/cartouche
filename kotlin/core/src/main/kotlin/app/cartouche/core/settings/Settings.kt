@@ -123,7 +123,7 @@ public enum class Language {
  * images; [gamesFloat] makes the selected game sway and bob (the consoles never do); [soundLevel] is how loud the
  * sounds play, full until the user turns them down; [language], none until the user chooses one, follows the
  * device's; [backdrop] is drawn behind every screen; [pixelVeil] animates a veil of pixels over it, in
- * the backdrop's own colours; [pinkMode] tints the palette into a warm pink theme; [gamesInLine] stands the games of
+ * the backdrop's own colours; [gamesInLine] stands the games of
  * a screen narrower than 16:10 in a straight line, as wider screens always do, instead of on an arc, and is stored
  * only once on, so that a file of 0.3.0 is written again as it was read (INV-15).
  */
@@ -138,7 +138,6 @@ public data class Settings(
     public val language: Option<Language> = None,
     public val backdrop: Backdrop = Backdrop.LIGHT,
     public val pixelVeil: Boolean = true,
-    @EncodeDefault(EncodeDefault.Mode.NEVER) public val pinkMode: Boolean = false,
     @EncodeDefault(EncodeDefault.Mode.NEVER) public val gamesInLine: Boolean = false,
 ) {
     /**

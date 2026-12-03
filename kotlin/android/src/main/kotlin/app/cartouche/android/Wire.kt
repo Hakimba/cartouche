@@ -48,6 +48,15 @@ internal const val VARIANT_SIGNAL = "label_variant_downloaded"
 /** The battery's level, or whether a charger is plugged in, changed. */
 internal const val BATTERY_SIGNAL = "battery_changed"
 
+/** An external emulator launched from Cartouche returned to foreground (`{"game_id", "elapsed_s"}`). */
+internal const val EMULATOR_EXITED_SIGNAL = "emulator_exited"
+
+/** Background ES-DE root scanning progress (`{"running", "message", ...}`). */
+internal const val SCAN_PROGRESS_SIGNAL = "scan_progress"
+
+/** Background ES-DE root scanning updated the library (`LibraryAnswer`). */
+internal const val LIBRARY_RELOADED_SIGNAL = "library_reloaded"
+
 internal const val TAG = "Cartouche"
 
 /** One `area: detail` line in the debug log; release builds skip [detail]. */

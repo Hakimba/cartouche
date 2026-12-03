@@ -44,8 +44,8 @@ covering everything shipped in `0.6.0` on branch **feat/v002-esde-scan** (built 
 - **Fork-only items:**
   - `UpdateChecker` (`app/adapters/linux/update_checker.gd`) checks GitHub Releases on the fork repository; reset or
     disable that URL if cherry-picking into upstream.
-  - `AppDrawerScreen`, `FileServerScreen`, `LinuxPcGames`, and `pink_mode` in `Backdrop` / `Palette` are fork-driven
-    desktop additions rather than core Android handheld features.
+  - `AppDrawerScreen`, `FileServerScreen`, `LinuxPcGames`, and `ScanPopup` are fork additions
+    extending Cartouche across desktop and Android handhelds.
 
 ## Notes for toenailClipperz789 (Fork Maintainer)
 

@@ -611,3 +611,27 @@ msgstr "フルスクリーン"
 
 msgid "Display edge-to-edge on desktop"
 msgstr "デスクトップで画面いっぱいに表示"
+
+msgid "Open API Key Page (retroachievements.org)"
+msgstr "APIキーページを開く (retroachievements.org)"
+
+msgid "RetroAchievements"
+msgstr "RetroAchievements"
+
+msgid "Track unlocks, points, and coins with your RetroAchievements Web API key."
+msgstr "RetroAchievements Web APIキーで実績・ポイント・コインを管理します。"
+
+msgid "Verify & Save"
+msgstr "確認して保存"
+
+msgid "Sign Out"
+msgstr "ログアウト"
+
+msgid "Scanning Games"
+msgstr "ゲームをスキャン中"
+
+msgid "Looking for game folders and ROMs…"
+msgstr "ゲームフォルダとROMを検索しています…"
+
+msgid "Cores & BIOS setup"
+msgstr "コア・BIOS設定"

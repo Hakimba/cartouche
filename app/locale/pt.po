@@ -614,3 +614,27 @@ msgstr "Ecrã inteiro"
 
 msgid "Display edge-to-edge on desktop"
 msgstr "Mostrar em ecrã inteiro no computador"
+
+msgid "Open API Key Page (retroachievements.org)"
+msgstr "Abrir página da chave API (retroachievements.org)"
+
+msgid "RetroAchievements"
+msgstr "RetroAchievements"
+
+msgid "Track unlocks, points, and coins with your RetroAchievements Web API key."
+msgstr "Acompanhe conquistas, pontos e moedas com a sua chave Web API do RetroAchievements."
+
+msgid "Verify & Save"
+msgstr "Verificar e guardar"
+
+msgid "Sign Out"
+msgstr "Terminar sessão"
+
+msgid "Scanning Games"
+msgstr "A procurar jogos"
+
+msgid "Looking for game folders and ROMs…"
+msgstr "A procurar pastas de jogos e ROMs…"
+
+msgid "Cores & BIOS setup"
+msgstr "Núcleos e BIOS"

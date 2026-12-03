@@ -6,7 +6,6 @@ extends RefCounted
 ## preview of another. Each field is a key of the scheme.
 
 static var _made: Array[Palette] = []
-static var _pink_made: Array[Palette] = []
 
 var scheme: StudioTokens.Scheme
 var ink: Color
@@ -101,62 +100,10 @@ func gel(chosen: Color) -> Color:
 	return chosen
 
 
-## The palette of [param shown], made once; with [param pink], tinted into a warm pink theme.
-static func of(shown: StudioTokens.Scheme, pink: bool = false) -> Palette:
+## The palette of [param shown], made once.
+static func of(shown: StudioTokens.Scheme) -> Palette:
 	if _made.is_empty():
 		for each: int in StudioTokens.Scheme.values():
 			_made.append(Palette.new(each as StudioTokens.Scheme))
-	if not pink:
-		return _made[shown]
-	if _pink_made.is_empty():
-		for each: int in StudioTokens.Scheme.values():
-			_pink_made.append(_make_pink(_made[each]))
-	return _pink_made[shown]
-
-
-static func _make_pink(base: Palette) -> Palette:
-	var p := Palette.new(base.scheme)
-	var dark := base.dark_logos
-	p.ink = Color("#ffe6f0") if dark else Color("#3b1628")
-	p.mute = Color("#b37a94") if dark else Color("#8c4a68")
-	p.neutral = Color("#e06399") if dark else Color("#d96b98")
-	p.caret = p.ink
-	p.clear = Color("#12080d") if dark else Color("#4d2c3b")
-	p.wall = &"mapped"
-	p.wall_low = Color("#12080d") if dark else Color("#ffd9e8")
-	p.wall_high = Color("#24101a") if dark else Color("#fff2f7")
-	p.veil_base = Color("#1a0c13") if dark else Color("#f7d5e4")
-	p.veil_colours.assign([Color("#ff9ec7")] if dark else [Color("#8c4a68")])
-	var satin_top := Color("#2e1823") if dark else Color("#fff7fa")
-	var satin_bot := Color("#221019") if dark else Color("#fce3ee")
-	var frost_col := Color("#2b1620c7") if dark else Color("#fff5f99e")
-	var pill_bg := Color("#2e1823eb") if dark else Color("#fff5f9eb")
-	var btn_pressed := Color("#3a1f2d") if dark else Color("#f7d6e4")
-	p.looks.assign(base.looks.duplicate(true))
-	if p.looks.size() >= 6:
-		p.looks[StudioTokens.Look.SATIN][1] = [satin_top, satin_bot]
-		p.looks[StudioTokens.Look.FROST][1] = [frost_col, frost_col]
-		p.looks[StudioTokens.Look.FOCUS][1] = [satin_top, satin_bot]
-		p.looks[StudioTokens.Look.PLUS][1] = [satin_top, satin_bot, btn_pressed]
-		p.looks[StudioTokens.Look.PLINTH][1] = [satin_top, satin_bot, btn_pressed, btn_pressed]
-	var t := base.theme.duplicate()
-	t["Label/colors/font_color"] = p.ink
-	t["ScreenText/colors/font_color"] = p.ink
-	t["Status/colors/font_color"] = p.ink
-	t["SearchCount/colors/font_color"] = p.mute
-	t["ConsoleModel/colors/font_color"] = p.mute
-	t["RowValue/colors/font_color"] = p.mute
-	t["Button/colors/font_color"] = p.ink
-	t["Button/colors/font_focus_color"] = p.ink
-	t["Button/colors/font_hover_color"] = p.ink
-	t["Button/colors/font_pressed_color"] = p.ink
-	t["Button/colors/font_hover_pressed_color"] = p.ink
-	t["Button/colors/font_disabled_color"] = Color(p.ink, 0.45)
-	t["Button/styles/pressed/bg_color"] = btn_pressed
-	t["Field/styles/pressed/bg_color"] = btn_pressed
-	t["Pill/styles/panel/bg_color"] = pill_bg
-	t["ArtBar/styles/fill/bg_color"] = p.ink
-	t["RibbonKeyOn/styles/panel/bg_color"] = p.ink
-	p.theme.assign(t)
-	return p
+	return _made[shown]
 

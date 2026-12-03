@@ -69,6 +69,23 @@ text = "Add a console"
 script = ExtResource("2")
 shows_glyph = true
 
+[node name="Apps" type="Button" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_top = 130.0
+offset_bottom = 194.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "App Drawer"
+script = ExtResource("2")
+shows_glyph = true
+
 [node name="Hints" parent="." instance=ExtResource("hint_row")]
 
 [node name="SettingsHint" type="Control" parent="Hints"]
@@ -79,3 +96,4 @@ text = "Settings"
 
 [connection signal="pressed" from="Scan" to="." method="_on_scan_pressed"]
 [connection signal="pressed" from="Add" to="." method="_on_add_pressed"]
+[connection signal="pressed" from="Apps" to="." method="_on_apps_pressed"]

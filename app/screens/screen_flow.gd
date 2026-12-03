@@ -42,6 +42,7 @@ var android: AndroidServices = Android:
 			_file_server.android = services
 			_library_cleanup.android = services
 			_hidden_shelves.android = services
+			_retro_achievements.android = services
 ## Milliseconds since the start, as a held save's two seconds are counted: the engine's clock, a fake one in tests.
 var clock := Callable(Time, &"get_ticks_msec")
 ## Brings the added console to the hero, through the placing ring from the third console
@@ -87,6 +88,7 @@ var _page: Page
 @onready var _file_server: FileServerScreen = %FileServer
 @onready var _library_cleanup: LibraryCleanupScreen = %LibraryCleanup
 @onready var _hidden_shelves: HiddenShelvesScreen = %HiddenShelves
+@onready var _retro_achievements: RetroAchievementsScreen = %RetroAchievements
 
 
 func _ready() -> void:
@@ -97,9 +99,11 @@ func _ready() -> void:
 	_onboarding.android = android
 	_escape_menu.android = android
 	_game_browser.android = android
+	_app_drawer.android = android
 	_file_server.android = android
 	_library_cleanup.android = android
 	_hidden_shelves.android = android
+	_retro_achievements.android = android
 	_settings.sound_level_changed.connect(_change_sound_level)
 	_add_console.leaving.connect(func() -> void:
 		if not _add_console.is_editing():
@@ -128,15 +132,15 @@ func run(settings: AndroidServices.SettingsAnswer) -> void:
 		await _save(&"button_style", Controls.style)
 		if not android.curtain_allowed():
 			await _present(_permission)
-	if android.supports_root_scan() and android.needs_onboarding():
+	if android.supports_retro_achievements() and android.needs_onboarding():
 		await _open_onboarding()
 	if not _has_games():
 		await _add_first_console()
 	_close()
 
 
-func _open_onboarding() -> void:
-	await _present(_onboarding)
+func _open_onboarding(request: Variant = null) -> void:
+	await _present(_onboarding, request)
 	var current := await android.current_library()
 	if current.ok:
 		_edited(current.library)
@@ -165,6 +169,10 @@ func open_escape_menu() -> StringName:
 	arrived = false
 	_emptied = false
 	var choice: StringName = await _present(_escape_menu)
+	if choice == &"app_drawer":
+		await _present(_app_drawer, {"mode": "apps", "games_float": _stored.games_float if _stored != null else false})
+		_close()
+		return &"resume"
 	if choice == &"settings":
 		await _settings_menu()
 		if not _has_games():
@@ -389,6 +397,9 @@ func _add_first_console() -> void:
 				arrived = false
 				return
 			continue
+		if choice == &"app_drawer":
+			await _present(_app_drawer, {"mode": "apps", "games_float": _stored.games_float if _stored != null else false})
+			continue
 		if await _form_closed(library.on_ring()) == AddConsole.Outcome.DONE:
 			break
 	library = _add_console.library
@@ -436,8 +447,10 @@ func _settings_menu() -> void:
 				await _choose_language()
 			&"rom_folders":
 				await _open_scan_roots()
+			&"retro_achievements":
+				await _present(_retro_achievements)
 			&"setup_wizard":
-				await _open_onboarding()
+				await _open_onboarding({"mode": "cores_bios"})
 			&"file_server":
 				await _present(_file_server)
 			&"hidden_shelves":

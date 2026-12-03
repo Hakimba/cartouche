@@ -106,7 +106,6 @@ internal object Sent {
     class BackdropAnswer(
         val backdrop: Backdrop,
         @SerialName("pixel_veil") val pixelVeil: Boolean,
-        @SerialName("pink_mode") val pinkMode: Boolean,
     ) : Wired
 
     @Serializable
@@ -267,7 +266,6 @@ internal object Sent {
         val language: Option<Language> = None,
         val backdrop: Backdrop,
         @SerialName("pixel_veil") val pixelVeil: Boolean,
-        @SerialName("pink_mode") val pinkMode: Boolean,
         @SerialName("games_in_line") val gamesInLine: Boolean,
         @SerialName("button_styles") val buttonStyles: List<String>,
         @SerialName("edge_smoothings") val edgeSmoothings: List<String>,
@@ -304,7 +302,7 @@ internal fun CoreView.sent(count: Int): Sent.Browse =
 
 internal fun List<CoreMark>.sent(): Sent.Marks = Sent.Marks(map { Sent.Mark(it.start, it.length) })
 
-internal fun CoreSettings.sentBackdrop(): Sent.BackdropAnswer = Sent.BackdropAnswer(backdrop, pixelVeil, pinkMode)
+internal fun CoreSettings.sentBackdrop(): Sent.BackdropAnswer = Sent.BackdropAnswer(backdrop, pixelVeil)
 
 internal fun BatteryState.sent(): Sent.Battery = Sent.Battery(levelPercent, plugged)
 
@@ -356,7 +354,6 @@ internal fun CoreSettings.sent(firstLaunch: Boolean): Sent.SettingsAnswer = Sent
     language,
     backdrop,
     pixelVeil,
-    pinkMode,
     gamesInLine,
     Setting.BUTTON_STYLE.names,
     Setting.EDGE_SMOOTHING.names,

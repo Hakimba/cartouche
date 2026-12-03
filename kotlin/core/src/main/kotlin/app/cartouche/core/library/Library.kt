@@ -184,6 +184,9 @@ public data class Library(
         awaitingScan = awaitingScan - platform,
     )
 
+    /** The library without the games whose id is in [ids]. */
+    public fun withoutGames(ids: Set<GameId>): Library = copy(games = games.filter { it.id !in ids })
+
     /**
      * Consoles shown in [order] from now on; those put somewhere before and not in it follow, in their order. A
      * console without games is not shown ([shown]), so a position given to one only takes effect once it has games.

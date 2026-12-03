@@ -40,7 +40,6 @@ class SettingsTest {
         Settings().gamesFloat shouldBe false
         Settings().backdrop shouldBe Backdrop.LIGHT
         Settings().pixelVeil shouldBe true
-        Settings().pinkMode shouldBe false
         Settings().gamesInLine shouldBe false
     }
 }

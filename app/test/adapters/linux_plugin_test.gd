@@ -384,6 +384,7 @@ func test_settings_rows_and_rail_hubs() -> void:
 	assert_bool(SettingsMenu.ROWS.has(&"duplicate_finder")).is_true()
 	assert_bool(SettingsMenu.ROWS.has(&"name_cleaner")).is_true()
 	assert_bool(SettingsMenu.ROWS.has(&"pink_mode")).is_false()
+	assert_bool(SettingsMenu.ROWS.has(&"retro_achievements")).is_true()
 	assert_bool(RailTile.is_hub("__hub:recent")).is_true()
 	assert_bool(RailTile.is_hub("__hub:pc")).is_true()
 	assert_bool(RailTile.is_hub("__hub:apps")).is_true()
@@ -673,16 +674,7 @@ func test_linux_apps_desktop_parser_and_pc_games_gamenative_import() -> void:
 	assert_str(str(scanned[0].get("exec", ""))).is_equal("gamenative --launch 70")
 
 
-func test_pink_mode_palette_and_update_checker_semver() -> void:
-	var light_pink := Palette.of(StudioTokens.Scheme.LIGHT, true)
-	var dark_pink := Palette.of(StudioTokens.Scheme.DARK, true)
-	assert_bool(light_pink.ink != Palette.of(StudioTokens.Scheme.LIGHT, false).ink).is_true()
-	assert_bool(dark_pink.dark_logos).is_true()
-	Backdrop.show(&"light", true, true)
-	assert_bool(Backdrop.pink_mode).is_true()
-	Backdrop.show(&"light", true, false)
-	assert_bool(Backdrop.pink_mode).is_false()
-
+func test_update_checker_semver() -> void:
 	assert_bool(UpdateChecker.is_newer("v0.6.0", "0.5.1")).is_true()
 	assert_bool(UpdateChecker.is_newer("v0.5.1", "0.5.1")).is_false()
 	assert_bool(UpdateChecker.is_newer("0.5.0", "0.5.1")).is_false()
@@ -737,7 +729,7 @@ func test_hidden_shelves_single_cleanup_and_app_shelf() -> void:
 	var state := LinuxStore.as_dict(JSON.parse_string(_plugin.onboardingState()))
 	assert_array(LinuxStore.as_array(state.get("hidden_shelves", []))).is_equal(["__hub:apps", "gb"])
 	var bd := LinuxStore.as_dict(JSON.parse_string(_plugin.backdrop()))
-	assert_bool(LinuxStore.as_bool(bd.get("pink_mode", true), true)).is_false()
+	assert_bool(bd.has("pink_mode")).is_false()
 
 	var icon_root := _tmp_dir.path_join("icons_hicolor")
 	var icon_dir := icon_root.path_join("256x256/apps")

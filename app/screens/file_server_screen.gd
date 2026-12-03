@@ -91,8 +91,6 @@ func _sync_ui() -> void:
 
 
 func _active_theme_mode() -> String:
-	if Backdrop.pink_mode:
-		return "pink"
 	if Backdrop.palette != null and Backdrop.palette.dark_logos:
 		return "dark"
 	return "light"
@@ -123,7 +121,8 @@ func _on_start_pressed() -> void:
 	var url := str(res.get("url", ""))
 	_url_lbl.text = url
 	var backend := str(res.get("backend", ""))
-	_backend_lbl.text = "Cartouche Game Loader (%s)" % ("copyparty" if backend == "copyparty" else "built-in server · copyparty not installed")
+	var backend_name := "copyparty" if backend == "copyparty" else "built-in server · copyparty not installed"
+	_backend_lbl.text = "Cartouche Game Loader (%s)" % backend_name
 	var qr := LinuxFileServer.generate_qr_texture(url)
 	_qr_rect.texture = qr
 	_qr_rect.visible = qr != null

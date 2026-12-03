@@ -97,7 +97,6 @@ func backdrop() -> String:
 	return JSON.stringify({
 		"backdrop": str(_settings.get("backdrop", "light")),
 		"pixel_veil": LinuxStore.as_bool(_settings.get("pixel_veil", true), true),
-		"pink_mode": false,
 	})
 
 
@@ -179,6 +178,7 @@ func applyRomRoots(_id: int, roots: PackedStringArray) -> String:
 	_settings["first_launch"] = false
 	LinuxStore.save_settings(_settings)
 
+	scan_progress.emit(JSON.stringify({"running": true, "message": "Scanning game folders…"}))
 	var res := _scanner.discover_roots(list, _catalog, _players, _library)
 	_library = res["library"]
 	_facts_cache = _scanner.get_facts_cache()
@@ -186,13 +186,15 @@ func applyRomRoots(_id: int, roots: PackedStringArray) -> String:
 	LinuxStore.save_facts_cache(_facts_cache)
 	_art.enqueue_missing(_library, str(_settings.get("preferred_region", "North America")), _catalog, self, self)
 	var cached := _art.cached_art_for_library(_library)
+	var total := LinuxStore.as_int(res.get("total_games", 0))
+	scan_progress.emit(JSON.stringify({"running": false, "total_games": total, "message": "Scan complete · %d games" % total}))
 	return JSON.stringify({
 		"ok": true,
 		"library": _wire_library(_library),
 		"art": cached["art"],
 		"absent": cached["absent"],
 		"summary": res["summary"],
-		"total_games": res["total_games"],
+		"total_games": total,
 	})
 
 
@@ -362,6 +364,12 @@ func verifyRetroAchievements(request_id: int, username: String, api_key: String)
 		LinuxStore.save_settings(_settings)
 	res["request_id"] = request_id
 	answered.emit(JSON.stringify(res))
+
+
+func clearRetroAchievements() -> void:
+	_settings["ra_username"] = ""
+	_settings["ra_api_key"] = ""
+	LinuxStore.save_settings(_settings)
 
 
 func completeOnboarding(_id: int, payload: Dictionary) -> String:

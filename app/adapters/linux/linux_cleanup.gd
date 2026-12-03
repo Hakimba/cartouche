@@ -63,7 +63,9 @@ static func find_duplicates(library: Dictionary) -> Array[Dictionary]:
 			buckets[key] = []
 		var paths := LinuxStore.as_array(g.get("file_paths", []))
 		var primary := str(paths[0]) if not paths.is_empty() else ""
-		var size_bytes := _file_size(primary)
+		var size_bytes := LinuxStore.as_int(g.get("size_bytes", -1), -1)
+		if size_bytes < 0:
+			size_bytes = _file_size(primary)
 		LinuxStore.as_array(buckets[key]).append({
 			"game_id": str(g.get("id", "")),
 			"platform_id": pid,

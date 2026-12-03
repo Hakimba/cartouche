@@ -36,6 +36,9 @@ var _slots: Array[GridSlot] = []
 var _assigned: Dictionary[int, GridSlot] = {}
 var _looks: Dictionary[String, ShelfRow.LabelLook] = {}
 var _thumb_cache: Dictionary[String, Texture2D] = {}
+var _touch_active := false
+var _touch_dragged := false
+var _touch_last_y := 0.0
 
 @onready var _logo: LogoView = %ConsoleLogo
 @onready var _title: Label = %Title
@@ -192,6 +195,35 @@ func _input(event: InputEvent) -> void:
 
 func _on_stage_gui_input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or phase != Phase.LIVE or _items.is_empty():
+		return
+	var st := event as InputEventScreenTouch
+	if st:
+		if st.pressed:
+			_touch_active = true
+			_touch_dragged = false
+			_touch_last_y = st.position.y
+			var hover := _hit_test_index(st.position)
+			if hover >= 0:
+				_selected = hover
+		else:
+			if _touch_active and not _touch_dragged:
+				var hit := _hit_test_index(st.position)
+				if hit >= 0:
+					_selected = hit
+					get_viewport().set_input_as_handled()
+					_pick_index(hit)
+					_touch_active = false
+					return
+			_touch_active = false
+		return
+	var sd := event as InputEventScreenDrag
+	if sd and _touch_active:
+		if absf(sd.relative.y) > 2.0 or absf(sd.position.y - _touch_last_y) > 8.0:
+			_touch_dragged = true
+		var px_to_world := _visible_world_height() / maxf(_stage.size.y, 1.0)
+		_target_scroll_y = clampf(_target_scroll_y + (sd.position.y - _touch_last_y) * px_to_world, 0.0, _max_scroll_y())
+		_touch_last_y = sd.position.y
+		get_viewport().set_input_as_handled()
 		return
 	var mb := event as InputEventMouseButton
 	if mb and mb.pressed:

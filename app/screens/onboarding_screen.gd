@@ -10,15 +10,20 @@ extends Page
 enum Step { ROMS, BIOS, CORES, RETRO_ACHIEVEMENTS }
 
 const _ACTION_HEIGHT := 52.0
+const _RA_URL := "https://retroachievements.org/controlpanel.php"
 
 var android: AndroidServices = Android
 
+var _steps: Array[Step] = [Step.ROMS, Step.BIOS, Step.CORES, Step.RETRO_ACHIEVEMENTS]
 var _step := Step.ROMS
+var _cores_bios_only := false
 var _rom_root := ""
+var _rom_label := ""
 var _bios_dir := ""
 var _ra_verified := false
 var _ra_status := ""
 var _card: SatinPanel.Backing
+var _scan_popup: ScanPopup
 
 @onready var _panel: Control = %Panel
 @onready var _step_label: Label = %StepLabel
@@ -29,6 +34,7 @@ var _card: SatinPanel.Backing
 @onready var _ra_form: VBoxContainer = %RaForm
 @onready var _user_input: LineEdit = %RaUserInput
 @onready var _key_input: LineEdit = %RaKeyInput
+@onready var _ra_link_btn: GlyphButton = %RaLinkBtn
 @onready var _primary_btn: GlyphButton = %PrimaryBtn
 @onready var _secondary_btn: GlyphButton = %SecondaryBtn
 @onready var _back_btn: GlyphButton = %BackBtn
@@ -40,25 +46,35 @@ func _ready() -> void:
 	_card = SatinPanel.Backing.new(_panel, StudioTokens.Look.SATIN)
 	_panel.resized.connect(_place_card)
 	_place_card()
-	for btn: Button in [_primary_btn, _secondary_btn, _back_btn, _next_btn]:
+	for btn: Button in [_ra_link_btn, _primary_btn, _secondary_btn, _back_btn, _next_btn]:
 		btn.custom_minimum_size.y = _ACTION_HEIGHT
 	_user_input.text_submitted.connect(func(_text: String) -> void: _key_input.grab_focus())
 	_key_input.text_submitted.connect(func(_text: String) -> void: _on_primary_pressed())
+	_scan_popup = ScanPopup.new()
+	add_child(_scan_popup)
 	if android != null and android.has_signal(&"core_download_progress"):
 		android.core_download_progress.connect(_on_core_progress)
+	if android != null and android.has_signal(&"scan_progress"):
+		android.scan_progress.connect(_on_scan_progress)
 
 
-func _open(_request: Variant) -> void:
+func _open(request: Variant) -> void:
+	var req := LinuxStore.as_dict(request)
+	_cores_bios_only = str(req.get("mode", "")) == "cores_bios"
+	_scan_popup.hide_popup()
 	var suggested := android.suggested_paths()
 	var candidates := LinuxStore.as_array(suggested.get("rom_candidates", []))
 	var st := android.onboarding_state()
 	var saved_roots := LinuxStore.as_array(st.get("rom_roots", []))
 	if not saved_roots.is_empty():
 		_rom_root = str(saved_roots[0])
+		_rom_label = _display_root(_rom_root)
 	elif not candidates.is_empty():
 		_rom_root = str(candidates[0])
+		_rom_label = _rom_root
 	else:
 		_rom_root = ""
+		_rom_label = ""
 	var saved_bios := str(st.get("bios_dir", ""))
 	if not saved_bios.is_empty():
 		_bios_dir = saved_bios
@@ -69,7 +85,18 @@ func _open(_request: Variant) -> void:
 		_user_input.text = saved_user
 	_ra_verified = LinuxStore.as_bool(st.get("has_ra_key", false)) and not saved_user.is_empty()
 	_ra_status = "Saved credentials found for %s." % saved_user if _ra_verified else ""
-	_step = Step.ROMS
+	_steps = []
+	if not _cores_bios_only:
+		_steps.append(Step.ROMS)
+	if android != null and android.supports_bios_step():
+		_steps.append(Step.BIOS)
+	if android != null and android.supports_core_downloads():
+		_steps.append(Step.CORES)
+	if not _cores_bios_only:
+		_steps.append(Step.RETRO_ACHIEVEMENTS)
+	if _steps.is_empty():
+		_steps.append(Step.ROMS)
+	_step = _steps[0]
 	_render_step()
 	_primary_btn.grab_focus()
 
@@ -82,21 +109,26 @@ func _place_card() -> void:
 func _render_step() -> void:
 	_progress.visible = false
 	_ra_form.visible = _step == Step.RETRO_ACHIEVEMENTS
-	_back_btn.visible = _step != Step.ROMS
-	_secondary_btn.visible = _step != Step.RETRO_ACHIEVEMENTS
+	var step_idx := maxi(0, _steps.find(_step))
+	var step_num := step_idx + 1
+	var step_total := _steps.size()
+	_back_btn.visible = step_idx > 0
+	_secondary_btn.visible = _step != Step.RETRO_ACHIEVEMENTS or not _ra_verified
 
 	match _step:
 		Step.ROMS:
-			_step_label.text = "Step 1 of 4 · Library"
+			_step_label.text = "Step %d of %d · Library" % [step_num, step_total]
 			_title.text = "Where is your ROM folder?"
 			_note.text = "Pick your existing ES-DE/ROMs folder, or create a fresh one with standard console subfolders."
 			_primary_btn.text = "Pick existing ROMs folder"
 			_secondary_btn.text = "Create ROMs folder (choose location)"
 			_next_btn.text = "Continue"
-			_next_btn.disabled = _rom_root.is_empty()
-			_status.text = "Selected: %s" % _rom_root if not _rom_root.is_empty() else "No ROM folder selected yet."
+			_next_btn.disabled = false
+			var shown_rom := _rom_label if not _rom_label.is_empty() else _display_root(_rom_root)
+			_status.text = ("Selected: %s" % shown_rom) if not _rom_root.is_empty() \
+				else "Optional: pick a folder or continue to add consoles."
 		Step.BIOS:
-			_step_label.text = "Step 2 of 4 · Firmware"
+			_step_label.text = "Step %d of %d · Firmware" % [step_num, step_total]
 			_title.text = "Where is your BIOS folder?"
 			_note.text = "Console BIOS files (PS1, PS2, Sega CD, Dreamcast) go here."
 			_primary_btn.text = "Pick existing BIOS folder"
@@ -105,19 +137,20 @@ func _render_step() -> void:
 			_next_btn.disabled = _bios_dir.is_empty()
 			_status.text = "Selected: %s" % _bios_dir if not _bios_dir.is_empty() else "No BIOS folder selected yet."
 		Step.CORES:
-			_step_label.text = "Step 3 of 4 · RetroArch"
+			_step_label.text = "Step %d of %d · RetroArch" % [step_num, step_total]
 			_title.text = "RetroArch & Recommended Cores"
 			_primary_btn.text = "Download recommended cores"
 			_secondary_btn.text = "Recheck RetroArch & cores"
-			_next_btn.text = "Continue"
+			_next_btn.text = "Finish" if _cores_bios_only else "Continue"
 			_next_btn.disabled = false
 			_refresh_core_status()
 		Step.RETRO_ACHIEVEMENTS:
-			_step_label.text = "Step 4 of 4 · Required"
+			_step_label.text = "Step %d of %d · RetroAchievements" % [step_num, step_total]
 			_title.text = "Sign in to RetroAchievements"
 			_note.text = "RetroAchievements powers coins and unlock progress.\n" \
 				+ "Get your Web API key at retroachievements.org/controlpanel.php"
 			_primary_btn.text = "Verify account"
+			_secondary_btn.text = "Skip for now"
 			_next_btn.text = "Finish & scan games"
 			var allow_skip := Diagnostics.flag("skip-ra-onboarding") or Diagnostics.flag("demo")
 			_next_btn.disabled = not _ra_verified and not allow_skip
@@ -148,6 +181,7 @@ func _wire_step_focus() -> void:
 	if _ra_form.visible:
 		stack.append(_user_input)
 		stack.append(_key_input)
+		stack.append(_ra_link_btn)
 	stack.append(_primary_btn)
 	if _secondary_btn.visible:
 		stack.append(_secondary_btn)
@@ -193,12 +227,15 @@ func _on_secondary_pressed() -> void:
 		Step.CORES:
 			_primary_btn.disabled = false
 			_refresh_core_status()
+		Step.RETRO_ACHIEVEMENTS:
+			await _finish_onboarding()
 
 
 func _on_back_step_pressed() -> void:
 	Sounds.play(SoundEffects.Cue.BACK)
-	if _step > Step.ROMS:
-		_step = (_step - 1) as Step
+	var idx := _steps.find(_step)
+	if idx > 0:
+		_step = _steps[idx - 1]
 		_primary_btn.disabled = false
 		_render_step()
 		_primary_btn.grab_focus()
@@ -209,8 +246,9 @@ func _on_next_step_pressed() -> void:
 	if _step == Step.ROMS and not _rom_root.is_empty():
 		await android.save_rom_roots(PackedStringArray([_rom_root]))
 		android.start_background_root_scan()
-	if _step < Step.RETRO_ACHIEVEMENTS:
-		_step = (_step + 1) as Step
+	var idx := _steps.find(_step)
+	if idx >= 0 and idx + 1 < _steps.size():
+		_step = _steps[idx + 1]
 		_primary_btn.disabled = false
 		_render_step()
 		if _step == Step.RETRO_ACHIEVEMENTS and _user_input.text.is_empty():
@@ -218,41 +256,79 @@ func _on_next_step_pressed() -> void:
 		else:
 			_primary_btn.grab_focus()
 		return
+	await _finish_onboarding()
+
+
+func _finish_onboarding() -> void:
 	await busy_while(func() -> void:
+		if not _rom_root.is_empty() and not _cores_bios_only:
+			_scan_popup.show_scanning("Preparing game folders…")
 		var payload := {
 			"rom_roots": [_rom_root] if not _rom_root.is_empty() else [],
 			"bios_dir": _bios_dir,
 		}
 		await android.complete_onboarding(payload)
-		android.start_background_root_scan()
+		if not _cores_bios_only:
+			android.start_background_root_scan()
+		_scan_popup.hide_popup()
 		done.emit(&"completed"))
+
+
+func _on_ra_link_pressed() -> void:
+	Sounds.play(SoundEffects.Cue.SELECT)
+	OS.shell_open(_RA_URL)
+	_status.text = "Opened retroachievements.org/controlpanel.php in your browser."
+
+
+func _on_scan_progress(info: Dictionary) -> void:
+	if not is_visible_in_tree():
+		return
+	var msg := str(info.get("message", ""))
+	if LinuxStore.as_bool(info.get("running", false)):
+		_scan_popup.show_scanning(msg)
+	else:
+		_scan_popup.hide_popup()
 
 
 func _pick_rom_folder() -> void:
 	await busy_while(func() -> void:
 		var picked := await android.pick_folder()
-		if picked.ok and not picked.folder.path.is_empty():
-			_rom_root = picked.folder.path
+		var chosen := picked.folder.uri if not picked.folder.uri.is_empty() else picked.folder.path
+		if picked.ok and not chosen.is_empty():
+			_rom_root = chosen
+			_rom_label = picked.folder.path if not picked.folder.path.is_empty() else picked.folder.name
 			_render_step()
 			_next_btn.grab_focus())
 
 
 func _create_rom_folder() -> void:
 	await busy_while(func() -> void:
-		var picked := await android.pick_folder()
-		if not picked.ok or picked.folder.path.is_empty():
+		var picked := await android.pick_writable_folder()
+		var chosen := picked.folder.uri if not picked.folder.uri.is_empty() else picked.folder.path
+		if not picked.ok or chosen.is_empty():
 			return
-		var chosen := picked.folder.path
-		var target := chosen if chosen.get_file().to_lower() in ["roms", "rom"] else chosen.path_join("ROMs")
+		var target := chosen
+		if not chosen.begins_with("content://"):
+			target = chosen if chosen.get_file().to_lower() in ["roms", "rom"] else chosen.path_join("ROMs")
 		var res := await android.create_esde_folders(target)
 		if LinuxStore.as_bool(res.get("ok", false)):
 			_rom_root = str(res.get("root", target))
+			_rom_label = str(res.get("display_name", _display_root(_rom_root)))
 			_render_step()
 			var created := LinuxStore.as_int(res.get("created", 0))
-			_status.text = "Created %s (%d ES-DE console folders ready)." % [_rom_root, created]
+			_status.text = "Created %s (%d ES-DE console folders ready)." % [_rom_label, created]
 			_next_btn.grab_focus()
 		else:
 			_status.text = str(res.get("detail", "Could not create ROM folder.")))
+
+
+static func _display_root(root_uri: String) -> String:
+	if root_uri.is_empty():
+		return ""
+	if root_uri.begins_with("content://"):
+		var decoded := root_uri.uri_decode()
+		return decoded.get_file() if not decoded.get_file().is_empty() else decoded
+	return root_uri
 
 
 func _pick_bios_folder() -> void:

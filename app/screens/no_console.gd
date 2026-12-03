@@ -8,14 +8,27 @@ var android: AndroidServices = Android
 
 @onready var _scan: Button = %Scan
 @onready var _add: Button = %Add
+@onready var _apps: Button = %Apps
 
 
 func _ready() -> void:
 	add_to_group(SoundEffects.MOVES)
-	_scan.focus_neighbor_bottom = _scan.get_path_to(_add)
-	_scan.focus_neighbor_top = _scan.get_path_to(_scan)
-	_add.focus_neighbor_top = _add.get_path_to(_scan)
-	_add.focus_neighbor_bottom = _add.get_path_to(_add)
+	_wire_focus(false, false)
+
+
+func _wire_focus(can_scan: bool, can_apps: bool) -> void:
+	var btns: Array[Button] = []
+	if can_scan:
+		btns.append(_scan)
+	btns.append(_add)
+	if can_apps:
+		btns.append(_apps)
+	for i in btns.size():
+		var b := btns[i]
+		b.focus_neighbor_top = b.get_path_to(btns[i - 1] if i > 0 else btns[0])
+		b.focus_neighbor_bottom = b.get_path_to(btns[i + 1] if i + 1 < btns.size() else btns[btns.size() - 1])
+		b.focus_neighbor_left = b.get_path_to(b)
+		b.focus_neighbor_right = b.get_path_to(b)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -26,8 +39,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _open(_request: Variant) -> void:
-	var can_scan := android.supports_root_scan()
+	var can_scan := android != null and android.supports_root_scan()
+	var can_apps := android != null and android.supports_apps_hub()
 	_scan.visible = can_scan
+	_apps.visible = can_apps
+	_wire_focus(can_scan, can_apps)
 	if can_scan:
 		_scan.grab_focus()
 	else:
@@ -42,3 +58,8 @@ func _on_scan_pressed() -> void:
 func _on_add_pressed() -> void:
 	Sounds.play(SoundEffects.Cue.SELECT)
 	done.emit(&"add")
+
+
+func _on_apps_pressed() -> void:
+	Sounds.play(SoundEffects.Cue.OPEN)
+	done.emit(&"app_drawer")

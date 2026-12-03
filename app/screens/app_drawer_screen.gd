@@ -11,6 +11,8 @@ const _BASE_SCALE := 1.0
 const _FOCUS_SCALE := 1.15
 const _BOB_PX := 6.0
 
+var android: AndroidServices = Android
+
 var _mode := "apps"
 var _games_float := false
 var _items: Array[Dictionary] = []
@@ -21,6 +23,9 @@ var _grid_origin_x := 0.0
 var _scroll_y := 0.0
 var _target_scroll_y := 0.0
 var _clock_s := 0.0
+var _touch_active := false
+var _touch_dragged := false
+var _touch_last_y := 0.0
 
 @onready var _title: Label = %Title
 @onready var _status_lbl: Label = %StatusLabel
@@ -196,8 +201,36 @@ func _input(event: InputEvent) -> void:
 func _on_stage_gui_input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or phase != Phase.LIVE or _items.is_empty():
 		return
+	var st := event as InputEventScreenTouch
+	if st:
+		if st.pressed:
+			_touch_active = true
+			_touch_dragged = false
+			_touch_last_y = st.position.y
+			var hover := _hit_test_index(st.position)
+			if hover >= 0:
+				_selected = hover
+		else:
+			if _touch_active and not _touch_dragged:
+				var hit := _hit_test_index(st.position)
+				if hit >= 0:
+					_selected = hit
+					get_viewport().set_input_as_handled()
+					_launch_index(hit)
+					_touch_active = false
+					return
+			_touch_active = false
+		return
+	var sd := event as InputEventScreenDrag
+	if sd and _touch_active:
+		if absf(sd.relative.y) > 2.0 or absf(sd.position.y - _touch_last_y) > 8.0:
+			_touch_dragged = true
+		_target_scroll_y = clampf(_target_scroll_y - (sd.position.y - _touch_last_y), 0.0, _max_scroll_y())
+		_touch_last_y = sd.position.y
+		get_viewport().set_input_as_handled()
+		return
 	var mb := event as InputEventMouseButton
-	if mb and mb.pressed:
+	if mb and mb.pressed and mb.device != InputEvent.DEVICE_ID_EMULATION:
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_target_scroll_y = maxf(0.0, _target_scroll_y - _CELL_H * 0.6)
 			get_viewport().set_input_as_handled()
@@ -224,16 +257,20 @@ func _open(request: Variant) -> void:
 	var req := LinuxStore.as_dict(request)
 	_mode = str(req.get("mode", "apps"))
 	_games_float = LinuxStore.as_bool(req.get("games_float", false))
-	_reload_items()
-	_recompute_metrics()
 	_selected = 0
 	_scroll_y = 0.0
 	_target_scroll_y = 0.0
 	_clock_s = 0.0
+	_clear_tiles()
+	_items.clear()
 	_sync_header()
 	_apply_colors()
+	_recompute_metrics()
 	set_process(true)
 	_stage.grab_focus()
+	await _reload_items_async()
+	_recompute_metrics()
+	_sync_header()
 	_animate_tiles(0.0)
 
 
@@ -243,12 +280,32 @@ func _close_shelf() -> void:
 	done.emit(&"close")
 
 
+func _reload_items_async() -> void:
+	_clear_tiles()
+	if _mode == "apps":
+		if android != null:
+			_empty_lbl.text = "Loading applications…"
+			_empty_lbl.visible = true
+			_items = await android.installed_apps_async()
+			if not is_visible_in_tree():
+				return
+		else:
+			_items = LinuxApps.scan_desktop_apps()
+	else:
+		_items = LinuxPcGames.scan_shortcuts()
+	_populate_tiles()
+
+
 func _reload_items() -> void:
 	_clear_tiles()
 	if _mode == "apps":
-		_items = [] if OS.has_feature("android") else LinuxApps.scan_desktop_apps()
+		_items = android.installed_apps() if android != null else LinuxApps.scan_desktop_apps()
 	else:
 		_items = LinuxPcGames.scan_shortcuts()
+	_populate_tiles()
+
+
+func _populate_tiles() -> void:
 	var accent := _mode_gel()
 	for data: Dictionary in _items:
 		var tex := _resolve_item_icon(data)
@@ -256,15 +313,18 @@ func _reload_items() -> void:
 		_tiles.append(tile)
 	_empty_lbl.visible = _items.is_empty()
 	if _empty_lbl.visible:
-		if _mode == "apps" and OS.has_feature("android"):
-			_empty_lbl.text = "Android app list requires Android plugin PackageManager hook."
-		elif _mode == "apps":
-			_empty_lbl.text = "No desktop applications found."
+		if _mode == "apps":
+			_empty_lbl.text = "No applications found."
 		else:
 			_empty_lbl.text = "No PC games imported yet. Press Import Shortcuts to add a folder."
 
 
 func _resolve_item_icon(data: Dictionary) -> Texture2D:
+	var icon_path := str(data.get("icon_path", "")).strip_edges()
+	if not icon_path.is_empty() and FileAccess.file_exists(icon_path):
+		var img := ImageReader._load_image(icon_path)
+		if img != null and not img.is_empty():
+			return ImageTexture.create_from_image(img)
 	if OS.has_feature("android"):
 		return null
 	var icon_name := str(data.get("icon", "")).strip_edges()
@@ -402,8 +462,12 @@ func _launch_index(idx: int) -> void:
 		return
 	var item := _items[idx]
 	var label_name := str(item.get("name", item.get("title", "")))
-	var pid := LinuxApps.launch_app(item)
-	if pid > 0:
+	var ok := false
+	if _mode == "apps" and android != null:
+		ok = await android.launch_installed_app(item)
+	else:
+		ok = LinuxApps.launch_app(item) > 0
+	if ok:
 		Sounds.play(SoundEffects.Cue.SELECT)
 		_status_lbl.text = "Launched %s" % label_name
 	else:

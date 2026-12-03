@@ -110,7 +110,6 @@ public class Setting private constructor(
             }
         public val BACKDROP: Setting = setting("backdrop", choice(), Settings::backdrop) { copy(backdrop = it) }
         public val PIXEL_VEIL: Setting = setting("pixel_veil", switch, Settings::pixelVeil) { copy(pixelVeil = it) }
-        public val PINK_MODE: Setting = setting("pink_mode", switch, Settings::pinkMode) { copy(pinkMode = it) }
         public val GAMES_IN_LINE: Setting = setting("games_in_line", switch, Settings::gamesInLine) { copy(gamesInLine = it) }
 
         /** Every setting, each field of [Settings] once. */
@@ -124,7 +123,6 @@ public class Setting private constructor(
                 LANGUAGE,
                 BACKDROP,
                 PIXEL_VEIL,
-                PINK_MODE,
                 GAMES_IN_LINE,
             )
 

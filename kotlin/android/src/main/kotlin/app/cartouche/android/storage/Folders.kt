@@ -102,9 +102,18 @@ internal class Folders(private val context: Context) {
     /** The bytes [facts] read of every file, for the traces of files read a few at a time. */
     val bytesRead: AtomicLong = AtomicLong()
 
-    /** Keeps read access to a folder returned by the picker across reboots and app restarts. */
-    fun keepAccess(treeUri: Uri): Either<StorageFailure, Folder> = guard {
-        context.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    /** Keeps read access (and write access when [writable] is true) to a folder returned by the picker across restarts. */
+    fun keepAccess(treeUri: Uri, writable: Boolean = false): Either<StorageFailure, Folder> = guard {
+        if (writable) {
+            val rwFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            try {
+                context.contentResolver.takePersistableUriPermission(treeUri, rwFlags)
+            } catch (_: SecurityException) {
+                context.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        } else {
+            context.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
         describe(treeUri, volumeRoots())
     }
 
@@ -126,22 +135,67 @@ internal class Folders(private val context: Context) {
             .size
     }
 
-    /** The files of [tree] and, with [FolderDepth.SUBFOLDERS], of its sub-folders, as [FolderWalk] finds them. */
-    fun files(tree: ContentUri, depth: FolderDepth, dataFolders: DataFolders): Either<WalkFailure<StorageFailure>, FolderListing> =
-        guard { volumeRoots() }.mapLeft { WalkFailure.Unlisted(it) }.flatMap { roots ->
-            // Filled as the walk lists, read once it is over.
-            val modified = HashMap<ContentUri, Long>()
-            FolderWalk
-                .files(depth, dataFolders) { folder, atMost ->
-                    // The walk reports a sub-folder it cannot list without its reason: the log keeps it.
-                    guard {
-                        entries(tree, folder, roots, atMost).map { entry ->
-                            entry.modified.onSome { modified[entry.uri] = it }
-                            entry.asFolderEntry
-                        }
-                    }.onLeft { failure -> folder.onSome { trace("scan") { "cannot list ${it.value}: ${failure.message}" } } }
-                }.map { FolderListing(it, modified) }
+    /** Direct child folders of [tree] (or of [parent] inside [tree]). */
+    fun childFolders(tree: ContentUri, parent: Option<DocumentId> = None): Either<StorageFailure, List<DocumentEntry>> = guard {
+        val treeUri = Uri.parse(tree.value)
+        entries(tree, parent, volumeRoots(), Int.MAX_VALUE - 1).filter { it.kind == EntryKind.DIRECTORY }
+    }
+
+    /** Ensures a child folder named [name] exists under [parent] (or [tree]'s root), returning `(documentId, created)`. */
+    fun ensureSubdirectory(
+        tree: ContentUri,
+        name: String,
+        parent: Option<DocumentId> = None,
+    ): Either<StorageFailure, Pair<DocumentId, Boolean>> = guard {
+        val treeUri = Uri.parse(tree.value)
+        val roots = volumeRoots()
+        val existing =
+            entries(tree, parent, roots, Int.MAX_VALUE - 1)
+                .firstOrNull { it.kind == EntryKind.DIRECTORY && it.name.value.equals(name, ignoreCase = true) }
+        if (existing != null) {
+            existing.documentId to false
+        } else {
+            val parentId = parent.getOrElse { DocumentId(DocumentsContract.getTreeDocumentId(treeUri)) }
+            val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId.value)
+            val createdUri =
+                DocumentsContract.createDocument(context.contentResolver, parentUri, Document.MIME_TYPE_DIR, name)
+                    ?: raise(StorageFailure.Unavailable("the documents provider did not create $name"))
+            DocumentId(DocumentsContract.getDocumentId(createdUri)) to true
         }
+    }
+
+    /** Deletes a single file document granted through [Folders]. */
+    fun deleteFile(document: ContentUri): Either<StorageFailure, Boolean> = guard {
+        DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(document.value))
+    }
+
+    /** Opens a read-only file descriptor for [document]. */
+    fun openReadDescriptor(document: ContentUri): Either<StorageFailure, ParcelFileDescriptor> = guard {
+        context.contentResolver.openFileDescriptor(Uri.parse(document.value), "r")
+            ?: raise(StorageFailure.Unavailable("the documents provider opened nothing"))
+    }
+
+    /** The files of [tree] (starting at [startFolder] when given) and, with [FolderDepth.SUBFOLDERS], of its sub-folders. */
+    fun files(
+        tree: ContentUri,
+        depth: FolderDepth,
+        dataFolders: DataFolders,
+        startFolder: Option<DocumentId> = None,
+    ): Either<WalkFailure<StorageFailure>, FolderListing> = guard { volumeRoots() }.mapLeft { WalkFailure.Unlisted(it) }.flatMap { roots ->
+        // Filled as the walk lists, read once it is over.
+        val modified = HashMap<ContentUri, Long>()
+        FolderWalk
+            .files(depth, dataFolders) { folder, atMost ->
+                val targetFolder = folder.fold({ startFolder }) { Some(it) }
+                // The walk reports a sub-folder it cannot list without its reason: the log keeps it.
+                guard {
+                    entries(tree, targetFolder, roots, atMost).map { entry ->
+                        entry.modified.onSome { modified[entry.uri] = it }
+                        entry.asFolderEntry
+                    }
+                }.onLeft { failure -> folder.onSome { trace("scan") { "cannot list ${it.value}: ${failure.message}" } } }
+            }.map { FolderListing(it, modified) }
+    }
 
     /**
      * What [file] tells of itself, as [FileReading] reads it for [platform]: the file is opened read-only, through

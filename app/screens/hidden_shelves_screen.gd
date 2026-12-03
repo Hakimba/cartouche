@@ -55,6 +55,14 @@ func _open(request: Variant) -> void:
 	var platforms := LinuxStore.as_dict(req.get("platforms", {}))
 	var entries: Array[Dictionary] = []
 	for hub: Dictionary in _HUBS:
+		var hid := str(hub.get("id", ""))
+		if android != null:
+			if hid == "__hub:recent" and not android.supports_game_browser():
+				continue
+			if hid == "__hub:pc" and not android.supports_pc_hub():
+				continue
+			if hid == "__hub:apps" and not android.supports_apps_hub():
+				continue
 		entries.append(hub)
 
 	var lib_var: Variant = req.get("library")

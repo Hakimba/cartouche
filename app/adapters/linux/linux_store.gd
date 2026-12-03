@@ -112,7 +112,6 @@ static func default_settings() -> Dictionary:
 		"sound_level": 10,
 		"backdrop": "light",
 		"pixel_veil": true,
-		"pink_mode": false,
 		"games_in_line": false,
 		"preferred_region": "North America",
 		"button_styles": ["xbox", "nintendo", "playstation"],

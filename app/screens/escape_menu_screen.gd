@@ -12,6 +12,7 @@ var _card: SatinPanel.Backing
 @onready var _panel: Control = %Panel
 @onready var _note: Label = %Note
 @onready var _resume_btn: GlyphButton = %ResumeBtn
+@onready var _app_drawer_btn: GlyphButton = %AppDrawerBtn
 @onready var _settings_btn: GlyphButton = %SettingsBtn
 @onready var _quit_btn: GlyphButton = %QuitBtn
 
@@ -21,12 +22,21 @@ func _ready() -> void:
 	_card = SatinPanel.Backing.new(_panel, StudioTokens.Look.SATIN)
 	_panel.resized.connect(_place_card)
 	_place_card()
-	var btns: Array[Button] = [_resume_btn, _settings_btn, _quit_btn]
+	for btn: Button in [_resume_btn, _app_drawer_btn, _settings_btn, _quit_btn]:
+		btn.custom_minimum_size.y = _ACTION_HEIGHT
+	_wire_focus()
+
+
+func _wire_focus() -> void:
+	var btns: Array[Button] = [_resume_btn]
+	if _app_drawer_btn.visible:
+		btns.append(_app_drawer_btn)
+	btns.append(_settings_btn)
+	btns.append(_quit_btn)
 	for i in btns.size():
 		var btn := btns[i]
 		var prev_btn: Button = btns[i - 1] if i > 0 else btns[btns.size() - 1]
 		var next_btn: Button = btns[i + 1] if i + 1 < btns.size() else btns[0]
-		btn.custom_minimum_size.y = _ACTION_HEIGHT
 		btn.focus_neighbor_top = btn.get_path_to(prev_btn)
 		btn.focus_neighbor_bottom = btn.get_path_to(next_btn)
 		btn.focus_neighbor_left = btn.get_path_to(btn)
@@ -45,8 +55,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _open(_request: Variant) -> void:
+	_app_drawer_btn.visible = android != null and android.supports_apps_hub()
+	_wire_focus()
 	var ra_user := ""
-	if android != null and android.supports_root_scan():
+	if android != null and android.supports_retro_achievements():
 		ra_user = str(android.onboarding_state().get("ra_username", ""))
 	_note.text = "Signed in: %s" % ra_user if not ra_user.is_empty() else "Choose an option below."
 	_resume_btn.grab_focus()
@@ -60,6 +72,11 @@ func _place_card() -> void:
 func _on_resume_pressed() -> void:
 	Sounds.play(SoundEffects.Cue.BACK)
 	done.emit(&"resume")
+
+
+func _on_app_drawer_pressed() -> void:
+	Sounds.play(SoundEffects.Cue.OPEN)
+	done.emit(&"app_drawer")
 
 
 func _on_settings_pressed() -> void:

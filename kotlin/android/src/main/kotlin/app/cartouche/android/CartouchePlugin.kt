@@ -21,9 +21,15 @@ import app.cartouche.android.launch.Curtain
 import app.cartouche.android.launch.LaunchFailure
 import app.cartouche.android.launch.Launcher
 import app.cartouche.android.launch.startInTime
+import app.cartouche.android.library.DiscoveredRoot
+import app.cartouche.android.library.EsdeConfig
+import app.cartouche.android.library.EsdeScanner
 import app.cartouche.android.library.LaunchChoice
 import app.cartouche.android.library.LibraryFailure
 import app.cartouche.android.library.LibraryService
+import app.cartouche.android.library.RaHasher
+import app.cartouche.android.library.RootFolderRef
+import app.cartouche.android.library.RootFoldersStore
 import app.cartouche.android.library.Shown
 import app.cartouche.android.storage.FactsStore
 import app.cartouche.android.storage.Folders
@@ -79,6 +85,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
 import org.godotengine.godot.Dictionary
 import org.godotengine.godot.Godot
 import org.godotengine.godot.plugin.GodotPlugin
@@ -105,6 +116,15 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
     private val pendingPicture = pendingPicker()
     private val ownPictures by lazy { OwnPictures(File(context.cacheDir, "own-label")) }
     private val debug by lazy { DebugOptions(arguments()) }
+    private val raHasher by lazy { RaHasher(folders, File(context.filesDir, "ra-hashes.tsv")) }
+    private val esdeConfig by lazy { EsdeConfig.load(context) }
+    private val rootFolders by lazy { RootFoldersStore(File(context.filesDir, "root-folders.json")) }
+
+    @Volatile private var launchedGameId: String? = null
+
+    @Volatile private var launchStartedMs: Long = 0L
+
+    @Volatile private var bgScanRunning: Boolean = false
 
     private val artService =
         lazy {
@@ -163,6 +183,9 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
         ART_PROGRESS_SIGNAL,
         VARIANT_SIGNAL,
         BATTERY_SIGNAL,
+        EMULATOR_EXITED_SIGNAL,
+        SCAN_PROGRESS_SIGNAL,
+        LIBRARY_RELOADED_SIGNAL,
     ).map { SignalInfo(it, String::class.java) }.toSet()
 
     override fun onMainResume() {
@@ -172,6 +195,19 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
         // Made by the first call that needs art, off the main thread: making it reads and deletes files.
         if (artService.isInitialized()) art.start()
         batteryWatch.follow(context)
+        val finishedId = launchedGameId
+        val startedAt = launchStartedMs
+        if (finishedId != null) {
+            launchedGameId = null
+            launchStartedMs = 0L
+            val elapsedS = ((System.currentTimeMillis() - startedAt) / 1000L).coerceAtLeast(1L)
+            val payload =
+                buildJsonObject {
+                    put("game_id", finishedId)
+                    put("elapsed_s", elapsedS)
+                }.toString()
+            emitSignal(EMULATOR_EXITED_SIGNAL, payload)
+        }
     }
 
     // A game is played meanwhile: nothing is downloaded, and the battery not followed.
@@ -287,9 +323,14 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
     @UsedByGodot
     public fun requestCurtainPermission(requestId: Int): Unit = openSetting(requestId, Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
 
-    /** Answers with [Sent.Pick] once picked. */
+    /** Answers with [Sent.Pick] once picked (read-only per INV-01). */
     @UsedByGodot
     public fun pickFolder(requestId: Int): Unit = picking(requestId, pendingPick) { launcher.pickFolder(it, REQUEST_PICK_FOLDER) }
+
+    /** Answers with [Sent.Pick] once picked, also keeping write access when the provider grants it (for folder creation). */
+    @UsedByGodot
+    public fun pickWritableFolder(requestId: Int): Unit =
+        picking(requestId, pendingPick) { launcher.pickFolder(it, REQUEST_PICK_WRITABLE_FOLDER) }
 
     /** Answers with [Sent.LabelPicture], the app's upright copy of the picked image. */
     @UsedByGodot
@@ -310,12 +351,13 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
         trace("activity result") { "request $requestCode, result $resultCode, data $uri" }
         val picked = uri.filter { resultCode == Activity.RESULT_OK }
         when (requestCode) {
-            REQUEST_PICK_FOLDER -> folderPicked(picked)
+            REQUEST_PICK_FOLDER -> folderPicked(picked, writable = false)
+            REQUEST_PICK_WRITABLE_FOLDER -> folderPicked(picked, writable = true)
             REQUEST_PICK_PICTURE -> picturePicked(picked)
         }
     }
 
-    private fun folderPicked(picked: Option<Uri>) {
+    private fun folderPicked(picked: Option<Uri>, writable: Boolean) {
         val requestId = pendingPick.end()
         scope.launch {
             // A result reaching a restarted process belongs to no request; the folder is still kept.
@@ -323,7 +365,7 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
                 guarded {
                     picked
                         .toEither { Failed(Code.CANCELLED, "Picker closed without a folder") }
-                        .flatMap { uri -> folders.keepAccess(uri).mapLeft { it.failed } }
+                        .flatMap { uri -> folders.keepAccess(uri, writable).mapLeft { it.failed } }
                         .map { payload(Sent.Pick(it.sent())) }
                 }
             requestId.onSome { answer(it, None) { result } }
@@ -404,7 +446,9 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
         val loaded = reference
         val platform = platform(PlatformId(platformId), loaded)
         val choices = setupOf(setup)
-        payload(Sent.PreviewAnswer(inLibrary { preview(platform, choices, loaded.titles(platform.id), loaded.dataFolders) }.sent()))
+        val startFolder = choices.folder.flatMap { rootFolders.documentFor(platform.id, it) }
+        val report = inLibrary { preview(platform, choices, loaded.titles(platform.id), loaded.dataFolders, startFolder) }
+        payload(Sent.PreviewAnswer(report.sent()))
     }
 
     /**
@@ -442,7 +486,8 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
         val loaded = reference
         val platform = platform(PlatformId(platformId), loaded)
         val before = library.library().games
-        val report = inLibrary { scan(platform, loaded.titles(platform.id), loaded.dataFolders) }.second
+        val startFolder = library.library().setup(platform.id).folder.flatMap { rootFolders.documentFor(platform.id, it) }
+        val report = inLibrary { scan(platform, loaded.titles(platform.id), loaded.dataFolders, startFolder) }.second
         payload(
             Sent.ScanAnswer(sentLibrary(library), report.sent(), library.arrivals().sent()),
         ).also { art.recutAfterScan(before) }
@@ -458,7 +503,8 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
         val loaded = reference
         val platform = platform(PlatformId(platformId), loaded)
         val before = library.library().games
-        val reread = inLibrary { reread(platform, loaded.titles(platform.id), loaded.dataFolders) }
+        val startFolder = library.library().setup(platform.id).folder.flatMap { rootFolders.documentFor(platform.id, it) }
+        val reread = inLibrary { reread(platform, loaded.titles(platform.id), loaded.dataFolders, startFolder) }
         reread.library.onSome { art.recutAfterScan(before) }
         payload(Sent.RefreshAnswer(reread.arrivals.sent(), reread.library.map { sentLibrary(library) }))
     }
@@ -482,6 +528,7 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
     @UsedByGodot
     public fun removePlatform(requestId: Int, platformId: String): Unit = onLibrary(requestId) {
         inLibrary { remove(PlatformId(platformId)) }
+        rootFolders.save(rootFolders.load() - platformId)
         trace("library") { "$platformId removed" }
         payload(Sent.LibraryAnswer(sentLibrary(library), arrivals = Some(library.arrivals().sent()))).also { art.lookForArt() }
     }
@@ -606,12 +653,400 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
                     LaunchFailure.TooLate.left()
                 }
             }.mapLeft { it.failed }.bind()
+            launchedGameId = choice.game.id.value
+            launchStartedMs = System.currentTimeMillis()
             // Answered at once so the black lasts no longer than the start; a disc not saved is no failed launch.
             scope.launch(threads.library) {
                 library.recordLaunch(choice.game.id, choice.disc).onLeft { trace("library") { "last disc not saved: ${it.message}" } }
             }
             Payload.NONE
         }
+    }
+
+    /** Fast synchronous facts for [gameId] (file name, display path, size, and cached `ra_hash`). */
+    @UsedByGodot
+    public fun gameFacts(gameId: String): String {
+        val game = library.library().game(GameId(gameId)).getOrElse { return "{}" }
+        val file = game.discs.getOrNull(game.lastDisc)?.file ?: game.discs.first().file
+        val size = file.sizeBytes.getOrNull()
+        val cachedHash = raHasher.cachedHash(file.uri, size)
+        return buildJsonObject {
+            put("ok", true)
+            put("game_id", game.id.value)
+            put("file_name", file.name.value)
+            put("file_path", file.path.fold({ file.uri.value }) { it.value })
+            put("size_bytes", size ?: -1L)
+            put("ra_hash", cachedHash)
+        }.toString()
+    }
+
+    /** Computes/caches `ra_hash` for [gameId] off Godot's thread and answers via `answered`. */
+    @UsedByGodot
+    public fun gameFactsAsync(requestId: Int, gameId: String) {
+        scope.launch(threads.fileReads) {
+            val game = library.library().game(GameId(gameId))
+            val json =
+                game.fold({
+                    buildJsonObject {
+                        put("request_id", requestId)
+                        put("ok", false)
+                    }
+                }) { g ->
+                    val file = g.discs.getOrNull(g.lastDisc)?.file ?: g.discs.first().file
+                    val hash = raHasher.computeAndCache(g.platform, file)
+                    buildJsonObject {
+                        put("request_id", requestId)
+                        put("ok", true)
+                        put("game_id", g.id.value)
+                        put("file_name", file.name.value)
+                        put("file_path", file.path.fold({ file.uri.value }) { it.value })
+                        put("size_bytes", file.sizeBytes.getOrElse { -1L })
+                        put("ra_hash", hash)
+                    }
+                }
+            emitSignal(ANSWERED_SIGNAL, json.toString())
+        }
+    }
+
+    /** Fast map of `{ game_id: { file_path, file_name, size_bytes } }` for duplicate cleanup. */
+    @UsedByGodot
+    public fun libraryFacts(): String = buildJsonObject {
+        for (g in library.library().games) {
+            val file = g.discs.getOrNull(g.lastDisc)?.file ?: g.discs.first().file
+            put(
+                g.id.value,
+                buildJsonObject {
+                    put("file_name", file.name.value)
+                    put("file_path", file.path.fold({ file.uri.value }) { it.value })
+                    put("size_bytes", file.sizeBytes.getOrElse { -1L })
+                },
+            )
+        }
+    }.toString()
+
+    /** Lists launchable Android applications with cached PNG icons for the App Drawer. */
+    @UsedByGodot
+    public fun installedApps(): String {
+        val apps = InstalledApps.launchableApps(context, File(context.cacheDir, "app-icons"))
+        return buildInstalledAppsJson(apps).toString()
+    }
+
+    /** Loads launchable Android applications asynchronously off the UI thread and answers [requestId]. */
+    @UsedByGodot
+    public fun loadInstalledApps(requestId: Int) {
+        scope.launch(threads.fileReads) {
+            val apps = InstalledApps.launchableApps(context, File(context.cacheDir, "app-icons"))
+            val body = buildInstalledAppsJson(apps)
+            val text =
+                buildJsonObject {
+                    put("request_id", requestId)
+                    put("ok", true)
+                    for ((k, v) in body) put(k, v)
+                }.toString()
+            emitSignal(ANSWERED_SIGNAL, text)
+        }
+    }
+
+    private fun buildInstalledAppsJson(apps: List<app.cartouche.android.apps.LaunchableApp>): JsonObject = buildJsonObject {
+        put(
+            "apps",
+            buildJsonArray {
+                for (app in apps) {
+                    add(
+                        buildJsonObject {
+                            put("id", app.packageName)
+                            put("name", app.name)
+                            put("package", app.packageName)
+                            put("activity", app.activityName)
+                            put("icon_path", app.iconPath)
+                        },
+                    )
+                }
+            },
+        )
+    }
+
+    /** Launches an installed Android app by [packageName] (optionally `"package/activity"`). */
+    @UsedByGodot
+    public fun launchApp(requestId: Int, packageName: String): Unit = onActivity(requestId) { act ->
+        answering(requestId) {
+            val parts = packageName.split('/', limit = 2)
+            val pkg = parts[0]
+            val activityName = if (parts.size > 1) parts[1] else ""
+            val launchIntent =
+                InstalledApps.launchIntentFor(context, pkg, activityName)
+                    ?: raise(LaunchFailure.ActivityNotFound(pkg).failed)
+            onMain { launcher.start(act, launchIntent) }.mapLeft { it.failed }.bind()
+            Payload.NONE
+        }
+    }
+
+    /** Creates standard ES-DE subfolders inside a granted SAF root [rootUri]. */
+    @UsedByGodot
+    public fun createEsdeFolders(requestId: Int, rootUri: String) {
+        scope.launch(threads.fileReads) {
+            val parsed = ContentUri.parse(rootUri).getOrNull()
+            val text =
+                if (parsed == null) {
+                    buildJsonObject {
+                        put("request_id", requestId)
+                        put("ok", false)
+                        put("detail", "Pick a valid Android folder first.")
+                    }.toString()
+                } else {
+                    val res = EsdeScanner.createStandardFolders(folders, parsed, esdeConfig)
+                    buildJsonObject {
+                        put("request_id", requestId)
+                        put("ok", res.created + res.existing > 0)
+                        put("root", res.rootUri)
+                        put("display_name", res.displayName)
+                        put("created", res.created)
+                        put("existing", res.existing)
+                        if (res.created + res.existing == 0) {
+                            put("detail", "Folder is read-only or unavailable.")
+                        }
+                    }.toString()
+                }
+            emitSignal(ANSWERED_SIGNAL, text)
+        }
+    }
+
+    /** Discovers ES-DE subfolders across [rootUris] and counts games without writing library.json. */
+    @UsedByGodot
+    public fun previewRomRoots(requestId: Int, rootUris: Array<String>) {
+        scope.launch(threads.library) {
+            val loaded = reference
+            val roots = rootUris.mapNotNull { ContentUri.parse(it).getOrNull() }
+            val candidates = EsdeScanner.discoverCandidates(folders, roots, esdeConfig, loaded.catalog)
+            var totalGames = 0
+            val foundPlatforms = HashSet<String>()
+            val summaryJson =
+                buildJsonArray {
+                    for (item in candidates) {
+                        if (item.platformId.value in foundPlatforms) continue
+                        val plat = loaded.catalog.platform(item.platformId).getOrNull() ?: continue
+                        val player = preferredAndroidPlayer(plat)
+                        val setup =
+                            PlatformSetup(
+                                Some(item.treeUri),
+                                player.map { it.id },
+                                DiscGrouping.GROUPED,
+                                FolderDepth.SUBFOLDERS,
+                            )
+                        val count =
+                            library
+                                .preview(plat, setup, loaded.titles(plat.id), loaded.dataFolders, item.startFolder)
+                                .map { it.games }
+                                .getOrElse { 0 }
+                        if (count > 0) {
+                            foundPlatforms.add(item.platformId.value)
+                            totalGames += count
+                            add(
+                                buildJsonObject {
+                                    put("platform_id", item.platformId.value)
+                                    put("folder", item.folderName)
+                                    put("games", count)
+                                    put("player_id", player.fold({ "" }) { it.id.value })
+                                },
+                            )
+                        }
+                    }
+                }
+            val resp =
+                buildJsonObject {
+                    put("request_id", requestId)
+                    put("ok", true)
+                    put("summary", summaryJson)
+                    put("total_games", totalGames)
+                }.toString()
+            emitSignal(ANSWERED_SIGNAL, resp)
+        }
+    }
+
+    /** Discovers and scans all ES-DE subfolders across [rootUris] into the library. */
+    @UsedByGodot
+    public fun applyRomRoots(requestId: Int, rootUris: Array<String>) {
+        scope.launch(threads.library) {
+            val loaded = reference
+            val roots = rootUris.mapNotNull { ContentUri.parse(it).getOrNull() }
+            val candidates = EsdeScanner.discoverCandidates(folders, roots, esdeConfig, loaded.catalog)
+            val rootRefs = rootFolders.load().toMutableMap()
+            var totalGames = 0
+            val foundPlatforms = HashSet<String>()
+            val summaryEntries = ArrayList<JsonObject>()
+            if (candidates.isNotEmpty()) {
+                emitSignal(
+                    SCAN_PROGRESS_SIGNAL,
+                    buildJsonObject {
+                        put("running", true)
+                        put("message", "Scanning game folders…")
+                    }.toString(),
+                )
+            }
+            for ((index, item) in candidates.withIndex()) {
+                if (item.platformId.value in foundPlatforms) continue
+                emitSignal(
+                    SCAN_PROGRESS_SIGNAL,
+                    buildJsonObject {
+                        put("running", true)
+                        put("message", "Scanning ${item.folderName} (${index + 1}/${candidates.size})…")
+                    }.toString(),
+                )
+                val scanned = scanDiscoveredRoot(item, loaded, rootRefs) ?: continue
+                if (scanned.first > 0) {
+                    foundPlatforms.add(item.platformId.value)
+                    totalGames += scanned.first
+                    summaryEntries.add(
+                        buildJsonObject {
+                            put("platform_id", item.platformId.value)
+                            put("folder", item.folderName)
+                            put("games", scanned.first)
+                            put("player_id", scanned.second)
+                        },
+                    )
+                }
+            }
+            rootFolders.save(rootRefs)
+            emitSignal(
+                SCAN_PROGRESS_SIGNAL,
+                buildJsonObject {
+                    put("running", false)
+                    put("total_games", totalGames)
+                    put("message", "Scan complete · $totalGames games")
+                }.toString(),
+            )
+            val answer = buildLibraryAnswerJson(requestId, Some(library.revision), summaryEntries, totalGames)
+            emitSignal(ANSWERED_SIGNAL, answer)
+            art.lookForArt()
+        }
+    }
+
+    /** Chronological background root scan across [rootUris], emitting `scan_progress` and `library_reloaded`. */
+    @UsedByGodot
+    public fun startBackgroundRootScan(rootUris: Array<String>) {
+        if (bgScanRunning || rootUris.isEmpty()) return
+        bgScanRunning = true
+        scope.launch(threads.library) {
+            try {
+                val loaded = reference
+                val roots = rootUris.mapNotNull { ContentUri.parse(it).getOrNull() }
+                val candidates = EsdeScanner.discoverCandidates(folders, roots, esdeConfig, loaded.catalog)
+                val rootRefs = rootFolders.load().toMutableMap()
+                var totalGames = 0
+                val foundPlatforms = HashSet<String>()
+                if (candidates.isNotEmpty()) {
+                    emitSignal(
+                        SCAN_PROGRESS_SIGNAL,
+                        buildJsonObject {
+                            put("running", true)
+                            put("message", "Scanning oldest consoles first…")
+                        }.toString(),
+                    )
+                }
+                for ((index, item) in candidates.withIndex()) {
+                    if (item.platformId.value in foundPlatforms) continue
+                    val plat = loaded.catalog.platform(item.platformId).getOrNull() ?: continue
+                    emitSignal(
+                        SCAN_PROGRESS_SIGNAL,
+                        buildJsonObject {
+                            put("running", true)
+                            put("message", "Scanning ${plat.name} (${index + 1}/${candidates.size})…")
+                        }.toString(),
+                    )
+                    val existing = library.library().setups[plat.id]
+                    val player = existing?.player ?: preferredAndroidPlayer(plat).map { it.id }
+                    val setup =
+                        PlatformSetup(
+                            Some(item.treeUri),
+                            player,
+                            existing?.discs ?: DiscGrouping.GROUPED,
+                            existing?.depth ?: FolderDepth.SUBFOLDERS,
+                        )
+                    item.startFolder.onSome { doc -> rootRefs[plat.id.value] = RootFolderRef(item.treeUri.value, doc.value) }
+                    if (existing == null || existing.folder != Some(item.treeUri)) {
+                        library.setUp(plat.id, setup, None, loaded.coming)
+                    }
+                    val reread = library.reread(plat, loaded.titles(plat.id), loaded.dataFolders, item.startFolder)
+                    val count = library.library().games.count { it.platform == plat.id }
+                    if (count > 0) {
+                        foundPlatforms.add(plat.id.value)
+                        totalGames += count
+                    }
+                    reread.onRight { res ->
+                        if (res.library.isSome()) {
+                            emitSignal(LIBRARY_RELOADED_SIGNAL, buildLibraryAnswerJson(null, None, emptyList(), totalGames))
+                            art.lookForArt()
+                        }
+                    }
+                }
+                rootFolders.save(rootRefs)
+                emitSignal(
+                    SCAN_PROGRESS_SIGNAL,
+                    buildJsonObject {
+                        put("running", false)
+                        put("total_games", totalGames)
+                        put("message", if (candidates.isEmpty()) "" else "Scan complete · $totalGames games")
+                    }.toString(),
+                )
+            } finally {
+                bgScanRunning = false
+            }
+        }
+    }
+
+    /** Deletes the SAF documents for [gameIds] and removes them from the library. */
+    @UsedByGodot
+    public fun deleteGamesBatch(requestId: Int, gameIds: Array<String>): Unit = onLibrary(requestId) {
+        val targetSet = gameIds.map(::GameId).toSet()
+        val lib = library.library()
+        for (gid in targetSet) {
+            lib.game(gid).onSome { g ->
+                g.discs.forEach { disc -> folders.deleteFile(disc.file.uri) }
+            }
+        }
+        inLibrary { removeGames(targetSet) }
+        val (stored, absent) = art.store.labelsOf(library.library().games, reference::artVersion)
+        payload(Sent.LibraryAnswer(sentLibrary(library), stored.map { it.sent() }, absent))
+    }
+
+    private fun scanDiscoveredRoot(
+        item: DiscoveredRoot,
+        loaded: Reference,
+        rootRefs: MutableMap<String, RootFolderRef>,
+    ): Pair<Int, String>? {
+        val plat = loaded.catalog.platform(item.platformId).getOrNull() ?: return null
+        val existing = library.library().setups[plat.id]
+        val player = existing?.player ?: preferredAndroidPlayer(plat).map { it.id }
+        val setup =
+            PlatformSetup(
+                Some(item.treeUri),
+                player,
+                existing?.discs ?: DiscGrouping.GROUPED,
+                existing?.depth ?: FolderDepth.SUBFOLDERS,
+            )
+        library.setUp(plat.id, setup, None, loaded.coming).onLeft { return null }
+        item.startFolder.onSome { doc -> rootRefs[plat.id.value] = RootFolderRef(item.treeUri.value, doc.value) }
+        val (_, report) = library.scan(plat, loaded.titles(plat.id), loaded.dataFolders, item.startFolder).getOrElse { return null }
+        return report.games to player.fold({ "" }) { it.value }
+    }
+
+    private fun preferredAndroidPlayer(platform: Platform): Option<Player> = platform.players.firstOrNull(::isAvailable).toOption()
+
+    private fun buildLibraryAnswerJson(requestId: Int?, revision: Option<Int>, summaryEntries: List<JsonObject>, totalGames: Int): String {
+        val (stored, absent) = art.store.labelsOf(library.library().games, reference::artVersion)
+        val answer = Sent.LibraryAnswer(sentLibrary(library), stored.map { it.sent() }, absent, Some(library.arrivals().sent()))
+        val obj = wireJson.encodeToJsonElement(answer) as JsonObject
+        return buildJsonObject {
+            if (requestId != null) put("request_id", requestId)
+            revision.onSome { put("revision", it) }
+            put("ok", true)
+            for ((k, v) in obj) put(k, v)
+            if (summaryEntries.isNotEmpty()) {
+                put("summary", buildJsonArray { summaryEntries.forEach { add(it) } })
+                put("total_games", totalGames)
+            }
+            if (requestId == null) put("total_games", totalGames)
+        }.toString()
     }
 
     private fun libraryIn(folder: File): LibraryService = LibraryService(
@@ -753,6 +1188,8 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
         const val REQUEST_PICK_FOLDER = 0xCA27
 
         const val REQUEST_PICK_PICTURE = 0xCA28
+
+        const val REQUEST_PICK_WRITABLE_FOLDER = 0xCA29
 
         const val LIBRARY_FILE = "library.json"
     }

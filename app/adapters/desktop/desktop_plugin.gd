@@ -198,9 +198,6 @@ func settings(_id: int) -> String:
 ## Takes any key, its value read back from its text as the type it is sent as: the plugin checks both against the
 ## settings it declares.
 func saveSetting(_id: int, key: String, value: String) -> String:
-	if key == "pink_mode":
-		_settings[key] = value == "true"
-		return JSON.stringify({"ok": true})
 	match typeof(_settings.get(key)):
 		TYPE_BOOL:
 			_settings[key] = value == "true"
@@ -215,7 +212,6 @@ func backdrop() -> String:
 	return JSON.stringify({
 		"backdrop": _settings["backdrop"],
 		"pixel_veil": _settings["pixel_veil"],
-		"pink_mode": false,
 	})
 
 

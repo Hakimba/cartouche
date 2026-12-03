@@ -11,6 +11,7 @@ var library: AndroidServices.Library
 var _roots := PackedStringArray()
 var _has_preview := false
 var _card: SatinPanel.Backing
+var _scan_popup: ScanPopup
 
 @onready var _panel: Control = %Panel
 @onready var _roots_label: Label = %RootsLabel
@@ -30,6 +31,10 @@ func _ready() -> void:
 	_place_card()
 	for btn: Button in [_add_scan_btn, _create_folders_btn, _rescan_btn, _clear_btn, _back_btn, _apply_btn]:
 		btn.custom_minimum_size.y = _ACTION_HEIGHT
+	_scan_popup = ScanPopup.new()
+	add_child(_scan_popup)
+	if android != null and android.has_signal(&"scan_progress"):
+		android.scan_progress.connect(_on_scan_progress)
 	_wire_focus()
 
 
@@ -42,6 +47,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _open(_request: Variant) -> void:
 	library = null
 	_has_preview = false
+	_scan_popup.hide_popup()
 	_roots = android.rom_roots()
 	_refresh_labels("Pick a ROMs root folder to auto-detect consoles & cores, or create standard ES-DE folders.")
 	_add_scan_btn.grab_focus()
@@ -86,7 +92,10 @@ func _refresh_labels(status_msg: String) -> void:
 	if _roots.is_empty():
 		_roots_label.text = "Saved root folders: none yet"
 	else:
-		_roots_label.text = "Saved root folders:\n" + "\n".join(_roots)
+		var shown_lines: Array[String] = []
+		for r: String in _roots:
+			shown_lines.append(r.uri_decode().get_file() if r.begins_with("content://") else r)
+		_roots_label.text = "Saved root folders:\n" + "\n".join(shown_lines)
 	_status_label.text = status_msg
 	_rescan_btn.disabled = _roots.is_empty()
 	_clear_btn.disabled = _roots.is_empty()
@@ -95,7 +104,9 @@ func _refresh_labels(status_msg: String) -> void:
 
 func _refresh_preview(focus_apply: bool) -> void:
 	await busy_while(func() -> void:
+		_scan_popup.show_scanning("Checking folders for ROMs…")
 		var preview := await android.preview_rom_roots(_roots)
+		_scan_popup.hide_popup()
 		_has_preview = true
 		var msg := _format_summary(preview)
 		_refresh_labels(msg)
@@ -127,12 +138,14 @@ func _on_add_scan_pressed() -> void:
 	Sounds.play(SoundEffects.Cue.SELECT)
 	await busy_while(func() -> void:
 		var picked := await android.pick_folder()
-		if not picked.ok or picked.folder.path.is_empty():
+		var chosen := picked.folder.uri if not picked.folder.uri.is_empty() else picked.folder.path
+		if not picked.ok or chosen.is_empty():
 			return
-		var chosen := picked.folder.path
 		if not (chosen in _roots):
 			_roots.append(chosen)
+		_scan_popup.show_scanning("Checking selected folder for ROMs…")
 		var preview := await android.preview_rom_roots(_roots)
+		_scan_popup.hide_popup()
 		_has_preview = true
 		_refresh_labels(_format_summary(preview))
 		if LinuxStore.as_int(preview.get("total_games", 0)) > 0:
@@ -142,21 +155,23 @@ func _on_add_scan_pressed() -> void:
 func _on_create_folders_pressed() -> void:
 	Sounds.play(SoundEffects.Cue.SELECT)
 	await busy_while(func() -> void:
-		var picked := await android.pick_folder()
-		if not picked.ok or picked.folder.path.is_empty():
+		var picked := await android.pick_writable_folder()
+		var chosen := picked.folder.uri if not picked.folder.uri.is_empty() else picked.folder.path
+		if not picked.ok or chosen.is_empty():
 			return
-		var target := picked.folder.path
-		var res := await android.create_esde_folders(target)
+		var res := await android.create_esde_folders(chosen)
 		if not LinuxStore.as_bool(res.get("ok", false)):
 			_refresh_labels(str(res.get("detail", "Could not create ES-DE folders.")))
 			return
+		var target := str(res.get("root", chosen))
 		if not (target in _roots):
 			_roots.append(target)
 		var created := LinuxStore.as_int(res.get("created", 0))
 		var existing := LinuxStore.as_int(res.get("existing", 0))
 		_has_preview = true
+		var shown := target.uri_decode().get_file() if target.begins_with("content://") else target
 		_refresh_labels("ES-DE folder structure ready in %s\n(%d created, %d already existed)." % [
-			target, created, existing])
+			shown, created, existing])
 		_rescan_btn.grab_focus())
 
 
@@ -180,12 +195,24 @@ func _on_back_pressed() -> void:
 func _on_apply_pressed() -> void:
 	Sounds.play(SoundEffects.Cue.SELECT)
 	await busy_while(func() -> void:
+		_scan_popup.show_scanning("Scanning ROMs into your library…")
 		var answer := await android.apply_rom_roots(_roots)
+		_scan_popup.hide_popup()
 		if answer.ok:
 			library = answer.library
 			done.emit(&"applied")
 		else:
 			_refresh_labels("Could not apply scanned library: %s" % answer.detail))
+
+
+func _on_scan_progress(info: Dictionary) -> void:
+	if not is_visible_in_tree():
+		return
+	var msg := str(info.get("message", ""))
+	if LinuxStore.as_bool(info.get("running", false)):
+		_scan_popup.show_scanning(msg)
+	else:
+		_scan_popup.hide_popup()
 
 
 func _cancel() -> void:

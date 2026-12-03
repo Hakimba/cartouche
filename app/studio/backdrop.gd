@@ -19,7 +19,6 @@ static var choice := &"light"
 ## Whether the pixel veil moves behind the screens. A fresh install's backdrop is shown until the stored one is read,
 ## before the first frame.
 static var veil := true
-static var pink_mode := false
 ## The values of the backdrop shown.
 static var palette := Palette.of(StudioTokens.Scheme.LIGHT)
 ## Whether the system's theme is dark, as `device` reads it; a test stands in for the system with its own.
@@ -30,16 +29,13 @@ static var _theme_as_made: Dictionary[String, Color] = {}
 
 ## Shows [param chosen] (a key of [constant NAMES]) with the veil [param moving] or still, on every screen at once;
 ## nothing is drawn again when all are as shown. Returns what shows, for the traces.
-static func show(chosen: StringName, moving: bool, pink: Variant = null) -> String:
+static func show(chosen: StringName, moving: bool) -> String:
 	choice = chosen
-	if pink is bool:
-		pink_mode = pink
-	var shown := Palette.of(scheme_of(chosen), pink_mode)
-	var said := "%s (%s), veil %s%s" % [
+	var shown := Palette.of(scheme_of(chosen))
+	var said := "%s (%s), veil %s" % [
 		StudioTokens.Scheme.find_key(shown.scheme),
 		chosen,
 		"moving" if moving else "still",
-		", pink" if pink_mode else "",
 	]
 	if shown == palette and moving == veil:
 		return said

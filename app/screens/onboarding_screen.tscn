@@ -91,6 +91,13 @@ layout_mode = 2
 placeholder_text = "Web API key (retroachievements.org/controlpanel.php)"
 secret = true
 
+[node name="RaLinkBtn" type="Button" parent="Panel/Items/RaForm"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+layout_mode = 2
+text = "Open API Key Page (retroachievements.org)"
+script = ExtResource("2")
+
 [node name="CoreProgress" type="ProgressBar" parent="Panel/Items"]
 unique_name_in_owner = true
 visible = false
@@ -150,6 +157,7 @@ layout_mode = 2
 script = ExtResource("3")
 text = "Select"
 
+[connection signal="pressed" from="Panel/Items/RaForm/RaLinkBtn" to="." method="_on_ra_link_pressed"]
 [connection signal="pressed" from="Panel/Items/PrimaryBtn" to="." method="_on_primary_pressed"]
 [connection signal="pressed" from="Panel/Items/SecondaryBtn" to="." method="_on_secondary_pressed"]
 [connection signal="pressed" from="Panel/Items/Footer/BackBtn" to="." method="_on_back_step_pressed"]

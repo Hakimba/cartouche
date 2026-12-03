@@ -20,6 +20,7 @@
 [ext_resource type="PackedScene" path="res://screens/file_server_screen.tscn" id="file_server"]
 [ext_resource type="PackedScene" path="res://screens/library_cleanup_screen.tscn" id="library_cleanup"]
 [ext_resource type="PackedScene" path="res://screens/hidden_shelves_screen.tscn" id="hidden_shelves"]
+[ext_resource type="PackedScene" path="res://screens/retro_achievements_screen.tscn" id="retro_achievements"]
 
 [node name="Screens" type="Control"]
 layout_mode = 3
@@ -148,6 +149,11 @@ visible = false
 layout_mode = 1
 
 [node name="HiddenShelves" parent="." instance=ExtResource("hidden_shelves")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="RetroAchievements" parent="." instance=ExtResource("retro_achievements")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1

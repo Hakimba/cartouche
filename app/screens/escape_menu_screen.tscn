@@ -76,6 +76,13 @@ text = "Resume"
 script = ExtResource("2")
 shows_glyph = true
 
+[node name="AppDrawerBtn" type="Button" parent="Panel/Items"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+layout_mode = 2
+text = "App Drawer"
+script = ExtResource("2")
+
 [node name="SettingsBtn" type="Button" parent="Panel/Items"]
 unique_name_in_owner = true
 auto_translate_mode = 2
@@ -104,5 +111,6 @@ button = &"b"
 text = "Resume"
 
 [connection signal="pressed" from="Panel/Items/ResumeBtn" to="." method="_on_resume_pressed"]
+[connection signal="pressed" from="Panel/Items/AppDrawerBtn" to="." method="_on_app_drawer_pressed"]
 [connection signal="pressed" from="Panel/Items/SettingsBtn" to="." method="_on_settings_pressed"]
 [connection signal="pressed" from="Panel/Items/QuitBtn" to="." method="_on_quit_pressed"]

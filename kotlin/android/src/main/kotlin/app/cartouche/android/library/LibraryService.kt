@@ -38,6 +38,7 @@ import app.cartouche.core.search.Finders
 import app.cartouche.core.shelves.Selection
 import app.cartouche.core.shelves.SelectionFormat
 import app.cartouche.core.shelves.Shelves
+import app.cartouche.core.storage.DocumentId
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option
@@ -277,26 +278,35 @@ internal class LibraryService(
     }
 
     /**
-     * Lists [platform]'s folder, reads its game files new or changed since the last scan (see [factsOf]) and replaces
-     * its games with what the scan finds.
+     * Lists [platform]'s folder (or [startFolder] inside it), reads its game files new or changed since the last scan
+     * and replaces its games with what the scan finds.
      */
-    fun scan(platform: Platform, titles: TitleIndex, dataFolders: DataFolders): Either<LibraryFailure, Pair<Library, ScanReport>> = either {
-        val (scan, report) = found(platform, library().setup(platform.id), titles, dataFolders) { factsOf(platform.id, it) }.bind()
+    fun scan(
+        platform: Platform,
+        titles: TitleIndex,
+        dataFolders: DataFolders,
+        startFolder: Option<DocumentId> = None,
+    ): Either<LibraryFailure, Pair<Library, ScanReport>> = either {
+        val (scan, report) =
+            found(platform, library().setup(platform.id), titles, dataFolders, startFolder) { factsOf(platform.id, it) }.bind()
         // The marks of games gone go with them: back in their folder, they are no new games.
         save(library().withScan(platform.id, scan)).bind().also { keepMarks(marks.get().within(it)) } to report
     }
 
     /**
      * Scans [platform] as [scan] does, the user not asking for it: the games it brings are marked as new
-     * ([Arrivals.after]). The library is written only when the scan changed it, as a re-read usually finds what was
-     * there, and answered only when its games changed. The marks are another file, written after the library: a kill
-     * in between leaves those games unmarked. A sub-folder it cannot list though the last scan did changes nothing:
-     * dropping its games would drop what the user chose for them.
+     * ([Arrivals.after]).
      */
-    fun reread(platform: Platform, titles: TitleIndex, dataFolders: DataFolders): Either<LibraryFailure, Reread> = either {
+    fun reread(
+        platform: Platform,
+        titles: TitleIndex,
+        dataFolders: DataFolders,
+        startFolder: Option<DocumentId> = None,
+    ): Either<LibraryFailure, Reread> = either {
         val started = TimeSource.Monotonic.markNow()
         val before = library()
-        val (scan, report) = found(platform, before.setup(platform.id), titles, dataFolders) { factsOf(platform.id, it) }.bind()
+        val (scan, report) =
+            found(platform, before.setup(platform.id), titles, dataFolders, startFolder) { factsOf(platform.id, it) }.bind()
         val unread = before.newlyUnreadable(platform.id, scan)
         if (unread.isNotEmpty()) {
             trace("refresh") { "${platform.id.value}: unchanged, ${unread.joinToString { it.path.value }} could not be listed" }
@@ -330,21 +340,29 @@ internal class LibraryService(
         setup: PlatformSetup,
         titles: TitleIndex,
         dataFolders: DataFolders,
+        startFolder: Option<DocumentId> = None,
     ): Either<LibraryFailure, ScanReport> =
-        found(platform, setup, titles, dataFolders) { facts.load(platform.id).mapValues { it.value.facts } }.map { it.second }
+        found(platform, setup, titles, dataFolders, startFolder) { facts.load(platform.id).mapValues { it.value.facts } }.map { it.second }
+
+    /** Removes the games whose id is in [ids] from the library (after file deletion). */
+    fun removeGames(ids: Set<GameId>): Either<LibraryFailure, Library> = either {
+        val updated = library().withoutGames(ids)
+        save(updated).bind().also { keepMarks(marks.get().within(it)) }
+    }
 
     private fun found(
         platform: Platform,
         setup: PlatformSetup,
         titles: TitleIndex,
         dataFolders: DataFolders,
+        startFolder: Option<DocumentId> = None,
         told: (FolderListing) -> Map<ContentUri, FileFacts>,
     ): Either<LibraryFailure, Pair<Scan, ScanReport>> = either {
         val folder = setup.folder.getOrElse { raise(LibraryFailure.NoFolder(platform.id)) }
         val started = TimeSource.Monotonic.markNow()
         val listing =
             folders
-                .files(folder, setup.depth, dataFolders)
+                .files(folder, setup.depth, dataFolders, startFolder)
                 .mapLeft { failure ->
                     when (failure) {
                         is WalkFailure.Unlisted -> LibraryFailure.Storage(failure.error)
