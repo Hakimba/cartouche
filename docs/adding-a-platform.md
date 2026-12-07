@@ -100,7 +100,9 @@ profile for each case (`ScanTest`), and launch one game of each format on a devi
 
 The reference list identifies a game from its file and gives it its real title and region. It comes from a DAT of
 [libretro-database](https://github.com/libretro/libretro-database): Redump for discs, No-Intro for cartridges. A
-cartridge platform also gets prints, each ROM's CRC32.
+cartridge platform also gets prints, each ROM's CRC32, read from its files by a reader in
+`kotlin/core/src/main/kotlin/app/cartouche/core/files/FileReading.kt` (a test fails when prints ship without one). A
+platform no reference list covers (Switch) has neither, and is named in `scripts/art_tables.py`.
 
 ```sh
 scripts/dat_titles.py "Sony - PlayStation 2.dat" > app/data/titles/ps2.tsv
@@ -137,6 +139,7 @@ with the time measured on a device: 2.5 s at most (`CurtainTimes.LONGEST`), a lo
 ```sh
 cd kotlin && ./gradlew :core:test --tests '*CatalogTest'      # every shipped file loads (INV-14)
 GODOT=$GODOT scripts/test_godot.sh res://test/adapters        # the merged definitions, as the app reads them
+python3 scripts/art_tables.py                                 # a playable console has every table its art needs
 ```
 
 `CatalogTest` loads every definition and profile, resolves every player's template against a game, and checks

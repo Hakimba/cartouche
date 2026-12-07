@@ -16,8 +16,8 @@ private typealias Reader = Raise<ReadFailure>.(ByteSource) -> Option<FileFacts>
  * What a game file tells about which game it is, read from its bytes. Its platform and extension say how it is
  * laid out and what to look for: PlayStation discs (`.chd`, `.iso`, `.bin`) give the serial SYSTEM.CNF boots;
  * GameCube and Wii discs (`.iso`, `.gcm`, `.rvz`, `.wia`) the game code of their ID (`GKYP` of `GKYP01`), the
- * part of the serial the reference lists write (`DL-DOL-GKYP-EUR`); cartridges the CRC32 of their ROM as No-Intro
- * counts it, a zip's as its archive records it.
+ * part of the serial the reference lists write (`DL-DOL-GKYP-EUR`); DS cartridges (`.nds`) the game code of their
+ * header (`A2DP`); other cartridges the CRC32 of their ROM as No-Intro counts it, a zip's as its archive records it.
  */
 public object FileReading {
     /**
@@ -57,6 +57,11 @@ public object FileReading {
             PlatformId("gb") to cartridge(Rom.GAME_BOY, "gb"),
             PlatformId("gbc") to cartridge(Rom.GAME_BOY, "gbc", "gb"),
             PlatformId("gba") to cartridge(Rom.WHOLE, "gba"),
+            // A DS ROM runs to 512 MB: its header's game code says which it is without reading it whole.
+            PlatformId("nds") to mapOf("nds" to Raise<ReadFailure>::dsGameCode, "zip" to Raise<ReadFailure>::zipEntryPrint),
+            // A `.smd` file is interleaved by its copier, and a `.bin` may be a Mega-CD track: neither is a dump's print.
+            PlatformId("genesis") to cartridge(Rom.WHOLE, "md", "gen"),
+            PlatformId("master") to cartridge(Rom.WHOLE, "sms"),
         )
 
     private fun cartridge(rom: Rom, vararg extensions: String): Map<String, Reader> =
@@ -79,6 +84,11 @@ private val GAME_ID = Regex("[A-Z0-9]{6}")
 /** The game code of the six-character disc ID at [at]. */
 private fun Raise<ReadFailure>.gameCode(source: ByteSource, at: Long): Option<FileFacts> =
     bytes(source, at, 6).map { it.text(0, 6) }.filter(GAME_ID::matches).map { FileFacts.Serial(it.take(4)) }
+
+private val DS_GAME_CODE = Regex("[A-Z0-9]{4}")
+
+private fun Raise<ReadFailure>.dsGameCode(source: ByteSource): Option<FileFacts> =
+    bytes(source, 0x0C, 4).map { it.text(0, 4) }.filter(DS_GAME_CODE::matches).map { FileFacts.Serial(it) }
 
 private fun Raise<ReadFailure>.discGameCode(source: ByteSource): Option<FileFacts> = gameCode(source, 0)
 

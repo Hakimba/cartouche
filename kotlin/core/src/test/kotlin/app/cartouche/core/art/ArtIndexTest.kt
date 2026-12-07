@@ -299,8 +299,8 @@ class ArtIndexTest {
     fun `every shipped extract is dated and reads whole`() {
         val extracts = Shipped.lists("art")
         extracts.keys shouldContainAll listOf(PlatformId("ps2"), PlatformId("gba"))
-        // A box extract's platforms are the art extracts'.
-        Shipped.lists("box_art").keys shouldBe extracts.keys
+        // A box is found by its game's reference name: a box extract's platforms are the art extracts' that have titles.
+        Shipped.lists("box_art").keys shouldBe extracts.keys.intersect(Shipped.lists("titles").keys)
         val read =
             extracts.values.map { it to ArtIndex.parse(it) } + Shipped.lists("box_art").values.map { it to BoxExtract(Some(it)).index }
         read.forEach { (text, index) ->

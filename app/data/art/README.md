@@ -16,5 +16,11 @@ repository. Fan-made images are left out.
 - `n64.tsv`: from the dump of the date on its first line (`Nintendo 64`, `Cart - Front`).
 - `gb.tsv`: from the dump of the date on its first line (`Nintendo Game Boy`, `Cart - Front`).
 - `gbc.tsv`: from the dump of the date on its first line (`Nintendo Game Boy Color`, `Cart - Front`).
+- `dreamcast.tsv`: from the dump of the date on its first line (`Sega Dreamcast`, disc scans).
+- `psp.tsv`: from the dump of the date on its first line (`Sony PSP`, disc scans).
+- `nds.tsv`: from the dump of the date on its first line (`Nintendo DS`, `Cart - Front`).
+- `genesis.tsv`: from the dump of the date on its first line (`Sega Genesis`, `Cart - Front`).
+- `master.tsv`: from the dump of the date on its first line (`Sega Master System`, `Cart - Front`).
+- `switch.tsv`: from the dump of the date on its first line (`Nintendo Switch`, `Cart - Front`).
 
 `scripts/launchbox_art.py` regenerates a file from the dump; a platform's file is named after its id.

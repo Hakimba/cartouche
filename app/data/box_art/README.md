@@ -20,6 +20,11 @@ ScreenScraper's.
 - `n64.tsv`: from the dump of the date on its first line (`Nintendo 64`).
 - `gb.tsv`: from the dump of the date on its first line (`Nintendo Game Boy`).
 - `gbc.tsv`: from the dump of the date on its first line (`Nintendo Game Boy Color`).
+- `dreamcast.tsv`: from the dump of the date on its first line (`Sega Dreamcast`).
+- `psp.tsv`: from the dump of the date on its first line (`Sony PSP`).
+- `nds.tsv`: from the dump of the date on its first line (`Nintendo DS`).
+- `genesis.tsv`: from the dump of the date on its first line (`Sega Genesis`).
+- `master.tsv`: from the dump of the date on its first line (`Sega Master System`).
 
 `scripts/launchbox_art.py` regenerates a file from the dump, with `--type "Box - Front" --type "Box - Back"
 --type "Box - Spine"`; a platform's file is named after its id.

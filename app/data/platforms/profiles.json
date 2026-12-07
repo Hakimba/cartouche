@@ -79,7 +79,7 @@
     }},
     "players": {"gbc.com.explusalpha.GbcEmu": {"name": "gbc - GBC.emu", "extensions": ["bin", "cgb", "dmg", "gb", "gbc", "gbs", "rom", "sgb", "zip", "7z"]}, "gbc.com.fastemulator.gbcfree": {"name": "gbc - My OldBoy! Free"}, "gbc.com.fastemulator.gbc": {"name": "gbc - My OldBoy!"}}
   },
-  "nds": {"romm": ["nds"], "media": "cartridge", "medium": {"default": "nds_card"}, "minimumGameBytes": 131072, "art": {"kind": "cartridge_front", "fronts": {"nds_card": {"proportion": 0.9286, "label": {"left": 0.0831, "top": 0.0657, "width": 0.8154, "height": 0.8143}}}}},
+  "nds": {"romm": ["nds"], "media": "cartridge", "medium": {"default": "nds_card"}, "minimumGameBytes": 131072, "screenScraperSystem": 15, "art": {"kind": "cartridge_front", "fronts": {"nds_card": {"proportion": 0.9286, "label": {"left": 0.0831, "top": 0.0657, "width": 0.8154, "height": 0.8143}}}}},
   "3ds": {"romm": ["3ds", "new-nintendo-3ds"], "media": "cartridge", "medium": {"default": "3ds_card"}, "minimumGameBytes": 1048576},
   "switch": {"romm": ["switch"], "media": "cartridge", "medium": {"default": "switch_card"}, "minimumGameBytes": 1048576, "screenScraperSystem": 225, "art": {"kind": "cartridge_front", "fronts": {"switch_card": {"proportion": 0.6774, "label": {"left": 0.0976, "top": 0.0871, "width": 0.8286, "height": 0.7758}}}}},
   "genesis": {"romm": ["genesis"], "media": "cartridge", "medium": {"default": "genesis_cart"}, "minimumGameBytes": 65536, "screenScraperSystem": 1, "art": {"kind": "cartridge_front", "fronts": {"genesis_cart": {"proportion": 1.5571, "label": {"left": 0.1587, "top": 0.0086, "width": 0.6826, "height": 0.8543}}}}},
@@ -88,11 +88,11 @@
   "tg16": {"media": "cartridge", "medium": {"default": "tg16_card"}, "minimumGameBytes": 8192, "minimumBytesByExtension": {"cue": 0, "ccd": 0, "toc": 0}},
   "atari2600": {"media": "cartridge", "medium": {"default": "atari2600_cart"}, "minimumGameBytes": 1024},
   "psx": {"romm": ["psx"], "media": "dvd", "medium": {"default": "ps1_cd"}, "minimumGameBytes": 0, "screenScraperSystem": 57, "art": {"kind": "disc"}, "players": {"psx.com.emulator.fpse": {"extensions": ["bin", "cue", "ecm", "exe", "img", "iso", "m3u", "mds", "pbp", "psexe", "psf"]}, "psx.com.emulator.fpse64": {"extensions": ["bin", "cue", "ecm", "exe", "img", "iso", "m3u", "mds", "pbp", "psexe", "psf"]}}},
-  "psp": {"romm": ["psp"], "media": "dvd", "medium": {"default": "psp_umd"}, "minimumGameBytes": 1048576, "screenScraperSystem": 61},
+  "psp": {"romm": ["psp"], "media": "dvd", "medium": {"default": "psp_umd"}, "minimumGameBytes": 1048576, "screenScraperSystem": 61, "art": {"kind": "disc"}},
   "psvita": {"romm": ["psvita"], "media": "cartridge", "medium": {"default": "psvita_card"}, "minimumGameBytes": 1, "screenScraperSystem": 62},
   "wii": {"romm": ["wii"], "media": "dvd", "medium": {"default": "wii_dvd"}, "minimumGameBytes": 16000000, "minimumBytesByExtension": {"wad": 65536, "m3u": 0}, "screenScraperSystem": 16, "art": {"kind": "disc"}, "players": {"wii.org.dolphinemu.dolphinemu": {"extensions": ["ciso", "dff", "dol", "elf", "gcm", "gcz", "iso", "tgc", "wad", "wbfs", "rvz", "m3u", "json", "wia"]}, "wii.org.dolphinemu.dolphinemu.debug": {"extensions": ["ciso", "dff", "dol", "elf", "gcm", "gcz", "iso", "tgc", "wad", "wbfs", "rvz", "m3u", "wia"]}}},
   "saturn": {"romm": ["saturn"], "media": "dvd", "medium": {"default": "saturn_cd"}, "minimumGameBytes": 0},
-  "dreamcast": {"romm": ["dc"], "media": "dvd", "medium": {"default": "dreamcast_gd"}, "minimumGameBytes": 0, "screenScraperSystem": 23},
+  "dreamcast": {"romm": ["dc"], "media": "dvd", "medium": {"default": "dreamcast_gd"}, "minimumGameBytes": 0, "screenScraperSystem": 23, "art": {"kind": "disc"}},
   "segacd": {"romm": ["segacd"], "media": "dvd", "medium": {"default": "segacd_cd"}, "minimumGameBytes": 0},
   "xbox": {"romm": ["xbox"], "media": "dvd", "medium": {"default": "xbox_dvd"}, "minimumGameBytes": 16000000, "screenScraperSystem": 32, "art": {"kind": "disc"}},
   "xbox360": {"romm": ["xbox360"], "media": "dvd", "medium": {"default": "xbox360_dvd"}, "minimumGameBytes": 1048576, "screenScraperSystem": 33, "art": {"kind": "disc"}}

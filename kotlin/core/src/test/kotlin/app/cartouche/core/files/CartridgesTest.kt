@@ -66,6 +66,30 @@ class CartridgesTest {
     }
 
     @Test
+    fun `a Mega Drive or Master System ROM is counted whole, whatever its size`() = runBlocking<Unit> {
+        checkAll(
+            bytes(16..4096),
+            Arb.int(0..2),
+            Arb.element("genesis" to "md", "genesis" to "gen", "master" to "sms"),
+        ) { rom, copierBlocks, (platform, extension) ->
+            // A size a copier header would make (512 past a whole kilobyte) is still a ROM counted whole.
+            val sized = rom + ByteArray(copierBlocks * 512)
+            facts(platform, "game.$extension", sized) shouldBe FileFacts.Print(crc32(sized))
+        }
+        FileReading.reads(PlatformId("genesis"), FileName("game.smd")) shouldBe false
+        FileReading.reads(PlatformId("genesis"), FileName("Track 01.bin")) shouldBe false
+    }
+
+    @Test
+    fun `a DS ROM gives its header's game code, whatever follows`() = runBlocking<Unit> {
+        checkAll(bytes(16..4096), Arb.element("A2DP", "AMCP", "BJBE", "Y2GE")) { rom, code ->
+            val headed = rom.copyOf().also { code.toByteArray(Charsets.US_ASCII).copyInto(it, 0x0C) }
+            facts("nds", "game.nds", headed) shouldBe FileFacts.Serial(code)
+        }
+        facts("nds", "game.nds", ByteArray(16)) shouldBe FileFacts.Silent
+    }
+
+    @Test
     fun `a Game Boy ROM too short for the colour flag, or zipped, tells no shell`() {
         val short = ByteArray(0x143) { 0xC0.toByte() }
         facts("gbc", "game.gbc", short) shouldBe FileFacts.Print(crc32(short), Shell.UNKNOWN)

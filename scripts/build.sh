@@ -42,6 +42,7 @@ named=$(git ls-files -co --exclude-standard 'app/*.gd' 'app/*.tscn' 'app/*.tres'
 # With ubershaders off, the engine template compiles ahead only the pipelines app/project.godot lists.
 python3 scripts/specialized_pipelines.py listed > /dev/null || fail "the pipeline list of app/project.godot"
 python3 scripts/plinths.py check || fail "a console's plinth picture"
+python3 scripts/art_tables.py || fail "a playable console without the tables its art is found in"
 status=0
 (cd kotlin && ${bounded:+"$bounded" -k 10 1800} ./gradlew --quiet ktlintCheck :core:test :android:testDebugUnitTest :android:lintDebug \
   :android:assemble) || status=$?

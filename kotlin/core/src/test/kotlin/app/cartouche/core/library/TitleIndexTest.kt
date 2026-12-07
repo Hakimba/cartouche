@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.cartouche.core.library
 
+import app.cartouche.core.FileName
 import app.cartouche.core.Shipped
 import app.cartouche.core.files.FileFacts
+import app.cartouche.core.files.FileReading
 import arrow.core.None
 import arrow.core.Some
 import io.kotest.assertions.arrow.core.shouldBeSome
@@ -131,6 +133,12 @@ class TitleIndexTest {
         ps2.read(FileFacts.Serial("SLES_999.99"), "Bujingai - Swordmaster (Europe) (En,Fr,De,Es,It)") shouldBe None
         ps2.read(FileFacts.Print(0x03048DE6u), "Bujingai - Swordmaster (Europe) (En,Fr,De,Es,It)") shouldBe None
         ps2.read(FileFacts.Silent, "Bujingai - Swordmaster (Europe) (En,Fr,De,Es,It)") shouldBe None
+    }
+
+    @Test
+    fun `a platform whose cartridge prints ship reads the prints of its files`() {
+        // A zipped ROM's print is read for every platform that reads prints at all.
+        Shipped.lists("prints").forEach { (platform, _) -> FileReading.reads(platform, FileName("game.zip")) shouldBe true }
     }
 
     @Test

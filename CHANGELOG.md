@@ -5,6 +5,9 @@ follows [Keep a Changelog](https://keepachangelog.com).
 
 ## [Unreleased]
 
+### Fixed
+
+- PSP, DS, Switch, Dreamcast, Mega Drive and Master System games get their labels.
 
 ## [0.6.0] - 2026-12-07
 

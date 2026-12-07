@@ -28,6 +28,16 @@ distributed under the same license.
   `9a899f5b13ed1c355491e342203be29bc573323b` (list version 2026.10.07).
 - `gbc.tsv`: from `metadat/no-intro/Nintendo - Game Boy Color.dat` at libretro-database commit
   `9a899f5b13ed1c355491e342203be29bc573323b` (list version 2026.10.07).
+- `dreamcast.tsv`: from `metadat/redump/Sega - Dreamcast.dat` at libretro-database commit
+  `9a899f5b13ed1c355491e342203be29bc573323b` (list version 2026.10.07).
+- `psp.tsv`: from `metadat/redump/Sony - PlayStation Portable.dat` at libretro-database commit
+  `9a899f5b13ed1c355491e342203be29bc573323b` (list version 2026.10.07).
+- `nds.tsv`: from `metadat/no-intro/Nintendo - Nintendo DS.dat` at libretro-database commit
+  `9a899f5b13ed1c355491e342203be29bc573323b` (list version 2026.10.07).
+- `genesis.tsv`: from `metadat/no-intro/Sega - Mega Drive - Genesis.dat` at libretro-database commit
+  `9a899f5b13ed1c355491e342203be29bc573323b` (list version 2026.10.07).
+- `master.tsv`: from `metadat/no-intro/Sega - Master System - Mark III.dat` at libretro-database commit
+  `9a899f5b13ed1c355491e342203be29bc573323b` (list version 2026.10.07).
 
 Changes: only each game's name and serials are kept, one line per name (`name<TAB>serials`), and
 serials repeated with a disc suffix (`SLPM-65002-0`) are reduced to the plain serial.
