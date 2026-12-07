@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://screens/screen_flow.gd" id="1"]
 [ext_resource type="PackedScene" path="res://screens/welcome.tscn" id="2"]
@@ -13,6 +13,7 @@
 [ext_resource type="PackedScene" path="res://screens/card_choice_screen.tscn" id="cards"]
 [ext_resource type="PackedScene" path="res://screens/backdrop_screen.tscn" id="backdrop"]
 [ext_resource type="PackedScene" path="res://screens/server_screen.tscn" id="server"]
+[ext_resource type="PackedScene" path="res://screens/credits_screen.tscn" id="credits"]
 
 [node name="Screens" type="Control"]
 layout_mode = 3
@@ -61,6 +62,11 @@ columns = 2
 card_size = Vector2(537.6, 80)
 
 [node name="Server" parent="." instance=ExtResource("server")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="Credits" parent="." instance=ExtResource("credits")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1

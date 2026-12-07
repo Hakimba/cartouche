@@ -763,3 +763,75 @@ msgstr "Seus saves ficam junto dos seus jogos: permita esta pasta."
 
 msgid "For your saves to follow you, choose {emulator}'s saves folder ({folder})."
 msgstr "Para seus saves te acompanharem, escolha a pasta de saves do {emulator} ({folder})."
+
+msgid "Credits"
+msgstr "Créditos"
+
+msgid "3D models"
+msgstr "Modelos 3D"
+
+msgid "Data"
+msgstr "Dados"
+
+msgid "Fonts"
+msgstr "Fontes"
+
+msgid "Engine"
+msgstr "Motor"
+
+msgid "Nintendo 64 cartridge"
+msgstr "Cartucho de Nintendo 64"
+
+msgid "PlayStation 2, Wii and Xbox 360 case"
+msgstr "Caixa de PlayStation 2, Wii e Xbox 360"
+
+msgid "GameCube case"
+msgstr "Caixa de GameCube"
+
+msgid "Xbox case"
+msgstr "Caixa de Xbox"
+
+msgid "Game Boy and Game Boy Color box"
+msgstr "Caixa de Game Boy e Game Boy Color"
+
+msgid "Game Boy Advance box"
+msgstr "Caixa de Game Boy Advance"
+
+msgid "Super Nintendo box"
+msgstr "Caixa de Super Nintendo"
+
+msgid "Nintendo 64 box"
+msgstr "Caixa de Nintendo 64"
+
+msgid "licence granted to Cartouche"
+msgstr "licença concedida ao Cartouche"
+
+msgid "Disc and cartridge images by release"
+msgstr "Imagens de discos e cartuchos por lançamento"
+
+msgid "Platforms and emulators"
+msgstr "Plataformas e emuladores"
+
+msgid "Game titles and serials"
+msgstr "Títulos e números de série dos jogos"
+
+msgid "Redump and No-Intro, via libretro-database"
+msgstr "Redump e No-Intro, via libretro-database"
+
+msgid "Cartridge prints"
+msgstr "Impressões digitais dos cartuchos"
+
+msgid "Disc and box scans"
+msgstr "Escaneamentos de discos e caixas"
+
+msgid "public dump"
+msgstr "dump público"
+
+msgid "PS2 disc scans"
+msgstr "Escaneamentos de discos de PS2"
+
+msgid "images stay their owners'"
+msgstr "as imagens pertencem a seus donos"
+
+msgid "Juan Linietsky, Ariel Manzur and Godot contributors"
+msgstr "Juan Linietsky, Ariel Manzur e os colaboradores do Godot"

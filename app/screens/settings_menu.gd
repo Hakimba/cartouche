@@ -50,6 +50,7 @@ const ROWS: Dictionary[StringName, Dictionary] = {
 	&"after_download": {&"label": "After a download", &"kind": Kind.CHOICE_BELOW},
 	&"language": {&"label": "Language", &"kind": Kind.CHOICE_BELOW},
 	&"server": {&"label": "RomM server", &"kind": Kind.CHOICE_BELOW},
+	&"credits": {&"label": "Credits", &"kind": Kind.CHOICE},
 }
 const _ROW := preload("res://screens/settings_row.tscn")
 

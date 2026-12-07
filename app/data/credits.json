@@ -1,0 +1,56 @@
+{
+  "groups": [
+    {
+      "title": "3D models",
+      "lines": [
+        {"what": "Dreamcast", "by": "Zerescas", "license": "CC BY 4.0", "file": "res://carousel/consoles/dreamcast/LICENSE.txt"},
+        {"what": "Game Boy Advance SP", "by": "thegraphicsgeek", "license": "CC BY 4.0", "file": "res://carousel/consoles/gba_sp/LICENSE.txt"},
+        {"what": "Game Boy Color", "by": "Wikiti", "license": "CC BY 4.0", "file": "res://carousel/consoles/gbc/LICENSE.txt"},
+        {"what": "Master System", "by": "dark_igorek", "license": "CC BY 4.0", "file": "res://carousel/consoles/mastersystem/LICENSE.txt"},
+        {"what": "Mega Drive Model 1", "by": "kaveshkoli3", "license": "CC BY 4.0", "file": "res://carousel/consoles/megadrive/LICENSE.txt"},
+        {"what": "Mega Drive Model 2", "by": "Zerescas", "license": "CC BY 4.0", "file": "res://carousel/consoles/megadrive2/LICENSE.txt"},
+        {"what": "Nintendo DS Lite", "by": "Cianon", "license": "CC BY 4.0", "file": "res://carousel/consoles/ds_lite/LICENSE.txt"},
+        {"what": "Nintendo Entertainment System", "by": "Daz", "license": "CC BY 4.0", "file": "res://carousel/consoles/nes/LICENSE.txt"},
+        {"what": "Nintendo Switch Neon", "by": "HarrisonHag1", "license": "CC BY 4.0", "file": "res://carousel/consoles/switch/LICENSE.txt"},
+        {"what": "Nintendo Switch Grey", "by": "HarrisonHag1", "license": "CC BY 4.0", "file": "res://carousel/consoles/switch_grey/LICENSE.txt"},
+        {"what": "PlayStation 2 Fat", "by": "Dolgov", "license": "CC BY 4.0", "file": "res://carousel/consoles/ps2_fat/LICENSE.txt"},
+        {"what": "PS Vita", "by": "mxiv", "license": "CC BY 4.0", "file": "res://carousel/consoles/psvita/LICENSE.txt"},
+        {"what": "PSP", "by": "Ilya Ostrovsky", "license": "CC BY 4.0", "file": "res://carousel/consoles/psp/LICENSE.txt"},
+        {"what": "Super Nintendo", "by": "ELIZION", "license": "CC BY 4.0", "file": "res://carousel/consoles/snes/LICENSE.txt"},
+        {"what": "Nintendo 64 cartridge", "by": "Devin Sidell", "license": "licence granted to Cartouche", "file": "res://carousel/media/n64_cart/LICENSE.txt"},
+        {"what": "PlayStation 2, Wii and Xbox 360 case", "by": "MacDrawz", "license": "CC BY 4.0", "file": "res://carousel/boxes/dvd_case/LICENSE.txt"},
+        {"what": "GameCube case", "by": "MacDrawz", "license": "CC BY 4.0", "file": "res://carousel/boxes/gc_case/LICENSE.txt"},
+        {"what": "Xbox case", "by": "quentin.cdt", "license": "CC BY 4.0", "file": "res://carousel/boxes/xbox_case/LICENSE.txt"},
+        {"what": "Game Boy and Game Boy Color box", "by": "Frank Rennau", "license": "CC BY 4.0", "file": "res://carousel/boxes/gb_box/LICENSE.txt"},
+        {"what": "Game Boy Advance box", "by": "Frank Rennau", "license": "CC BY 4.0", "file": "res://carousel/boxes/gba_box/LICENSE.txt"},
+        {"what": "Super Nintendo box", "by": "Frank Rennau", "license": "CC BY 4.0", "file": "res://carousel/boxes/snes_box/LICENSE.txt"},
+        {"what": "Nintendo 64 box", "by": "Frank Rennau", "license": "CC BY 4.0", "file": "res://carousel/boxes/n64_box/LICENSE.txt"}
+      ]
+    },
+    {
+      "title": "Data",
+      "lines": [
+        {"what": "Disc and cartridge images by release", "by": "ScreenScraper", "license": "CC BY-NC-SA 4.0"},
+        {"what": "Platforms and emulators", "by": "Daijishō (TapiocaFox)", "license": "MIT"},
+        {"what": "Game titles and serials", "by": "Redump and No-Intro, via libretro-database", "license": "CC BY-SA 4.0"},
+        {"what": "Cartridge prints", "by": "No-Intro, via libretro-database", "license": "CC BY-SA 4.0"},
+        {"what": "Disc and box scans", "by": "LaunchBox Games Database", "license": "public dump"},
+        {"what": "PS2 disc scans", "by": "PlayStation DataCenter", "license": "images stay their owners'"}
+      ]
+    },
+    {
+      "title": "Fonts",
+      "lines": [
+        {"what": "Fredoka", "by": "The Fredoka Project Authors", "license": "SIL Open Font License 1.1"},
+        {"what": "Plus Jakarta Sans", "by": "The Plus Jakarta Sans Project Authors", "license": "SIL Open Font License 1.1"},
+        {"what": "IBM Plex Mono", "by": "IBM Corp.", "license": "SIL Open Font License 1.1"}
+      ]
+    },
+    {
+      "title": "Engine",
+      "lines": [
+        {"what": "Godot Engine", "by": "Juan Linietsky, Ariel Manzur and Godot contributors", "license": "MIT"}
+      ]
+    }
+  ]
+}

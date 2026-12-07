@@ -759,3 +759,75 @@ msgstr "セーブデータはゲームの隣に保存されます。このフォ
 
 msgid "For your saves to follow you, choose {emulator}'s saves folder ({folder})."
 msgstr "セーブデータを引き継ぐには、{emulator}のセーブフォルダを選んでください（{folder}）。"
+
+msgid "Credits"
+msgstr "クレジット"
+
+msgid "3D models"
+msgstr "3Dモデル"
+
+msgid "Data"
+msgstr "データ"
+
+msgid "Fonts"
+msgstr "フォント"
+
+msgid "Engine"
+msgstr "エンジン"
+
+msgid "Nintendo 64 cartridge"
+msgstr "Nintendo 64 カセット"
+
+msgid "PlayStation 2, Wii and Xbox 360 case"
+msgstr "PlayStation 2・Wii・Xbox 360 のケース"
+
+msgid "GameCube case"
+msgstr "GameCube のケース"
+
+msgid "Xbox case"
+msgstr "Xbox のケース"
+
+msgid "Game Boy and Game Boy Color box"
+msgstr "Game Boy・Game Boy Color の箱"
+
+msgid "Game Boy Advance box"
+msgstr "Game Boy Advance の箱"
+
+msgid "Super Nintendo box"
+msgstr "Super Nintendo の箱"
+
+msgid "Nintendo 64 box"
+msgstr "Nintendo 64 の箱"
+
+msgid "licence granted to Cartouche"
+msgstr "Cartouche に許諾されたライセンス"
+
+msgid "Disc and cartridge images by release"
+msgstr "リリースごとのディスク・カセット画像"
+
+msgid "Platforms and emulators"
+msgstr "プラットフォームとエミュレーター"
+
+msgid "Game titles and serials"
+msgstr "ゲームのタイトルと型番"
+
+msgid "Redump and No-Intro, via libretro-database"
+msgstr "Redump と No-Intro（libretro-database 経由）"
+
+msgid "Cartridge prints"
+msgstr "カセットのチェックサム"
+
+msgid "Disc and box scans"
+msgstr "ディスクと箱のスキャン"
+
+msgid "public dump"
+msgstr "公開ダンプ"
+
+msgid "PS2 disc scans"
+msgstr "PS2 ディスクのスキャン"
+
+msgid "images stay their owners'"
+msgstr "画像の権利は各所有者に帰属します"
+
+msgid "Juan Linietsky, Ariel Manzur and Godot contributors"
+msgstr "Juan Linietsky、Ariel Manzur と Godot の貢献者"

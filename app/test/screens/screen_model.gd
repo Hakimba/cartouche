@@ -8,6 +8,7 @@ extends RefCounted
 enum At {
 	NO_CONSOLE, CONSOLES, GAMES, SEARCH, PROPERTIES, LABELS, FRAMING, NAMING, ORDER, ORDER_HOLDING, FORM, FORM_LIST,
 	FORM_MODELS, CONFIRM, PLACING, SETTINGS, SETTINGS_PAGE, SHELF, SHELF_SEARCH, SERVER, PAIRING, CLOSE_UP, GAME_CLOSE_UP,
+	CREDITS,
 }
 ## UP is up pressed and LET_UP up let go (the "+" ball lives between the two); the next seven are fingers on the
 ## console or the game in the middle, beside it, held on it, flicked up from it, then dragged left or right; the next
@@ -151,6 +152,8 @@ const TABLE: Array[Array] = [
 	[At.SETTINGS, Press.B, "", Do.CLOSE_SETTINGS, SAME, "", "W e6-supprimer-console 2"],
 	[At.PAIRING, Press.B, "", Do.GO, At.SETTINGS, "Server", "W romm-shelf R-015"],
 	[At.PAIRING, Press.R3, "", Do.GO, SAME, "", "C ServerScreen._disconnect"],
+	[At.SETTINGS, Press.A, "Credits", Do.GO, At.CREDITS, "", "W story credits"],
+	[At.CREDITS, Press.B, "", Do.GO, At.SETTINGS, "Credits", "W story credits"],
 	[At.SETTINGS_PAGE, Press.A, "", Do.CHOOSE_ON_PAGE, At.SETTINGS, "", "W story lissage-bords"],
 	[At.SETTINGS_PAGE, Press.B, "", Do.CLOSE_PAGE, At.SETTINGS, "", "W e6-supprimer-console 2"],
 ]
@@ -169,7 +172,7 @@ const SCREENS: Dictionary[At, String] = {
 	At.ORDER: "order", At.ORDER_HOLDING: "order", At.FORM: "add_console", At.FORM_LIST: "add_console",
 	At.FORM_MODELS: "add_console", At.CONFIRM: "confirm", At.PLACING: "", At.SETTINGS: "settings", At.SETTINGS_PAGE: "",
 	At.SHELF: "shelf", At.SHELF_SEARCH: "shelf", At.SERVER: "server", At.PAIRING: "server", At.CLOSE_UP: "close_up",
-	At.GAME_CLOSE_UP: "game_close_up",
+	At.GAME_CLOSE_UP: "game_close_up", At.CREDITS: "credits",
 }
 ## The settings' rows that open a page, and that page.
 const PAGES: Dictionary[String, String] = {

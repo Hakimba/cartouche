@@ -40,6 +40,7 @@ Master System.** Your server's games stand on a shelf of real boxes, download in
 - L2 and R2 go straight from one console's games to the next one's, on the games screen and on your server's shelf,
   each shown with the logo of the console it leads to.
 - A console with no games yet says so, and shows the way to your server's games for it when there are some.
+- A Credits page at the bottom of the settings names the authors of the 3D models, data and fonts Cartouche uses.
 
 ### Changed
 

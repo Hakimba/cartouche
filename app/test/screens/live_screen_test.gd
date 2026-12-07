@@ -92,6 +92,18 @@ func test_inv_20_a_walk_of_presses_from_three_consoles_never_leaves_a_dead_scree
 	await _walk({"ps2": 3, "gc": 2, "gba": 2}, 361341)
 
 
+## The credits open from the settings' last row, take up, down and A without leaving, and B gives the focus back to
+## that row. Walked here, not drawn by the seeded walks: a way more on the settings would change every walk's draws.
+func test_the_credits_open_from_the_settings_and_go_back_to_their_row() -> void:
+	var run := await _replay({"ps2": 3}, ["settle", "Y", "settle", "focus:Credits", "A", "settle", "look"])
+	assert_str(run.model.screen()).is_equal("credits")
+	for token: String in ["DOWN", "DOWN", "UP", "A", "settle", "look", "B", "settle", "look"]:
+		await _obey(run, token)
+	assert_bool(run.stopped).is_false()
+	assert_str(run.model.screen()).is_equal("settings")
+	assert_str(Fixtures.focus(self).name).is_equal("Credits")
+
+
 ## The folder field pressed twice before the first picker answers asks for one picker only.
 func test_the_folder_pressed_twice_asks_for_one_picker() -> void:
 	var run := await _replay({"ps2": 3}, ["settle", "UP", "A", "LET_UP", "wait:90", "look", "hold:pick_folder",

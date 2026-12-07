@@ -117,7 +117,8 @@ heavier ([docs/README.md](docs/README.md#the-engine-template)).
 
 ## Credits
 
-Cartouche builds on these projects, and thanks their authors.
+Cartouche builds on these projects, and thanks their authors. The Credits page at the bottom of the app's settings
+names them too.
 
 | Project | Used for | License |
 |---|---|---|
