@@ -38,6 +38,30 @@ public data class ServerCall(
     val body: Option<String> = None,
     /** Whether the server's token goes with it: the pairing's calls are made before there is one. */
     val signed: Boolean = true,
+    /** A file sent as a form's field, POSTed as `multipart/form-data`: a save sent to the server. */
+    val upload: Option<Upload> = None,
+)
+
+/** A game of the server played once: its [rom], from [start] to [end] (ISO instants), [durationMs] long. */
+@Serializable
+public data class PlaySession(val rom: Long, val start: String, val end: String, val durationMs: Long)
+
+/** A file sent with a [ServerCall]: the form's [field], the file's [name] and its [bytes]. */
+public class Upload(public val field: String, public val name: String, public val bytes: ByteArray)
+
+/**
+ * A version of a game's save on the server, as RomM lists it: its [id], the server game it is of ([rom]), its file's
+ * [name], when it was [updated] (RomM's ISO date), its content's [hash] when RomM tells it, the [emulator] it was made
+ * with and the device that made it ([origin]), when known.
+ */
+public data class RommSave(
+    val id: Long,
+    val rom: Long,
+    val name: String,
+    val updated: String,
+    val hash: Option<Md5>,
+    val emulator: Option<String>,
+    val origin: Option<String>,
 )
 
 /** The server's answer to a [ServerCall]: its status and its body's text. */
@@ -107,6 +131,20 @@ public object Romm {
         )
 
     public val HEARTBEAT: ServerCall = ServerCall(path = "/api/heartbeat", signed = false)
+
+    /**
+     * Whether a RomM of [version] (its heartbeat's) keeps saves by device and version, which Cartouche's sync needs:
+     * 5.4 and later. A version that is no number (a build of RomM's own branch) is taken as recent.
+     */
+    public fun keepsSaves(version: String): Boolean = VERSION
+        .find(version)
+        .toOption()
+        .fold({ true }) { found ->
+            val (major, minor) = found.destructured
+            major.toInt() > 5 || (major.toInt() == 5 && minor.toInt() >= 4)
+        }
+
+    private val VERSION = Regex("""^v?(\d{1,4})\.(\d{1,4})""")
     public val PLATFORMS: ServerCall = ServerCall(path = "/api/platforms")
 
     /** Every game id the token can see: what is missing from it was deleted. */
@@ -141,6 +179,104 @@ public object Romm {
             ),
         signed = false,
     )
+
+    /** The slot Cartouche keeps a game's save in: RomM's web player's and other clients', so that they meet. */
+    public const val SLOT: String = "autosave"
+
+    /** Every version of [rom]'s save in [SLOT], as the device [device] knows them. */
+    public fun saves(rom: Long, device: String): ServerCall =
+        ServerCall(path = "/api/saves", query = listOf("rom_id" to "$rom", "slot" to SLOT, "device_id" to device))
+
+    /**
+     * [bytes] sent as [rom]'s save named [name], made with [emulator], of content [hash], by [device]: refused with
+     * 409 when another device wrote the slot since this one last synced, unless [overwrite], which keeps the other
+     * version in the server's history.
+     */
+    public fun sendSave(
+        rom: Long,
+        device: String,
+        emulator: String,
+        name: String,
+        bytes: ByteArray,
+        hash: Md5,
+        overwrite: Boolean,
+    ): ServerCall = ServerCall(
+        path = "/api/saves",
+        query =
+            listOf(
+                "rom_id" to "$rom",
+                "slot" to SLOT,
+                "emulator" to emulator,
+                "device_id" to device,
+                "content_hash" to hash.hex,
+                "overwrite" to "$overwrite",
+            ),
+        upload = Some(Upload("saveFile", name, bytes)),
+    )
+
+    /** The bytes of the save version [id], recorded as this [device]'s only once it says so ([saveTaken]). */
+    public fun saveContent(id: Long, device: String): ServerCall =
+        ServerCall(path = "/api/saves/$id/content", query = listOf("optimistic" to "false", "device_id" to device))
+
+    /** Tells the server this [device] now holds the save version [id], of content [hash]. */
+    public fun saveTaken(id: Long, device: String, hash: Md5): ServerCall = ServerCall(
+        path = "/api/saves/$id/downloaded",
+        body =
+            Some(
+                buildJsonObject {
+                    put("device_id", device)
+                    put("content_hash", hash.hex)
+                }.toString(),
+            ),
+    )
+
+    /** The versions a [reply] to [saves] lists, in no order: those missing an id, a game or a date left out. */
+    public fun saves(reply: ServerReply): Either<ServerFailure, List<RommSave>> = read(reply) { body ->
+        list(body).flatMap { item -> save(item).toList() }
+    }
+
+    /** The version a [reply] to [sendSave] made. */
+    public fun sent(reply: ServerReply): Either<ServerFailure, RommSave> = read(reply) { body -> ensureSome(save(body), "save") }
+
+    private fun save(item: JsonElement): Option<RommSave> = option {
+        val save = item.asObject().bind()
+        RommSave(
+            save.long("id").bind(),
+            save.long("rom_id").bind(),
+            save.text("file_name").bind(),
+            save.text("updated_at").bind(),
+            save.text("content_hash").flatMap(Md5::parse),
+            save.text("emulator"),
+            save.text("origin_device_id"),
+        )
+    }
+
+    /** A game of the server played on [device]: [rom] from [start] to [end] (ISO instants), [durationMs] long. */
+    public fun playSessions(device: String, sessions: List<PlaySession>): ServerCall = ServerCall(
+        path = "/api/play-sessions",
+        body =
+            Some(
+                buildJsonObject {
+                    put("device_id", device)
+                    putJsonArray("sessions") {
+                        sessions.forEach { session ->
+                            add(
+                                buildJsonObject {
+                                    put("rom_id", session.rom)
+                                    put("save_slot", SLOT)
+                                    put("start_time", session.start)
+                                    put("end_time", session.end)
+                                    put("duration_ms", session.durationMs)
+                                },
+                            )
+                        }
+                    }
+                }.toString(),
+            ),
+    )
+
+    /** The account the token is of: answered only while the server accepts the token. */
+    public val ME: ServerCall = ServerCall(path = "/api/users/me")
 
     public fun pairingPoll(code: DeviceCode): ServerCall = ServerCall(
         path = "/api/auth/device/token",

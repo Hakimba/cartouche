@@ -41,6 +41,8 @@ const _PLATFORM_DEFINITIONS := "res://data/platforms/daijishou"
 ## Cartouche's own definitions, for platforms Daijishō has none of or names otherwise.
 const _OWN_PLATFORM_DEFINITIONS := "res://data/platforms/cartouche"
 const _PLATFORM_PROFILES := "res://data/platforms/profiles.json"
+## Where each emulator keeps its saves, which the save sync reads.
+const _SAVES := "res://data/platforms/saves.json"
 const _DATA_FOLDERS := "res://data/scan/data_folders.json"
 const _CURTAINS := "res://data/launch/curtains.json"
 ## A start asked now that could only begin after this long is refused (`too_late`); the carousel
@@ -88,6 +90,8 @@ const ServerDownloads := AndroidWire.ServerDownloads
 const ServerFetch := AndroidWire.ServerFetch
 const ServerProgress := AndroidWire.ServerProgress
 const ServerLink := AndroidWire.ServerLink
+const ServerTest := AndroidWire.ServerTest
+const LaunchCheck := AndroidWire.LaunchCheck
 const ServerConsoles := AndroidWire.ServerConsoles
 const ServerConsole := AndroidWire.ServerConsole
 const ServerIcon := AndroidWire.ServerIcon
@@ -167,13 +171,14 @@ func _load_catalog() -> void:
 	var definitions := platform_definitions()
 	var data_folders := FileAccess.get_file_as_string(_DATA_FOLDERS)
 	var curtains := FileAccess.get_file_as_string(_CURTAINS)
+	var saves := FileAccess.get_file_as_string(_SAVES)
 	var read := Time.get_ticks_usec()
 	# The platforms with a console model, the one source of what a person may add, and the models not ready yet.
 	var supported := PackedStringArray(Appearance.defaults(ConsoleManifest.found()).keys())
 	var coming := PackedStringArray(ConsoleManifest.found().filter(func(model: ConsoleManifest) -> bool:
 		return model.is_coming()).map(ConsoleManifest.folder_of))
 	catalog = CatalogSummary.new(_object(_query(&"loadCatalog",
-		[definitions, profiles, data_folders, curtains, supported, coming])))
+		[definitions, profiles, data_folders, curtains, saves, supported, coming])))
 	if Diagnostics.enabled:
 		Diagnostics.trace("plugin", "catalog read in %.1f ms, loaded in %.1f ms" % [(read - started) / 1000.0,
 			(Time.get_ticks_usec() - read) / 1000.0])
@@ -398,6 +403,20 @@ func pair_server(address: String) -> ServerLink:
 	return ServerLink.new(await _request(&"pairServer", [address]))
 
 
+## Opens the system's picker for what [param check] asks: the console's games folder, where its emulator keeps its saves,
+## or the emulator's own saves folder; answers once the folder is kept writable, or why not.
+func pick_save_folder(check: LaunchCheck) -> Result:
+	var console := check.platform if check.ask == &"console" else ""
+	return Result.new(await _request(&"pickSaveFolder", [check.emulator, console]))
+
+
+## The player's "Test" of the RomM server at [param address], before pairing it: its version, and whether the server
+## paired, when it is that one, still accepts the device (`answered`, `accepted`, `refused`); or why it cannot be paired,
+## as [method pair_server] fails.
+func test_server(address: String) -> ServerTest:
+	return ServerTest.new(await _request(&"testServer", [address]))
+
+
 ## The pairing page was left: its polls stop.
 func stop_pairing() -> void:
 	_query(&"stopPairing", [])
@@ -490,12 +509,13 @@ func keep_own_label(game: Game, framing: LabelFraming) -> ArtAnswer:
 
 
 ## Whether disc [param disc] of [param game] can launch (its emulator is installed, its file still
-## there), with the failure [method launch_game] would give; starts and stops nothing. Rehearsing
-## (see [method launch_game]), every game can: the insertion plays.
-func check_launch(game: Game, disc: int) -> Result:
+## there), with the failure [method launch_game] would give, and the folder to ask the player for
+## first ([method pick_save_folder]); starts and stops nothing. Rehearsing (see [method launch_game]),
+## every game can: the insertion plays.
+func check_launch(game: Game, disc: int) -> LaunchCheck:
 	if _rehearsing():
-		return Result.new({"ok": true})
-	return Result.new(await _request(&"checkLaunch", [{"game_id": game.id, "disc": disc}]))
+		return LaunchCheck.new({"ok": true})
+	return LaunchCheck.new(await _request(&"checkLaunch", [{"game_id": game.id, "disc": disc}]))
 
 
 ## Launches disc [param disc] (0 for the first, as [member Game.last_disc] counts) of [param game], hiding the

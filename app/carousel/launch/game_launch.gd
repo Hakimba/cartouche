@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name GameLaunch
 extends Node
-## Launches the selected game: checks that it can start, puts it into its console (the console's
-## [ConsoleSequence]) or plays its medium's [Insertion], with its sounds, starts it once the screen
-## is black, and shows the carousel again, as it was, when the user comes back. Nothing is played
-## for a game that cannot start. While [method is_busy], the carousel ignores every input.
+## Launches the selected game: checks that it can start, asks the player for the folder its saves
+## need when the check says so, puts it into its console (the console's [ConsoleSequence]) or plays
+## its medium's [Insertion], with its sounds, starts it once the screen is black, and shows the
+## carousel again, as it was, when the user comes back. Nothing is played for a game that cannot
+## start. While [method is_busy], the carousel ignores every input.
 ##
 ## Everything moves with the time [method _process] is given, so tests can step through a launch.
 ## Android pauses the app as the emulator shows and resumes it as the user comes back, before or
@@ -13,12 +14,20 @@ extends Node
 ## The launch failed, before the insertion or at its end; [param code] is the plugin's error code,
 ## or `timeout` when it never answered.
 signal failed(code: StringName)
+## The game's saves need a folder the player is asked for ([member AndroidServices.LaunchCheck.ask]):
+## [param check] tells which, a moment before the system's picker opens on it.
+signal asking(check: AndroidServices.LaunchCheck)
 ## The screen is black: the game can start.
 signal _inserted
+## The player had the time to read why a folder is asked: the picker opens.
+signal _read
 
 enum Stage {
 	READY,
 	CHECKING,
+	## A folder for the game's saves asked, then picked at the player's pace: no timeout.
+	ASKING,
+	PICKING,
 	INSERTING,
 	## Started, not answered yet; then left for the emulator, then back from it.
 	STARTING,
@@ -37,6 +46,8 @@ enum Stage {
 ## the two.
 const WAIT_TIMEOUT_S := AndroidServices.START_WITHIN_S + 0.5
 const SHOW_S := 0.2
+## How long why a folder is asked shows before the picker covers the screen.
+const ASK_READ_S := 2.0
 
 @export var row: ShelfRow
 @export var spindle: Spindle
@@ -95,6 +106,10 @@ func _process(delta: float) -> void:
 		Stage.CHECKING:
 			if _stage_s > WAIT_TIMEOUT_S:
 				_give_up(&"timeout")
+		Stage.ASKING:
+			if _stage_s >= ASK_READ_S:
+				_enter(Stage.PICKING)
+				_read.emit()
 		Stage.INSERTING:
 			if Diagnostics.enabled:
 				_frames_ms.append(delta * 1000.0)
@@ -119,9 +134,9 @@ func is_busy() -> bool:
 
 
 ## Whether the game goes into its console or is away, from the insertion until the carousel shows
-## again: not while it is checked, nor as the black fades.
+## again: not while it is checked or a folder for its saves is asked, nor as the black fades.
 func is_inserting() -> bool:
-	return _stage not in [Stage.READY, Stage.CHECKING, Stage.SHOWING]
+	return _stage not in [Stage.READY, Stage.CHECKING, Stage.ASKING, Stage.PICKING, Stage.SHOWING]
 
 
 ## Plays the launch into the selected console from [param at_s] seconds after its start, the black over the
@@ -183,6 +198,15 @@ func launch(game: AndroidServices.Game, disc: int, insertion: Insertion) -> void
 	if not check.ok:
 		_give_up(check.code)
 		return
+	if check.has_ask:
+		_enter(Stage.ASKING)
+		asking.emit(check)
+		await _read
+		var picked := await android.pick_save_folder(check)
+		if launch_id != _launch_id:
+			return
+		# Not given, the game starts all the same: only its saves are not kept.
+		Diagnostics.trace("launch", "folder for the saves: %s" % (picked.code if not picked.ok else &"kept"))
 	_insertion = insertion
 	_into_console = sequence.can_launch()
 	_start = row.selected_stand()

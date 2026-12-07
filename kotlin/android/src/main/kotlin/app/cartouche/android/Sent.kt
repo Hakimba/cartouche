@@ -25,7 +25,9 @@ import app.cartouche.core.library.GameId
 import app.cartouche.core.library.LabelChoice
 import app.cartouche.core.platforms.Catalog
 import app.cartouche.core.platforms.MediaType
+import app.cartouche.core.platforms.PlatformId
 import app.cartouche.core.regions.PreferredRegion
+import app.cartouche.core.saves.FolderToAllow
 import app.cartouche.core.serialName
 import app.cartouche.core.server.Downloads
 import app.cartouche.core.server.Fetch
@@ -488,6 +490,44 @@ internal object Sent {
         @SerialName("refused")
         REFUSED,
     }
+
+    /**
+     * A game that can launch: the folder to ask the player for first ([ask]), so that [emulator]'s saves are kept, the
+     * game's console ([platform]) or the emulator's own saves folder ([folder], as `RetroArch/saves`); none to ask.
+     */
+    @Serializable
+    class LaunchCheck(val ask: Option<FolderAsk> = None, val emulator: String = "", val platform: String = "", val folder: String = "") :
+        Wired
+
+    @Serializable
+    enum class FolderAsk {
+        /** The game's console folder, the emulator writing its saves beside the game. */
+        @SerialName("console")
+        CONSOLE,
+
+        /** The emulator's own saves folder, which Cartouche syncs. */
+        @SerialName("saves")
+        SAVES,
+    }
+
+    /** What the player's "Test" of an address found ([TestState]): the [server] as it is written, RomM's [version]. */
+    @Serializable
+    class ServerTest(val state: TestState, val server: String, val version: String) : Wired
+
+    @Serializable
+    enum class TestState {
+        /** A RomM answered; it is not the server paired. */
+        @SerialName("answered")
+        ANSWERED,
+
+        /** The server paired answered and accepts the device. */
+        @SerialName("accepted")
+        ACCEPTED,
+
+        /** The server paired answered but no longer accepts the device: to pair again. */
+        @SerialName("refused")
+        REFUSED,
+    }
 }
 
 internal fun Catalog.sent(coming: Coming): Sent.CatalogSummary = Sent.CatalogSummary(
@@ -495,6 +535,16 @@ internal fun Catalog.sent(coming: Coming): Sent.CatalogSummary = Sent.CatalogSum
     offered.map { Sent.OfferedConsole(it.platform.value, it.model, it.maker, it.platform in coming) },
     rejected.map { "${it.source}: ${it.message}" },
 )
+
+/** A game of [platform] that can launch, [this] asked of the player first. */
+internal fun Option<FolderToAllow>.sent(platform: PlatformId): Sent.LaunchCheck = fold({ Sent.LaunchCheck() }) { ask ->
+    val kind =
+        when (ask) {
+            is FolderToAllow.Console -> Sent.FolderAsk.CONSOLE
+            is FolderToAllow.Saves -> Sent.FolderAsk.SAVES
+        }
+    Sent.LaunchCheck(Some(kind), ask.emulator.name, platform.value, ask.emulator.folder)
+}
 
 internal fun CorePlayer.sent(): Sent.Player = Sent.Player(id.value, name, emulatorName, accepts.extensions)
 
@@ -600,8 +650,9 @@ internal fun Downloads.sent(shelf: CoreServerShelf): Sent.ServerDownloads = Sent
     },
 )
 
-internal fun Link.sent(games: Int): Sent.ServerLink = when (this) {
-    Link.None -> Sent.ServerLink(Sent.LinkState.NONE)
+internal fun Link.sent(games: Int, lastAddress: String): Sent.ServerLink = when (this) {
+    // The address tried last, to pair again without typing it.
+    Link.None -> Sent.ServerLink(Sent.LinkState.NONE, lastAddress)
     is Link.Waiting ->
         Sent.ServerLink(Sent.LinkState.WAITING, address.toString(), !address.secure, pairing.user, pairing.plainPage, pairing.approve)
     is Link.Ended ->

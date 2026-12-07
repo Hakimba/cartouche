@@ -244,6 +244,41 @@ class ServerSessionTest {
     }
 
     @Test
+    fun `a RomM older than 5_0, without the device flow, is too old to pair`() = runTest {
+        serving()
+        romm.on("/api/auth/device/init", 404, """{"detail": "Not Found"}""")
+        session().pair("romm.local", "Cartouche (test)", "0.6.0").shouldBeLeft() shouldBe PairingFailure.TooOld
+    }
+
+    @Test
+    fun `the address tried last stays once the server is forgotten, to pair again without typing it`() = runTest {
+        serving()
+        val session = session()
+        session.lastAddress() shouldBe ""
+        session.pair("romm.local:8080", "Cartouche (test)", "0.6.0").shouldBeRight()
+        session.forget()
+        session.lastAddress() shouldBe "https://romm.local:8080"
+        session().lastAddress() shouldBe "https://romm.local:8080"
+    }
+
+    @Test
+    fun `a test of an address tells the RomM there, whether the paired one still accepts the device, or why it cannot pair`() = runTest {
+        serving()
+        session(temporary.newFolder()).test("romm.local:8080").shouldBeRight().accepts shouldBe None
+        ServerLinkStore(temporary.root, sealer).set(paired()).shouldBeRight()
+        val session = session()
+        romm.on("/api/users/me", 200, """{"id": 1}""")
+        session.test("http://romm.local:8080").shouldBeRight() shouldBe Tested(paired().address, "5.4.1", Some(true))
+        session.test("https://romm.local:8080").shouldBeRight().accepts shouldBe None
+        romm.on("/api/users/me", 401, """{"detail": "Invalid token"}""")
+        session.test("http://romm.local:8080").shouldBeRight().accepts shouldBe Some(false)
+        session.test("nas:").shouldBeLeft().shouldBeInstanceOf<PairingFailure.Address>()
+        romm.on("/api/heartbeat", ServerFailure.Unreachable("ConnectException").left())
+        session.test("http://romm.local:8080").shouldBeLeft() shouldBe PairingFailure.Server(ServerFailure.Unreachable("ConnectException"))
+        session.lastAddress() shouldBe ""
+    }
+
+    @Test
     fun `a refresh asks only what changed since, and lets go of what the server deleted`() = runTest {
         serving()
         val session = session()

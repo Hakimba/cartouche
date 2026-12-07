@@ -235,6 +235,10 @@ internal enum class Code {
     /** The server sends plain `http` on to `https`: its address is to be typed with `https://`. */
     @SerialName("server_https")
     SERVER_HTTPS,
+
+    /** A RomM older than 5.0, which Cartouche cannot pair: to be updated. */
+    @SerialName("server_too_old")
+    SERVER_TOO_OLD,
 }
 
 /** The answer to [requestId]: its envelope ([Envelope]), then its [result]'s fields, a failure's code and detail. */

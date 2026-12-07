@@ -69,6 +69,44 @@ class ServerCatalogueTest {
     }
 
     @Test
+    fun `a game kept as loose files on the server, its discs and their cue sheets, is one game led by its first disc`() {
+        val ps2 = RommPlatform(6, "ps2", "PlayStation 2", 7)
+        val catalogue =
+            ServerCatalogue(
+                listOf(ps2),
+                listOf(
+                    rom(10, ps2, "Saga (Europe) (Disc 2).cue"),
+                    rom(11, ps2, "Saga (Europe) (Disc 1).bin"),
+                    rom(12, ps2, "Saga (Europe) (Disc 2).bin"),
+                    rom(13, ps2, "Saga (Europe) (Disc 1).cue"),
+                    rom(14, ps2, "Saga (USA) (Disc 1).iso"),
+                    rom(15, ps2, "Hunter (Europe).zip"),
+                    rom(16, ps2, "Hunter (Europe).7z"),
+                ),
+            )
+        catalogue.shelf(consoles).games.map { it.id to it.title } shouldBe
+            listOf(13L to "Saga", 14L to "Saga", 15L to "Hunter", 16L to "Hunter")
+        // The first disc's sheet leads, then its image, then the next disc's.
+        catalogue.members(ServerKey(PlatformId("ps2"), 13)).toList() shouldBe listOf(13L, 11L, 10L, 12L)
+        catalogue.members(ServerKey(PlatformId("ps2"), 15)).toList() shouldBe listOf(15L)
+        val device = OnDevice(catalog, setOf(PlatformId("ps2")), Coming(emptySet()), emptyList())
+        catalogue.downloads(consoles, device, emptyMap()).of(ServerKey(PlatformId("ps2"), 13)) shouldBe Fetch.OnServer
+    }
+
+    @Test
+    fun `a game of the device is the server's game it was downloaded as, or the one with exactly its file's name and size`() {
+        val ps2 = RommPlatform(6, "ps2", "PlayStation 2", 2)
+        val catalogue = ServerCatalogue(listOf(ps2), listOf(rom(20, ps2, "Hunter (Europe).iso"), rom(21, ps2, "Saga (Europe).iso")))
+        val platform = PlatformId("ps2")
+        catalogue.keyOf(consoles, platform, FileName("Hunter (Europe).iso"), Some(1_000), emptyMap()) shouldBe Some(ServerKey(platform, 20))
+        catalogue.keyOf(consoles, platform, FileName("Hunter (Europe).iso"), Some(999), emptyMap()) shouldBe None
+        catalogue.keyOf(consoles, platform, FileName("Hunter (Europe).iso"), None, emptyMap()) shouldBe Some(ServerKey(platform, 20))
+        catalogue.keyOf(consoles, platform, FileName("Hunter.iso"), Some(1_000), emptyMap()) shouldBe None
+        val renamed = mapOf(ServerKey(platform, 21) to setOf(FileName("Saga.iso")))
+        catalogue.keyOf(consoles, platform, FileName("Saga.iso"), Some(5), renamed) shouldBe Some(ServerKey(platform, 21))
+    }
+
+    @Test
     fun `a refresh asks each console's games from its newest known one on`() {
         val catalogue =
             ServerCatalogue(

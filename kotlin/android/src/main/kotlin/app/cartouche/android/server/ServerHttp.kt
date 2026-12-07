@@ -76,6 +76,24 @@ internal class JavaServerHttp(private val userAgent: String) :
                     connection.setRequestProperty("Content-Type", "application/json")
                     connection.outputStream.use { it.write(body.encodeToByteArray()) }
                 }
+                call.upload.onSome { upload ->
+                    val boundary = "cartouche-${System.nanoTime()}"
+                    connection.requestMethod = "POST"
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+                    // The file's name is quoted; a quote or a line break in it would end the header early.
+                    val name = upload.name.filterNot { it == '"' || it == '\r' || it == '\n' }
+                    connection.outputStream.use { out ->
+                        out.write(
+                            (
+                                "--$boundary\r\nContent-Disposition: form-data; name=\"${upload.field}\"; filename=\"$name\"\r\n" +
+                                    "Content-Type: application/octet-stream\r\n\r\n"
+                            ).encodeToByteArray(),
+                        )
+                        out.write(upload.bytes)
+                        out.write("\r\n--$boundary--\r\n".encodeToByteArray())
+                    }
+                }
                 val status = connection.responseCode
                 val stream =
                     (

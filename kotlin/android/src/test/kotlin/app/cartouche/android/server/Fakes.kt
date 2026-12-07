@@ -71,6 +71,9 @@ internal class FakeGameFolder(
         documents.getOrNone(document.value).map { it.bytes.size.toLong() }
     }
 
+    /** Whether a write to the file of this name fails halfway, as a failing card does. */
+    var breaking: (String) -> Boolean = { false }
+
     /** How many bytes were read back from the folder's files. */
     var readBack = 0L
 
@@ -86,6 +89,10 @@ internal class FakeGameFolder(
 
             override fun write(b: ByteArray, off: Int, len: Int) {
                 if (!writable) throw IOException("access taken back")
+                if (breaking(doc.name)) {
+                    doc.bytes += b.copyOfRange(off, off + len / 2)
+                    throw IOException("storage failed")
+                }
                 doc.bytes += b.copyOfRange(off, off + len)
             }
         }
@@ -114,6 +121,8 @@ internal class FakeGameFolder(
     override fun delete(document: ContentUri) = allowed { documents.remove(document.value) }.map { }
 
     override fun free(folder: ContentUri): Option<Long> = free
+
+    override fun parent(document: ContentUri): Option<ContentUri> = Some(uri("content://folder"))
 
     private fun taken(name: String) = documents.values.any { it.name.equals(name, ignoreCase = true) }
 

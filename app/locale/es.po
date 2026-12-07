@@ -639,9 +639,6 @@ msgstr "El código ha caducado."
 msgid "Disconnect"
 msgstr "Desconectar"
 
-msgid "Pair again"
-msgstr "Volver a conectar"
-
 msgid "This server answers in https: type its address without http://."
 msgstr "Este servidor responde en https: escribe su dirección sin http://."
 
@@ -721,3 +718,48 @@ msgstr "Copia juegos en su carpeta"
 
 msgid "or"
 msgstr "o"
+
+msgid "The connection was lost"
+msgstr "Se perdió la conexión"
+
+msgid "The server refused"
+msgstr "El servidor lo rechazó"
+
+msgid "The server no longer has this game"
+msgstr "El servidor ya no tiene este juego"
+
+msgid "The server's answer could not be read"
+msgstr "No se pudo leer la respuesta del servidor"
+
+msgid "Not enough room on the device"
+msgstr "No hay suficiente espacio en el dispositivo"
+
+msgid "Cartouche can no longer write in the games folder"
+msgstr "Cartouche ya no puede escribir en la carpeta de juegos"
+
+msgid "A file named {name} is already there"
+msgstr "Ya existe un archivo llamado {name}"
+
+msgid "{name} arrived damaged"
+msgstr "{name} llegó dañado"
+
+msgid "This RomM server is too old for Cartouche."
+msgstr "Este servidor RomM es demasiado antiguo para Cartouche."
+
+msgid "Update it to version 5.0 or later."
+msgstr "Actualízalo a la versión 5.0 o posterior."
+
+msgid "Test"
+msgstr "Probar"
+
+msgid "{server} answers: RomM {version}."
+msgstr "{server} responde: RomM {version}."
+
+msgid "{server} answers: RomM {version}, and it accepts this device."
+msgstr "{server} responde: RomM {version}, y acepta este dispositivo."
+
+msgid "Your saves go beside your games: allow this folder."
+msgstr "Tus partidas guardadas van junto a tus juegos: permite esta carpeta."
+
+msgid "For your saves to follow you, choose {emulator}'s saves folder ({folder})."
+msgstr "Para que tus partidas te sigan, elige la carpeta de partidas de {emulator} ({folder})."

@@ -50,6 +50,7 @@ class Result:
 	const SERVER_UNREACHABLE := &"server_unreachable"
 	const NOT_A_SERVER := &"not_a_server"
 	const SERVER_HTTPS := &"server_https"
+	const SERVER_TOO_OLD := &"server_too_old"
 	## Without the plugin.
 	const UNAVAILABLE := &"unavailable"
 	## A launch rehearsed.
@@ -762,6 +763,34 @@ class ServerLink extends Result:
 		page = item.get("page", "")
 		approve = item.get("approve", "")
 		games = item.get("games", 0)
+
+
+class ServerTest extends Result:
+	var state: StringName
+	var server: String
+	var version: String
+
+	func _init(item: Dictionary = {}) -> void:
+		super(item)
+		state = item.get("state", &"")
+		server = item.get("server", "")
+		version = item.get("version", "")
+
+
+class LaunchCheck extends Result:
+	var has_ask: bool
+	var ask: StringName
+	var emulator: String
+	var platform: String
+	var folder: String
+
+	func _init(item: Dictionary = {}) -> void:
+		super(item)
+		has_ask = item.has("ask")
+		ask = item.get("ask", &"")
+		emulator = item.get("emulator", "")
+		platform = item.get("platform", "")
+		folder = item.get("folder", "")
 
 
 class ServerConsoles extends Result:

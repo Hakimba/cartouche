@@ -31,6 +31,13 @@ static func offsets(count: int, scroll: float, within := MediaView.DRAWN_WITHIN)
 	return shown
 
 
+## How present a game [param offset] places from the middle is in a row of [param count]: whole, but gone over the half
+## place before the ring's far side, where it passes from one end of the row to the other; one game, or two side by
+## side, pass nowhere.
+static func presence(count: int, offset: float) -> float:
+	return 1.0 if count <= 2 else clampf(count - 2.0 * absf(offset), 0.0, 1.0)
+
+
 ## The games of [method offsets] nearest the middle first: the middle one's picture is asked before its neighbours'.
 static func nearest_first(shown: Dictionary[int, float]) -> Array[int]:
 	var nearest: Array[int] = []

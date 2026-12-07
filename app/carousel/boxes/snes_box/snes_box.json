@@ -18,7 +18,7 @@
  "shell_colour": null,
  "seat_mm": [-0.25, 0.0, -5.2],
  "slide_axis": [1.0, 0.0, -0.0],
- "slide_mm": 109.4,
+ "slide_mm": 156,
  "holds_mm": [88.0, 128.5, 20.0],
  "tongue": {
   "node": "Tongue",
@@ -42,13 +42,13 @@
    "node": "DustA",
    "hinge_mm": [87.15, -61.5, -0.0],
    "axis": [0.0, 0.0, -1.0],
-   "turn": -1
+   "turn": 1
   },
   {
    "node": "DustB",
    "hinge_mm": [87.15, 61.5, -0.0],
    "axis": [0.0, 0.0, -1.0],
-   "turn": 1
+   "turn": -1
   }
  ]
 }

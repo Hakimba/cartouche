@@ -22,16 +22,19 @@ import app.cartouche.android.art.screenScraperFetch
 import app.cartouche.android.launch.Curtain
 import app.cartouche.android.launch.LaunchFailure
 import app.cartouche.android.launch.Launcher
+import app.cartouche.android.launch.SavesBeside
 import app.cartouche.android.launch.startInTime
 import app.cartouche.android.library.LaunchChoice
 import app.cartouche.android.library.LibraryFailure
 import app.cartouche.android.library.LibraryService
 import app.cartouche.android.library.Shown
+import app.cartouche.android.server.SaveTarget
 import app.cartouche.android.server.ServerBridge
 import app.cartouche.android.storage.FactsStore
 import app.cartouche.android.storage.Folders
 import app.cartouche.android.storage.LibraryStore
 import app.cartouche.android.storage.StateFile
+import app.cartouche.android.storage.sameTree
 import app.cartouche.core.ContentUri
 import app.cartouche.core.PackageName
 import app.cartouche.core.art.LabelFraming
@@ -55,6 +58,8 @@ import app.cartouche.core.platforms.Platform
 import app.cartouche.core.platforms.PlatformId
 import app.cartouche.core.platforms.Player
 import app.cartouche.core.platforms.PlayerId
+import app.cartouche.core.saves.SaveAccess
+import app.cartouche.core.saves.SaveTable
 import app.cartouche.core.search.Finders
 import app.cartouche.core.search.Order
 import app.cartouche.core.search.View
@@ -96,6 +101,8 @@ import org.godotengine.godot.plugin.SignalInfo
 import org.godotengine.godot.plugin.UsedByGodot
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import app.cartouche.core.settings.Settings as AppSettings
 
@@ -113,6 +120,11 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
     private val curtain by lazy { Curtain(context.applicationContext, scope) }
     private val pendingPick = pendingPicker()
     private val pendingPicture = pendingPicker()
+
+    /** A folder picked for an emulator's saves, or for the saves beside a console's games: its emulator, and the console. */
+    private val pendingSaveFolder = pendingPicker()
+
+    @Volatile private var savePick: Option<Pair<String, Option<PlatformId>>> = None
     private val ownPictures by lazy { OwnPictures(File(context.cacheDir, "own-label")) }
     private val debug by lazy { DebugOptions(arguments()) }
 
@@ -154,7 +166,11 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
             { storedSettings.get().afterDownload == AfterDownload.PUT_IN },
             ::pickWritable,
             { game, file, facts -> art.labelAhead(game, file, facts) },
+            { saveTable },
         ) { signal, text -> runOnRenderThread { emitSignal(signal, text()) } }
+
+    /** Where each emulator keeps its saves (`data/platforms/saves.json`), given with the catalog. */
+    @Volatile private var saveTable = SaveTable()
 
     /** Written on the render thread, read by operations too; immutable, so publishing it is enough. */
     @Volatile private var reference = Reference()
@@ -211,18 +227,26 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
         // Made by the first call that needs art, off the main thread: making it reads and deletes files.
         if (artService.isInitialized()) art.start()
         batteryWatch.follow(context)
-        // Once the catalog is loaded: the server's consoles are told apart by it. A cold start resumes it from loadCatalog.
+        // Once the catalog is loaded: the server's consoles and the emulators' saves are told apart by it. A cold start
+        // comes back from loadCatalog.
         val loaded =
             synchronized(this) {
                 serverWaitsForCatalog = reference.catalog.supported.isEmpty()
                 !serverWaitsForCatalog
             }
-        if (loaded) serverBridge.resume()
+        if (loaded) back()
+    }
+
+    /** Back on the screen, the catalog loaded: the save of the game played is sent, and downloads go on. */
+    private fun back() {
+        serverBridge.saves.back()
+        serverBridge.resume()
     }
 
     // A game is played meanwhile: nothing is downloaded, and the battery not followed.
     override fun onMainPause() {
         resumed = false
+        serverBridge.saves.close()
         if (artService.isInitialized()) art.stop()
         batteryWatch.stop(context)
     }
@@ -247,6 +271,7 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
         profiles: String,
         dataFolderNames: String,
         curtains: String,
+        saves: String,
         supported: Array<String>,
         coming: Array<String>,
     ): String {
@@ -256,6 +281,11 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
             }
         val folderNames = DataFolders.parse(DefinitionSource("data_folders.json", dataFolderNames))
         val times = CurtainTimes.parse(DefinitionSource("curtains.json", curtains))
+        saveTable =
+            SaveTable.parse(DefinitionSource("saves.json", saves)).getOrElse { why ->
+                trace("saves") { "save table unreadable: $why" }
+                SaveTable()
+            }
         val parsed =
             Catalog.parse(sources, DefinitionSource("profiles.json", profiles), supported.map(::PlatformId).toSet()).let {
                 it.copy(rejected = notText + folderNames.swap().getOrNone().toList() + times.swap().getOrNone().toList() + it.rejected)
@@ -273,8 +303,8 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
                     )
                 (serverWaitsForCatalog && resumed && parsed.supported.isNotEmpty()).also { if (it) serverWaitsForCatalog = false }
             }
-        // The app came to the screen first, as at a cold start: a download the last run left goes on now.
-        if (waited) serverBridge.resume()
+        // The app came to the screen first, as at a cold start: a game played and a download the last run left go on now.
+        if (waited) back()
         return jsonOf(parsed.sent(notReady))
     }
 
@@ -376,6 +406,7 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
             REQUEST_PICK_FOLDER -> folderPicked(picked)
             REQUEST_PICK_PICTURE -> picturePicked(picked)
             REQUEST_WRITE_FOLDER -> serverBridge.writeGranted(picked)
+            REQUEST_SAVE_FOLDER -> saveFolderPicked(picked)
         }
     }
 
@@ -453,12 +484,17 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
         art.lookForArt()
     }
 
-    /** Stores the choices for [platformId], as [Sent.PlatformSetup] names them; answers with [Sent.LibraryAnswer]. */
+    /**
+     * Stores the choices for [platformId], as [Sent.PlatformSetup] names them; answers with [Sent.LibraryAnswer]. A console
+     * added has the boxes of its games on the paired server printed in the background, so that its shelf opens on them.
+     */
     @UsedByGodot
     public fun setUpPlatform(requestId: Int, platformId: String, setup: Dictionary): Unit = onLibrary(requestId) {
         val platform = platform(PlatformId(platformId))
         val choices = setupOf(setup)
+        val added = platform.id !in library.library().setups
         inLibrary { setUp(platform.id, choices, setup.text("variant_id"), reference.coming) }
+        if (added) art.printBoxesAhead(serverBridge.named(platform.id))
         payload(Sent.LibraryAnswer(sentLibrary(library)))
     }
 
@@ -611,6 +647,13 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
         payload(serverBridge.pair(address, "Cartouche (${Build.MODEL})", version).bind())
     }
 
+    /**
+     * The player's "Test" of the RomM server at [address], before pairing it ([Sent.ServerTest]): fails as [pairServer]
+     * does.
+     */
+    @UsedByGodot
+    public fun testServer(requestId: Int, address: String): Unit = answering(requestId) { payload(serverBridge.test(address).bind()) }
+
     /** The pairing page was left: the pairing's polls stop, and a pairing starting does not start them. */
     @UsedByGodot
     public fun stopPairing(): Unit = serverBridge.stopPairing()
@@ -759,12 +802,18 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
         payload(Sent.Placed(order))
     }
 
-    /** Checks that the game `{"game_id", "disc"?}` can launch as [launchGame] would; starts and stops nothing. */
+    /**
+     * Checks that the game `{"game_id", "disc"?}` can launch as [launchGame] would; starts and stops nothing. Answers
+     * with the folder to ask the player for first, so its saves are kept ([Sent.LaunchCheck], [pickSaveFolder]).
+     */
     @UsedByGodot
     public fun checkLaunch(requestId: Int, request: Dictionary): Unit = onLibrary(requestId) {
         val (choice, launch) = libraryLaunch(request)
         launcher.checkGame(launch, choice.file.uri).mapLeft { it.failed }.bind()
-        Payload.NONE
+        // The game is chosen: its save is made ready while the launch plays.
+        saveTargetOf(choice, launch).onSome(serverBridge.saves::prepare)
+        val platform = choice.game.platform
+        payload(serverBridge.saves.toAllow(platform, choice.file.name, choice.file.sizeBytes, launch.spec).sent(platform))
     }
 
     /**
@@ -783,14 +832,23 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
             delay(debug.launchSlow)
             val inTime = { deadline.allows(asked.elapsedNow()) }
             val intent = launcher.prepareGame(launch, choice.file.uri, inTime).mapLeft { it.failed }.bind()
+            val save = saveTargetOf(choice, launch)
+            save.onSome { serverBridge.saves.beforeLaunch(it, SAVE_WAIT) }
+            val beside =
+                emulator
+                    .filter { serverBridge.saves.emulatorOf(launch.spec).isSome(SaveAccess::writesBesideGame) }
+                    .map { SavesBeside(it, choice.file.uri) }
             onMain {
                 // The user left Cartouche meanwhile (Home): the game would start behind their back.
                 if (resumed) {
-                    deadline.startInTime(asked) { curtain.over(reference.curtainTimes.timeFor(emulator)) { launcher.start(act, intent) } }
+                    deadline.startInTime(asked) {
+                        curtain.over(reference.curtainTimes.timeFor(emulator)) { launcher.startGame(act, intent, beside) }
+                    }
                 } else {
                     LaunchFailure.TooLate.left()
                 }
             }.mapLeft { it.failed }.bind()
+            save.onSome(serverBridge.saves::started)
             // Answered at once so the black lasts no longer than the start; a disc not saved is no failed launch.
             scope.launch(threads.library) {
                 library.recordLaunch(choice.game.id, choice.disc).onLeft { trace("library") { "last disc not saved: ${it.message}" } }
@@ -873,6 +931,58 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
             }
         return choice to catalog.launch(player.id, choice.file.asGameFile).mapLeft(LaunchFailure::Rejected).mapLeft { it.failed }.bind()
     }
+
+    /**
+     * Opens the system's picker for [name]'s saves folder (`RetroArch/saves`), or, with [platformId], for the folder of
+     * that console's games, where the emulator keeps its saves: answers once the folder is kept writable, or why not.
+     */
+    @UsedByGodot
+    public fun pickSaveFolder(requestId: Int, name: String, platformId: String) {
+        val platform = Some(platformId).filter(String::isNotEmpty).map(::PlatformId)
+        savePick = Some(name to platform)
+        val initial =
+            platform
+                .flatMap { library.library().setup(it).folder }
+                .map { Uri.parse(it.value) }
+                .map { tree ->
+                    DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+                }.getOrElse {
+                    val hint = saveTable.emulators.firstOrNone { it.name == name }.map { it.folder }.getOrElse { "" }
+                    DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE, "primary:$hint")
+                }
+        picking(requestId, pendingSaveFolder) { launcher.pickWritableFolder(it, initial, REQUEST_SAVE_FOLDER) }
+    }
+
+    private fun saveFolderPicked(picked: Option<Uri>) = pendingSaveFolder.end().onSome { requestId ->
+        scope.launch(threads.library) {
+            answer(requestId, None) {
+                either {
+                    val (name, platform) =
+                        savePick.getOrElse { raise(Failed(Code.CANCELLED, "No save folder asked")) }
+                    savePick = None
+                    val uri = picked.getOrElse { raise(Failed(Code.CANCELLED, "Picker closed without a folder")) }
+                    val emulator = saveTable.emulators.firstOrNone { it.name == name }.getOrElse { raise(invalid("No emulator $name")) }
+                    // Beside the games, only the console's own folder; anywhere else, the folder picked is the emulator's.
+                    platform.onSome { console ->
+                        val folder = library.library().setup(console).folder.getOrElse { raise(invalid("$console has no folder")) }
+                        ensure(uri.sameTree(Uri.parse(folder.value))) { invalid("another folder than the console's") }
+                    }
+                    folders.keepWriting(uri).mapLeft { it.failed }.bind()
+                    if (platform.isNone()) {
+                        serverBridge.saves.keep(
+                            emulator,
+                            ContentUri.parse(uri.toString()).getOrElse { raise(invalid("not a tree")) },
+                        )
+                    }
+                    Payload.NONE
+                }
+            }
+        }
+    }
+
+    /** The save of the game chosen, when it is synced with the paired server. */
+    private fun saveTargetOf(choice: LaunchChoice, launch: Launch): Option<SaveTarget> =
+        serverBridge.saves.target(choice.game.platform, choice.file.name, choice.file.uri, choice.file.sizeBytes, launch.spec)
 
     /** The choices sent for a platform, as [Sent.PlatformSetup] names them. */
     private fun Raise<Failed>.setupOf(setup: Dictionary): PlatformSetup {
@@ -958,7 +1068,15 @@ public class CartouchePlugin internal constructor(godot: Godot, private val thre
 
         const val REQUEST_WRITE_FOLDER = 0xCA29
 
+        const val REQUEST_SAVE_FOLDER = 0xCA2A
+
+        /** How long a launch waits for its game's save to be made ready: past it, the game starts with the one here. */
+        val SAVE_WAIT: Duration = 2.seconds
+
         const val LIBRARY_FILE = "library.json"
+
+        /** Android's own documents provider of shared storage. */
+        const val EXTERNAL_STORAGE = "com.android.externalstorage.documents"
 
         /**
          * The faces of the last hundred boxes or so shown on the server's shelves, some 30 MB at the shelf's size, and as

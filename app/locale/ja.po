@@ -636,9 +636,6 @@ msgstr "コードの有効期限が切れました。"
 msgid "Disconnect"
 msgstr "接続を解除"
 
-msgid "Pair again"
-msgstr "もう一度接続"
-
 msgid "This server answers in https: type its address without http://."
 msgstr "このサーバーは https で応答します。http:// を付けずにアドレスを入力してください。"
 
@@ -717,3 +714,48 @@ msgstr "フォルダにゲームをコピーしてください"
 
 msgid "or"
 msgstr "または"
+
+msgid "The connection was lost"
+msgstr "接続が切れました"
+
+msgid "The server refused"
+msgstr "サーバーに拒否されました"
+
+msgid "The server no longer has this game"
+msgstr "サーバーにこのゲームはもうありません"
+
+msgid "The server's answer could not be read"
+msgstr "サーバーの応答を読み取れませんでした"
+
+msgid "Not enough room on the device"
+msgstr "デバイスの空き容量が足りません"
+
+msgid "Cartouche can no longer write in the games folder"
+msgstr "Cartouche はゲームのフォルダに書き込めなくなりました"
+
+msgid "A file named {name} is already there"
+msgstr "{name} という名前のファイルが既にあります"
+
+msgid "{name} arrived damaged"
+msgstr "{name} は破損して届きました"
+
+msgid "This RomM server is too old for Cartouche."
+msgstr "このRomMサーバーはCartoucheには古すぎます。"
+
+msgid "Update it to version 5.0 or later."
+msgstr "バージョン5.0以降にアップデートしてください。"
+
+msgid "Test"
+msgstr "テスト"
+
+msgid "{server} answers: RomM {version}."
+msgstr "{server} が応答しました：RomM {version}。"
+
+msgid "{server} answers: RomM {version}, and it accepts this device."
+msgstr "{server} が応答しました：RomM {version}、このデバイスを受け入れています。"
+
+msgid "Your saves go beside your games: allow this folder."
+msgstr "セーブデータはゲームの隣に保存されます。このフォルダを許可してください。"
+
+msgid "For your saves to follow you, choose {emulator}'s saves folder ({folder})."
+msgstr "セーブデータを引き継ぐには、{emulator}のセーブフォルダを選んでください（{folder}）。"

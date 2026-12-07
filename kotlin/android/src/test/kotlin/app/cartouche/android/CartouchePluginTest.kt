@@ -131,7 +131,7 @@ class CartouchePluginTest {
         fun loadCatalog() {
             val definitions = Dictionary().apply { definition(playerJson("p")).let { put(it.name, it.text) } }
             val profile = """{"media": "dvd", "medium": {"default": "ps2_dvd"}, "minimumGameBytes": 1}"""
-            plugin.loadCatalog(definitions, """{"ps2": $profile}""", "", "", arrayOf("ps2"), coming)
+            plugin.loadCatalog(definitions, """{"ps2": $profile}""", "", "", "{}", arrayOf("ps2"), coming)
         }
 
         fun settings(): Settings = File(files, "settings.json").let {
@@ -333,6 +333,7 @@ class CartouchePluginTest {
             """{"ps2": {"media": "dvd", "medium": {"default": "ps2_dvd"}, "minimumGameBytes": 1}}""",
             "",
             "",
+            "{}",
             arrayOf("ps2"),
             arrayOf(),
         )

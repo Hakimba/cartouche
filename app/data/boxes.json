@@ -1,5 +1,5 @@
 {
-  "why": "The boxes of the server shelf, PAL/Europe, real sizes in millimetres (w, h, d), the spine's side when not the left (\"top\": a landscape box's, along its top and bottom, its short sides tuck flaps), the part of a face its scan covers when not all of it (mm from its top left): `boxes` lists those no model of a real box stands for yet (app/carousel/boxes/<family>/, scripts/import_boxes.py), which scripts/bake_boxes.sh bakes into app/carousel/boxes/. The app reads here each console's box and printing, and how the shelf stands, in world units and degrees: how far above the games, the middle box's pose and size (its largest side fitted to 1.2 first), its neighbours' size, height and turn (degrees about their height), the gap between two boxes.",
+  "why": "The boxes of the server shelf, PAL/Europe, real sizes in millimetres (w, h, d), the spine's side when not the left (\"top\": a landscape box's, along its top and bottom, its short sides tuck flaps), the part of a face its scan covers when not all of it (mm from its top left): `boxes` lists those no model of a real box stands for yet (app/carousel/boxes/<family>/, scripts/import_boxes.py), which scripts/bake_boxes.sh bakes into app/carousel/boxes/. The app reads here each console's box and printing, and how the shelf stands, in world units and degrees: where a console's box stands in front while a game is put in (`put`: its largest side and middle, then where across its medium goes down to the games), how far above the games, the middle box's pose and size (its largest side fitted to 1.2 first), its neighbours' size, height and turn (degrees about their height), the gap between two boxes.",
   "shelf": {"above": 2.2, "position": [0.0, 0.16, 0.0], "rotation": [-6.0, 34.0, 0.0], "scale": 0.78, "side_size": 0.6, "side_y": 0.04, "side_turn": 34.0, "gap": 0.16},
   "lip": 0.009,
   "card": "#dbd6cc",
@@ -8,17 +8,17 @@
     "nes_box": {"kind": "card", "size": [132.0, 181.0, 24.0]}
   },
   "consoles": {
-    "ps2": {"box": "dvd_case", "shell": "#141518", "band": "#0d0e11", "ink": "#ffffff", "text": "PlayStation 2", "short": "PS2"},
-    "psx": {"box": "jewel_case", "shell": "#101012", "band": "#0b0b0c", "ink": "#ffffff", "text": "PlayStation", "short": "PlayStation", "band_left": true},
-    "nes": {"box": "nes_box", "band": "#111114", "ink": "#e4000f", "text": "Nintendo Entertainment System", "short": "NES"},
-    "snes": {"box": "snes_box", "band": "#e8e6e1", "ink": "#34333a", "text": "SUPER NINTENDO", "short": "Super Nintendo"},
-    "n64": {"box": "n64_box", "band": "#15161a", "ink": "#ffffff", "text": "NINTENDO 64", "short": "Nintendo 64"},
-    "gc": {"box": "gc_case", "shell": "#151517", "band": "#17171a", "ink": "#b9b2ea", "text": "NINTENDO GAMECUBE", "short": "GameCube"},
-    "wii": {"box": "dvd_case", "shell": "#f2f2f0", "band": "#ffffff", "ink": "#8a8b8e", "text": "Wii", "short": "Wii"},
-    "xbox": {"box": "xbox_case", "shell": "#459022", "band": "#0c0c0c", "ink": "#7ac943", "text": "XBOX", "short": "Xbox"},
-    "xbox360": {"box": "dvd_case", "shell": "#3c9a3c", "band": "#f4f5f2", "ink": "#5d6166", "text": "XBOX 360", "short": "Xbox 360"},
-    "gb": {"box": "gb_box", "band": "#f2f0ea", "ink": "#2b2c88", "text": "GAME BOY", "short": "Game Boy"},
-    "gbc": {"box": "gb_box", "band": "#f2f0ea", "ink": "#c8231e", "text": "GAME BOY COLOR", "short": "Game Boy Color"},
-    "gba": {"box": "gba_box", "band": "#202a8c", "ink": "#ffffff", "text": "GAME BOY ADVANCE", "short": "Game Boy Advance"}
+    "ps2": {"box": "dvd_case", "shell": "#141518", "band": "#0d0e11", "ink": "#ffffff", "text": "PlayStation 2", "short": "PS2", "put": {"stage": [1.104, 0.0, 0.2]}},
+    "psx": {"box": "jewel_case", "shell": "#101012", "band": "#0b0b0c", "ink": "#ffffff", "text": "PlayStation", "short": "PlayStation", "band_left": true, "put": {"stage": [1.104, 0.0, 0.2]}},
+    "nes": {"box": "nes_box", "band": "#111114", "ink": "#e4000f", "text": "Nintendo Entertainment System", "short": "NES", "put": {"stage": [0.975, 0.0, -0.373]}},
+    "snes": {"box": "snes_box", "band": "#e8e6e1", "ink": "#34333a", "text": "SUPER NINTENDO", "short": "Super Nintendo", "put": {"stage": [1.104, -0.469, -0.013]}},
+    "n64": {"box": "n64_box", "band": "#15161a", "ink": "#ffffff", "text": "NINTENDO 64", "short": "Nintendo 64", "put": {"stage": [1.104, -0.453, -0.014]}},
+    "gc": {"box": "gc_case", "shell": "#151517", "band": "#17171a", "ink": "#b9b2ea", "text": "NINTENDO GAMECUBE", "short": "GameCube", "put": {"stage": [1.104, 0.0, 0.2]}},
+    "wii": {"box": "dvd_case", "shell": "#f2f2f0", "band": "#ffffff", "ink": "#8a8b8e", "text": "Wii", "short": "Wii", "put": {"stage": [1.104, 0.0, 0.2]}},
+    "xbox": {"box": "xbox_case", "shell": "#459022", "band": "#0c0c0c", "ink": "#7ac943", "text": "XBOX", "short": "Xbox", "put": {"stage": [1.104, 0.0, 0.2]}},
+    "xbox360": {"box": "dvd_case", "shell": "#3c9a3c", "band": "#f4f5f2", "ink": "#5d6166", "text": "XBOX 360", "short": "Xbox 360", "put": {"stage": [1.104, 0.0, 0.2]}},
+    "gb": {"box": "gb_box", "band": "#f2f0ea", "ink": "#2b2c88", "text": "GAME BOY", "short": "Game Boy", "put": {"stage": [0.94, 0.0, -0.385]}},
+    "gbc": {"box": "gb_box", "band": "#f2f0ea", "ink": "#c8231e", "text": "GAME BOY COLOR", "short": "Game Boy Color", "put": {"stage": [0.94, 0.0, -0.385]}},
+    "gba": {"box": "gba_box", "band": "#202a8c", "ink": "#ffffff", "text": "GAME BOY ADVANCE", "short": "Game Boy Advance", "put": {"stage": [1.009, 0.0, -0.348]}}
   }
 }

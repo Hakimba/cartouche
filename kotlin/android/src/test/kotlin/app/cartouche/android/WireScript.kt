@@ -66,6 +66,8 @@ internal object WireScript {
             Root(Sent.ArtAnswer.serializer(), answer = true),
             Root(Sent.ServerShelf.serializer(), answer = true),
             Root(Sent.ServerLink.serializer(), answer = true),
+            Root(Sent.ServerTest.serializer(), answer = true),
+            Root(Sent.LaunchCheck.serializer(), answer = true),
             Root(Sent.ServerConsoles.serializer(), answer = true),
             Root(Sent.ServerIcon.serializer(), answer = true),
         )

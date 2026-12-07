@@ -20,6 +20,9 @@ public value class Token(public val secret: String) {
 public data class Grants(val scopes: Set<String>) {
     /** Whether the server's consoles and games may be shown on the shelf; without, the catalogue is turned off. */
     val catalogue: Boolean get() = scopes.containsAll(setOf("platforms.read", "roms.read"))
+
+    /** Whether saves may be read and sent: RomM's saves are assets of the player's own. */
+    val saves: Boolean get() = scopes.containsAll(setOf("assets.read", "assets.write"))
 }
 
 /**

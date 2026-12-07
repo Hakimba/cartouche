@@ -5,6 +5,7 @@ import app.cartouche.android.storage.StateFile
 import app.cartouche.android.trace
 import app.cartouche.core.server.AddressError
 import app.cartouche.core.server.GameDownload
+import app.cartouche.core.server.Heartbeat
 import app.cartouche.core.server.Pairing
 import app.cartouche.core.server.PairingEnd
 import app.cartouche.core.server.PollAnswer
@@ -30,6 +31,7 @@ import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.raise.withError
+import arrow.core.right
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -52,6 +54,12 @@ internal sealed interface Link {
     data class Paired(val server: PairedServer, val reach: Reach) : Link
 }
 
+/**
+ * What a test of an [address] found: RomM's [version], and whether the server paired there [accepts] the device (none
+ * when it is not the one paired).
+ */
+internal data class Tested(val address: ServerAddress, val version: String, val accepts: Option<Boolean>)
+
 /** How the paired server answered its last refresh. */
 internal enum class Reach {
     /** It answered, or was not asked yet. */
@@ -72,6 +80,9 @@ internal sealed interface PairingFailure {
 
     /** A RomM with no account yet: its owner finishes setting it up first. */
     data object SettingUp : PairingFailure
+
+    /** A RomM older than 5.0, before its device flow: to be updated. */
+    data object TooOld : PairingFailure
 }
 
 /**
@@ -99,6 +110,13 @@ internal class ServerSession(
             ServerCatalogue.FORMAT::encode,
             { trace("server") { "catalogue unreadable: ${it.detail}" } },
         )
+
+    /**
+     * The address of the server paired or tried last, kept when it is forgotten or refuses the device: pairing again
+     * types nothing. Not a secret, kept plain.
+     */
+    private val remembered =
+        StateFile(File(folder, "remote/address"), "", { it.right() }, { it }, { trace("server") { "address unreadable: ${it.detail}" } })
     private val link = MutableStateFlow<Option<Link>>(None)
     private var polling: Option<Job> = None
 
@@ -108,6 +126,9 @@ internal class ServerSession(
 
     /** The paired server's device id, which its downloads are tied to; none when no server is paired. */
     fun device(): Option<String> = stored.get().map { it.device }
+
+    /** The address of the server paired or tried last, empty when none was ever typed. */
+    fun lastAddress(): String = remembered.get()
 
     /** Where the device stands now. */
     fun link(): Link = link.value.fold(::settled) { it }
@@ -125,10 +146,24 @@ internal class ServerSession(
         Romm.icon(call(server, call)).bind()
     }
 
-    /** The files of [key]'s game as the paired server lists them now ([Romm.download]). */
+    /**
+     * The files of [key]'s game as the paired server lists them now ([Romm.download]): those of each of its files on the
+     * server when it is kept as several ([ServerCatalogue.members]), its discs side by side.
+     */
     suspend fun download(key: ServerKey): Either<TransferFailure, GameDownload> =
         stored.get().fold({ TransferFailure.NetworkLost.left() }) { server ->
-            Romm.download(key, server.address, http.send(server.address, Romm.rom(key.id), Some(server.token)))
+            either {
+                val parts =
+                    catalogue.get().members(key).map { id ->
+                        Romm
+                            .download(
+                                ServerKey(key.platform, id),
+                                server.address,
+                                http.send(server.address, Romm.rom(id), Some(server.token)),
+                            ).bind()
+                    }
+                GameDownload.of(key, parts.head.title, parts.flatMap { it.files }).bind()
+            }
         }
 
     /**
@@ -141,15 +176,41 @@ internal class ServerSession(
     }
 
     private suspend fun start(typed: String, name: String, version: String): Either<PairingFailure, Link.Waiting> = either {
+        val (address) = reached(typed)
+        remembered.set(address.toString())
+        // A device paired again is a new device in RomM: its identifier is never reused.
+        val reply =
+            withError(PairingFailure::Server) { call(address, Romm.pairingStart(UUID.randomUUID().toString(), name, version), None) }
+        Romm.pairingStarted(reply).fold(
+            { failure ->
+                // A RomM before 5.0 does not know the device flow's call.
+                val unknown = failure is ServerFailure.Refused && failure.status in UNKNOWN_CALL
+                raise(if (unknown) PairingFailure.TooOld else PairingFailure.Server(failure))
+            },
+        ) { Link.Waiting(address, Pairing.started(it, address.url(it.page), clock())) }
+    }
+
+    /** The RomM at [typed], as its heartbeat tells: one that answers and has an account. */
+    private suspend fun Raise<PairingFailure>.reached(typed: String): Pair<ServerAddress, Heartbeat> {
         val address = withError(PairingFailure::Address) { ServerAddress.parse(typed).bind() }
         val beat = withError(PairingFailure::Server) { Romm.heartbeat(call(address, Romm.HEARTBEAT, None)).bind() }
         ensure(!beat.settingUp) { PairingFailure.SettingUp }
-        // A device paired again is a new device in RomM: its identifier is never reused.
-        val start =
-            withError(PairingFailure::Server) {
-                Romm.pairingStarted(call(address, Romm.pairingStart(UUID.randomUUID().toString(), name, version), None)).bind()
+        return address to beat
+    }
+
+    /**
+     * Asks the RomM at [typed] before pairing it, as the player's "Test" does: whether it answers and its version, and,
+     * when it is the server paired, whether it still accepts the token.
+     */
+    suspend fun test(typed: String): Either<PairingFailure, Tested> = either {
+        val (address, beat) = reached(typed)
+        val accepts =
+            stored.get().filter { it.address == address }.map { server ->
+                val me = withError(PairingFailure::Server) { call(server, Romm.ME) }
+                ensure(me.status == 200 || me.status in TOKEN_REFUSED) { PairingFailure.Server(ServerFailure.Refused(me.status)) }
+                me.status == 200
             }
-        Link.Waiting(address, Pairing.started(start, address.url(start.page), clock()))
+        Tested(address, beat.version, accepts)
     }
 
     /** The pairing page was left: its polls stop, and the server paired before, if any, is the one again. */
@@ -278,3 +339,9 @@ internal class ServerSession(
     private suspend fun Raise<ServerFailure>.call(server: PairedServer, call: ServerCall): ServerReply =
         call(server.address, call, Some(server.token))
 }
+
+/** A server's answers to a token it no longer accepts. */
+private val TOKEN_REFUSED = setOf(401, 403)
+
+/** A server's answers to a call it does not have: a RomM older than the call. */
+private val UNKNOWN_CALL = setOf(404, 405)

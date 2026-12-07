@@ -232,6 +232,46 @@ class ArtServiceTest {
     }
 
     @Test
+    fun `a console's boxes printed ahead are kept untold, and its shelf then prints them with no download`() {
+        val faces =
+            listOf(1, 2).flatMap { table -> listOf("box-2D", "box-2D-back", "box-2D-side").map { "ss:58:$table:$it(eu)" } }
+        val fetch = FakeFetch(faces.associateWith { png(60, 80) })
+        val titles = "Okage (Europe)\tSCES-50001\nOther (Europe)\tSCES-50002\n"
+        val rig = Rig(textureTable = textures("Okage", "Other"), titles = titles, fetch = fetch)
+        val okage = ServerGame(7, "Okage", ps2, listOf("Europe"))
+        val other = ServerGame(8, "Other", ps2, listOf("Europe"))
+        rig.art.printBoxesAhead(listOf(okage to "Okage (Europe)", other to "Other (Europe)"))
+        rig.run()
+        rig.covers() shouldBe emptyMap()
+        fetch.served shouldBe faces.associateWith { 1 }
+        rig.art.printBoxes(listOf(okage to "Okage (Europe)", other to "Other (Europe)"))
+        rig.run()
+        rig.covers().keys shouldBe setOf("7", "8")
+        fetch.served shouldBe faces.associateWith { 1 }
+        rig.scope.cancel()
+    }
+
+    @Test
+    fun `a box its shelf asks for while it is printed ahead is told once, downloaded once`() {
+        val faces = listOf("box-2D", "box-2D-back", "box-2D-side").map { "ss:58:1:$it(eu)" }
+        val fetch = FakeFetch(faces.associateWith { png(60, 80) })
+        val rig = Rig(textureTable = textures("Okage"), titles = "Okage (Europe)\tSCES-50001\n", fetch = fetch)
+        val okage = ServerGame(7, "Okage", ps2, listOf("Europe"))
+        // A game played: the print ahead holds the box, waiting, when the shelf asks for it.
+        rig.art.stop()
+        rig.art.printBoxesAhead(listOf(okage to "Okage (Europe)"))
+        rig.run()
+        rig.art.printBoxes(listOf(okage to "Okage (Europe)"))
+        rig.run()
+        rig.art.start()
+        rig.run()
+        rig.signals.count { it.first == SERVER_ART_SIGNAL } shouldBe 1
+        rig.covers().keys shouldBe setOf("7")
+        fetch.served shouldBe faces.associateWith { 1 }
+        rig.scope.cancel()
+    }
+
+    @Test
     fun `a guessed country's back and spine are asked only once its cover was had, and then before the zone's`() {
         val faces = listOf("box-2D", "box-2D-back", "box-2D-side")
 

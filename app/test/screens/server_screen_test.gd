@@ -1,22 +1,37 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends GdUnitTestSuite
-## The RomM server's page: the address typed as it is, its code shown once sent beside the code to scan, its polls
-## stopped when it is left, an expired code replaced by itself, and from a chip, the carousel going on once paired.
+## The RomM server's page: the address typed as it is, the one tried last already written, X testing it before it is
+## sent, its code shown once sent beside the code to scan, its polls stopped when it is left, an expired code replaced by
+## itself, a RomM too old refused, the server paired written already under where it stands, and once paired, the page
+## answering at once.
 
 const Fixtures := preload("res://test/screens/fixtures.gd")
 const _SCREEN := preload("res://screens/server_screen.tscn")
 
 
-## A plugin pairing at once with any address, counting the pairings stopped.
+## A plugin pairing at once with any address, unless it [member refuses] it, counting the pairings stopped; its
+## [member link] is where the device stands, and a test of an address finds a RomM 5.4.1 there, the paired one
+## accepting the device, unless it [member refuses] it.
 class Pairing extends AndroidServices:
 	var asked: Array[String] = []
 	var stopped := 0
+	var refuses := &""
+	var link := {"state": "none"}
 
 	func server_link() -> ServerLink:
-		return ServerLink.new({"state": "none"})
+		return ServerLink.new(link)
+
+	func test_server(address: String) -> ServerTest:
+		if refuses:
+			return ServerTest.new({"ok": false, "code": refuses, "detail": ""})
+		var server := address if "://" in address else "http://" + address
+		var state := "accepted" if link.get("server") == server else "answered"
+		return ServerTest.new({"ok": true, "state": state, "server": server, "version": "5.4.1"})
 
 	func pair_server(address: String) -> ServerLink:
 		asked.append(address)
+		if refuses:
+			return ServerLink.new({"ok": false, "code": refuses, "detail": ""})
 		var code := "CODE%04d" % asked.size()
 		return ServerLink.new({"ok": true, "state": "waiting", "server": "http://" + address, "plain": true,
 			"user_code": code, "page": "http://%s/pair/device" % address,
@@ -73,19 +88,54 @@ func test_a_code_that_expires_is_replaced_by_a_new_one_for_the_same_address() ->
 	assert_bool((_page.get_node("%Code") as Label).is_visible_in_tree()).is_true()
 
 
-func test_opened_from_a_chip_it_answers_true_once_paired_and_from_the_settings_nothing() -> void:
+func test_once_paired_it_answers_at_once_true_from_a_chip_and_nothing_from_the_settings() -> void:
 	var answered: Array = []
 	_page.done.connect(func(result: Variant) -> void: answered.append(result))
 	await _waiting()
 	_android.server_link_changed.emit(AndroidServices.ServerLink.new({"state": "paired", "server": "http://a", "games": 3}))
-	for frame in 120:
-		await await_idle_frame()
-	assert_array(answered).is_empty()
+	assert_array(answered).contains_exactly([null])
 	_page.present(ServerScreen.ON_THE_WAY)
 	await _waiting()
 	_android.server_link_changed.emit(AndroidServices.ServerLink.new({"state": "paired", "server": "http://a", "games": 3}))
-	await Fixtures.wait(self, func() -> bool: return not answered.is_empty())
-	assert_array(answered).contains_exactly([true])
+	assert_array(answered).contains_exactly([null, true])
+
+
+func test_the_address_tried_last_is_written_already_to_pair_again_without_typing_it() -> void:
+	_android.link = {"state": "none", "server": "http://nas:8080"}
+	_page.present()
+	assert_str(_naming().typed()).is_equal("http://nas:8080")
+
+
+func test_a_romm_too_old_to_pair_says_so_and_how_to_update_it() -> void:
+	_android.refuses = AndroidServices.Result.SERVER_TOO_OLD
+	await Fixtures.joypad(self, JOY_BUTTON_A)
+	await Fixtures.action(self, &"form_submit")
+	await Fixtures.wait(self, func() -> bool: return "too old" in (_page.get_node("%Note") as Label).text)
+	assert_str((_page.get_node("%Note") as Label).text).contains("5.0 or later")
+	assert_bool(_naming().is_visible_in_tree()).is_true()
+
+
+func test_opened_with_a_server_paired_the_keyboard_shows_its_address_under_where_it_stands() -> void:
+	_android.link = {"state": "unreachable", "server": "http://nas:8080", "games": 3}
+	_page.present()
+	assert_str(_naming().typed()).is_equal("http://nas:8080")
+	assert_bool(_naming().is_visible_in_tree()).is_true()
+	assert_str((_page.get_node("%Note") as Label).text).is_equal("http://nas:8080 cannot be reached: its games stay as last read.")
+	assert_bool((_page.get_node("%Action") as Control).visible).is_false()
+
+
+func test_x_tests_the_address_typed_without_sending_it_the_keyboard_staying() -> void:
+	_android.link = {"state": "paired", "server": "http://nas:8080", "games": 3}
+	_page.present()
+	await Fixtures.joypad(self, JOY_BUTTON_X)
+	await Fixtures.wait(self, func() -> bool: return "5.4.1" in (_page.get_node("%Note") as Label).text)
+	assert_str((_page.get_node("%Note") as Label).text).is_equal("http://nas:8080 answers: RomM 5.4.1, and it accepts this device.")
+	_android.refuses = AndroidServices.Result.SERVER_UNREACHABLE
+	await Fixtures.joypad(self, JOY_BUTTON_X)
+	await Fixtures.wait(self, func() -> bool: return "No server" in (_page.get_node("%Note") as Label).text)
+	assert_array(_android.asked).is_empty()
+	assert_bool(_naming().is_visible_in_tree()).is_true()
+	assert_bool(Fixtures.focus(self) != null and _naming().is_ancestor_of(Fixtures.focus(self))).is_true()
 
 
 ## The address "a" sent: its code shown.
@@ -135,3 +185,9 @@ func _naming() -> NameEditor:
 func _press(buttons: Array[JoyButton]) -> void:
 	for button in buttons:
 		await Fixtures.joypad(self, button)
+
+
+func test_with_no_server_paired_r3_disconnects_nothing_and_its_hint_is_hidden() -> void:
+	assert_bool((_page.get_node("%Disconnect") as Control).visible).is_false()
+	await Fixtures.joypad(self, JOY_BUTTON_RIGHT_STICK)
+	assert_str((_page.get_node("%Note") as Label).text).is_equal("The address of your RomM server, such as 192.168.1.20:8080")

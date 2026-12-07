@@ -7,9 +7,9 @@ extends SearchedRow
 ## the row moves, so its cost does not depend on the number of games; at rest nothing is drawn again. A game's scans of
 ## its faces are read off the main thread as its box comes in, and printed on it once read. The right stick or a finger
 ## turns the middle box, to see its back and its edges ([StickTurn]). A game put in its games has its box brought
-## upright in front, opened, and its medium taken out and dropped ([BoxPutIn] plays it, [method put_in] stands it). The
-## middle box brought close stands upright and large in the middle of the screen, the others fading, its faces read
-## and printed sharper for it alone ([BoxCloseUp] plays it, [method bring_close] stands it).
+## upright in front, opened, and its medium taken out and down to the games ([BoxPutIn] plays it, [method put_in]
+## stands it). The middle box brought close stands upright and large in the middle of the screen, the others fading,
+## its faces read and printed sharper for it alone ([BoxCloseUp] plays it, [method bring_close] stands it).
 
 ## The game in the middle changed.
 signal selection_changed
@@ -20,21 +20,26 @@ signal scans_wanted(games: Array[AndroidServices.ServerGame])
 
 ## How opaque a box that cannot come stands.
 const _UNAVAILABLE_ALPHA := 0.55
-## Where a box stands in front while its game is put in, as the properties stand a game: its largest side and the
-## height of its middle, with room for a cartridge taken out above a card box.
-const _STAGE_SIZE := 1.104
-const _STAGE_Y := 0.2
-const _STAGE_ROOM := 1.6
-## The medium in its box, in the box's units: room above a cartridge, a case's wall, where across it sits (a share of
-## the inside), the share of the way out a cartridge rises before coming forward, and how far below it is gone.
-const _MEDIUM_ROOM := 0.06
+## The medium in a baked box, in the box's units: a case's wall, where across it lies (a share of the inside), how far
+## above the case's tray; how far above a card box's floor a cartridge stands, in the middle of the box.
 const _WALL := 0.018
 const _ACROSS := 0.58
-const _UP_SHARE := 0.72
-const _DROPPED := 8.9
 const _ON_TRAY := 0.002
-## How far in front of a model box's body a medium taken off its seat comes, past its own depth.
-const _OFF_SEAT := 0.1
+const _ON_FLOOR := 1.5 * MeshBuilder.UNITS_PER_MM
+## The medium's way out of its box, in the box's units: how far above what holds it it lifts, how far in front of the
+## parts it passes it comes clear, the room left either side of its way down, a disc's hole, how high it lies on the
+## ring round it and how far in from the ring's edges that ring is read.
+const _LIFT_ROOM := 2.0 * MeshBuilder.UNITS_PER_MM
+const _CLEAR_GAP := 6.0 * MeshBuilder.UNITS_PER_MM
+const _WAY_SIDE := 4.0 * MeshBuilder.UNITS_PER_MM
+const _DISC_HOLE := 7.5 * MeshBuilder.UNITS_PER_MM
+const _ON_RING := 0.05 * MeshBuilder.UNITS_PER_MM
+const _RING_EDGE := 0.5 * MeshBuilder.UNITS_PER_MM
+## The medium going down to the games ends this far (px of the frame) past the screen's lowest edge, and its pose and
+## size are the games' by these shares of the way.
+const _HAND_OUT := 86.0
+const _HAND_TURNED := 0.6
+const _HAND_ACROSS := 0.8
 ## How many times closer than its close-up a box may come: its print is then as sharp as its scans, 2048 px high.
 const MAX_ZOOM := 3.0
 ## The most a box brought close covers, in px of the frame, its middle in the screen's.
@@ -71,13 +76,22 @@ var _reader := ImageReader.new()
 var _arranged_turn := Basis.IDENTITY
 ## Whether a stick or a finger turned the middle box this frame.
 var _turning := false
-## The middle game being put in: how far its box stands in front ([method _staged]), its lid open, its medium out of
-## it and dropped below (in the box's units); its medium in a view of its own, and that medium's box. No medium, no
-## game being put in.
-var _put := Vector4.ZERO
+## The middle game being put in: its box's put-in and its medium's ([member BoxPutIn.box], [member BoxPutIn.medium]);
+## its medium in a view of its own, that medium's box, and whether it is a disc. No medium, no game being put in.
+var _put_box := Vector3.ZERO
+var _put_medium := Vector3.ZERO
 var _medium: Node3D
 var _medium_view: MediaView
 var _medium_box := AABB()
+var _disc := false
+## The medium's way out, in the box's units ([method _measure_way]): how far a disc lies above its seat, where it is
+## lifted to (along its height out of a baked card box, else toward the player), where it comes clear in front.
+var _seat_rise := 0.0
+var _lift_to := 0.0
+var _clear_to := 0.0
+## The games row's pose of the medium, and its size there (world units per unit of the medium).
+var _games_turn := Quaternion.IDENTITY
+var _games_size := 1.0
 ## The middle box's bounds closed, in its place's model, while its game is put in.
 var _closed_bounds := AABB()
 ## The middle box brought close: how far from its place (0) to its close-up (1), and how many times closer than its
@@ -220,8 +234,8 @@ func arrange() -> void:
 		if game != selected_index():
 			alpha *= 1.0 - _close.x
 		elif _medium:
-			at = at.interpolate_with(global_transform * _staged(), _put.x)
-			_placed[game].open(_put.y)
+			at = at.interpolate_with(global_transform * _staged(), _put_box.x)
+			_placed[game].open(_put_box.y, _put_box.z)
 			_place_medium(_placed[game], at * _placed[game].box().transform, order - _places.size())
 		elif _close.x > 0.0:
 			at = at.interpolate_with(global_transform * _close_up(turn.basis), _close.x)
@@ -233,6 +247,17 @@ func arrange() -> void:
 	_arranged_close = _close
 	_arranged_looked = _looked
 	arranged.emit()
+
+
+## The boxes drawn whose game's key ([method ShelfStates.key_of]) [param wanted] takes, each as present as it is opaque.
+func drawn(wanted: Callable) -> Array[Drawn]:
+	var found: Array[Drawn] = []
+	for game: int in _placed:
+		var view := _placed[game].view()
+		var key := ShelfStates.key_of(_games[game].platform_id, _games[game].id)
+		if view and view.visible and wanted.call(key):
+			found.append(Drawn.new(key, view, view.modulate.a))
+	return found
 
 
 ## The title's resting top on the canvas, under the selected box standing in the middle with the row at rest (at the
@@ -255,6 +280,10 @@ func start_put_in(model: LabelledModel, medium: String) -> void:
 	model.transform = model.to_real_size
 	_medium.add_child(model)
 	_medium_box = Plinth.bounds(_medium, _medium)
+	_disc = not MediumManifest.is_cartridge(medium)
+	var games := GamesLayout.new(medium).chosen.basis
+	_games_turn = games.get_rotation_quaternion()
+	_games_size = TitlePlace.fitting(model).basis.get_scale().x * games.get_scale().x
 	_medium_view = MediaView.new()
 	_medium_view.camera = camera
 	add_child(_medium_view)
@@ -262,7 +291,9 @@ func start_put_in(model: LabelledModel, medium: String) -> void:
 	_medium_view.hide()
 	_placed[selected_index()].make_room(true)
 	_closed_bounds = _placed[selected_index()].closed_bounds()
-	_put = Vector4.ZERO
+	_put_box = Vector3.ZERO
+	_put_medium = Vector3.ZERO
+	_measure_way(_placed[selected_index()])
 	arrange()
 
 
@@ -322,9 +353,19 @@ func end_close_up() -> void:
 	arrange()
 
 
-## Stands the middle game being put in as [param put] says ([member BoxPutIn.put]).
-func put_in(put: Vector4) -> void:
-	_put = put
+## How the box of the game being put in opens ([constant BoxPutIn._KINDS]): a case, a card box whose tray slides out
+## with its medium, or a card box its medium rises out of the top of.
+func put_kind() -> String:
+	if not _look.card:
+		return "case"
+	return "card" if _placed[selected_index()].has_seat() else "nes"
+
+
+## Stands the middle game being put in, its box as [param box] says ([member BoxPutIn.box]), its medium as
+## [param medium] does ([member BoxPutIn.medium]).
+func put_in(box: Vector3, medium: Vector3) -> void:
+	_put_box = box
+	_put_medium = medium
 	arrange()
 
 
@@ -338,7 +379,8 @@ func end_put_in() -> void:
 	_medium.queue_free()
 	_medium_view.queue_free()
 	_medium = null
-	_put = Vector4.ZERO
+	_put_box = Vector3.ZERO
+	_put_medium = Vector3.ZERO
 	arrange()
 
 
@@ -435,74 +477,128 @@ func _standing(offset: float) -> Transform3D:
 	return Transform3D(Basis(turned).scaled(Vector3.ONE * lerpf(_shelf.scale, _shelf.side_size, a)), at)
 
 
-## Where the middle box stands in front while its game is put in: upright, facing the camera, its largest side
-## [constant _STAGE_SIZE] and its middle in the screen's, both closed; a baked card box smaller when its cartridge, taken out
-## above it, would not fit.
+## Where the middle box stands in front while its game is put in: upright, facing the camera, its largest side and its
+## middle where its console's put-in says ([member BoxLook.put]), closed.
 func _staged() -> Transform3D:
-	var place: BoxPlace = _placed[selected_index()]
-	var model := place.box()
 	var fitted := _closed_bounds
-	var extra := 0.0
-	if _look.card and not place.has_seat():
-		extra = (_medium_box.size.y + _MEDIUM_ROOM) * model.transform.basis.get_scale().y
-	var k := minf(_STAGE_SIZE / maxf(fitted.size.x, fitted.size.y), _STAGE_ROOM / (fitted.size.y + extra))
-	var middle := Vector2(fitted.get_center().x, fitted.get_center().y + extra / 2.0) * k
-	return Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3(-middle.x, _STAGE_Y - middle.y, 0.0))
+	var k := _look.put.x / maxf(fitted.size.x, fitted.size.y)
+	var middle := fitted.get_center() * k
+	return Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3(_look.put.y - middle.x, _look.put.z - middle.y, 0.0))
 
 
-## Stands the medium being put in out of the box of [param place], whose real-size frame stands at [param box]. While
-## in it, it is drawn in the box's own view, its lid and sides hiding it as they would; once on its way out, in a view
-## of its own, in front of the box (at [param order]), or behind it while a cartridge still rises out of its top.
-func _place_medium(place: BoxPlace, box: Transform3D, order: int) -> void:
-	# The box's body alone: neither its lid, open or not, nor the medium it may hold.
+## Where the medium rests in the box of [param place], in the box's real-size frame, as far as the box is open: on its
+## seat, or in a baked box, standing on its bottom (a cartridge) or lying on its tray (a disc).
+func _medium_rest(place: BoxPlace) -> Vector3:
+	if place.has_seat():
+		# Lifted off a card box's tray, it stays where the tray brought it while the tray goes back in.
+		var seat := place.seat_out() if _put_medium.x > 0.0 else place.seat().origin
+		return seat + Vector3(0.0, 0.0, _seat_rise)
+	var md := _medium_box.size
 	var shell := place.body()
 	var body := shell.transform * shell.get_aabb()
-	var md := _medium_box.size
-	var out := _put.z
-	if place.has_seat():
-		# On its seat, riding out with a card box's tray; then out of the tray's pocket the way it slid, clear of the
-		# box (drawn with the box meanwhile, the pocket's sides in front of it), then forward off it, then down.
-		var on := place.seat().origin
-		var way := place.slide()
-		var edge := body.get_center().dot(way) + (body.size / 2.0).dot(way.abs())
-		var clear := maxf(edge + (md / 2.0).dot(way.abs()) + _MEDIUM_ROOM - on.dot(way), 0.0)
-		var rising := _UP_SHARE if clear > 0.0 else 0.0
-		var off := on + way * clear * smoothstep(0.0, rising, out) + Vector3(0.0, -_put.w,
-			smoothstep(rising, 1.0, out) * (body.end.z + md.z / 2.0 + _OFF_SEAT - on.z))
-		_stand_medium(place, box, order, Transform3D(Basis.IDENTITY, off - _medium_box.get_center()), true,
-			out <= rising)
-		return
 	var inner := body.size.x - 2.0 * _WALL
 	var x := body.get_center().x + clampf((_ACROSS - 0.5) * inner, -(inner - md.x) / 2.0, (inner - md.x) / 2.0)
-	var at := Vector3.ZERO
-	var front := false
 	if _look.card:
-		# Standing on the bottom of the box, up out of its top, then forward, then down.
-		var rest := Vector3(x, body.position.y + md.y / 2.0 + 0.03, minf(body.get_center().z + 0.035, body.end.z - md.z / 2.0 - 0.008))
-		var rise := body.end.y + md.y / 2.0 + 0.04 - rest.y
-		var forward := body.end.z + md.z / 2.0 + 0.06 - rest.z
-		var up := smoothstep(0.0, _UP_SHARE, out)
-		at = rest + Vector3(0.0, up * rise - _put.w, smoothstep(_UP_SHARE, 1.0, out) * forward)
-		front = out > _UP_SHARE
+		return Vector3(body.get_center().x, body.position.y + _ON_FLOOR + md.y / 2.0, body.get_center().z)
+	return Vector3(x, body.get_center().y, body.end.z + md.z / 2.0 + _ON_TRAY)
+
+
+## Measures the medium's way out of the box of [param place] standing in front: it lifts just above what holds it (a
+## disc lying on its ring, over its hub), then comes forward clear of every part of the open box beside its way down to
+## the games, with room for its turn to the games' pose and its growth to their size on the way.
+func _measure_way(place: BoxPlace) -> void:
+	var model := place.box()
+	var to_row := _staged() * model.transform
+	var half := _medium_box.size / 2.0
+	_seat_rise = 0.0
+	place.open(1.0, 1.0)
+	var rest := _medium_rest(place)
+	var points := model.transform.affine_inverse() * TitlePlace.vertices(model)
+	place.open(0.0)
+	var under := -INF
+	var ring := -INF
+	for point in points:
+		var across := Vector2(point.x - rest.x, point.y - rest.y)
+		var off := across.length()
+		var over := off < half.x if _disc else absf(across.x) < half.x and absf(across.y) < half.y
+		if over:
+			under = maxf(under, point.z)
+			if _disc and off > _DISC_HOLE + _RING_EDGE and off < half.x - _RING_EDGE:
+				ring = maxf(ring, point.z)
+	if place.slide() != Vector3.ZERO:
+		# A card box's tray: its deck and its pocket's sides, as low as they are, are under the cartridge's way.
+		under = maxf(under, place.tray_top())
+	if _disc and place.has_seat():
+		_seat_rise = maxf(ring + half.z + _ON_RING - rest.z, 0.0)
+		rest.z += _seat_rise
+	var upward := _look.card and not place.has_seat()
+	if upward:
+		var shell := place.body()
+		_lift_to = (shell.transform * shell.get_aabb()).end.y + _LIFT_ROOM + half.y
 	else:
-		# Lying on the case's tray (the front of its body, under the lid), forward off it, then down.
-		var rest := Vector3(x, body.get_center().y, body.end.z + md.z / 2.0 + _ON_TRAY)
-		at = rest + Vector3(0.0, -_put.w, out * (body.end.z + 0.12 - rest.z))
-		front = true
-	_stand_medium(place, box, order, Transform3D(Basis.IDENTITY, at - _medium_box.get_center()), front, out <= 0.0)
+		_lift_to = maxf(under + _LIFT_ROOM + half.z, rest.z)
+	var down := (to_row.affine_inverse() * Vector3(_look.hand_x, 0.0, 0.0)).x
+	var left := minf(rest.x, down) - half.x - _WAY_SIDE
+	var right := maxf(rest.x, down) + half.x + _WAY_SIDE
+	var top := (_lift_to if upward else rest.y) + half.y + _WAY_SIDE
+	var front := -INF
+	for point in points:
+		if point.x >= left and point.x <= right and point.y <= top:
+			front = maxf(front, point.z)
+	var grow := maxf(1.0, _games_size / (global_transform.basis.get_scale().x * to_row.basis.get_scale().x))
+	var turn := Basis(_games_turn)
+	var room := 0.0
+	# A disc's rim, or a cartridge's corners.
+	for at in (24 if _disc else 4):
+		var rim := Vector2(half.x, 0.0).rotated(TAU * at / 24.0) if _disc \
+			else Vector2(half.x * (1 - 2 * (at & 1)), half.y * (1 - 2 * (at >> 1)))
+		for z: float in [-half.z, half.z]:
+			room = maxf(room, absf((turn * Vector3(rim.x, rim.y, z)).z) * grow)
+	_clear_to = front + _CLEAR_GAP + maxf(room, half.z)
 
 
-## Stands the medium at [param standing] in the frame of the box of [param place], drawn in it while [param inside],
-## else in its own view, in front of the box or behind it.
-func _stand_medium(place: BoxPlace, box: Transform3D, order: int, standing: Transform3D, front: bool,
-		inside: bool) -> void:
-	place.hold(_medium if inside else null, standing)
+## Stands the medium being put in out of the box of [param place], whose real-size frame stands at [param box] in the
+## world: lifted off its seat, clear in front of the box, then down toward the games, turning to their pose and growing
+## to their size, below the screen. While on its seat it is drawn in the box's own view, its lid and sides hiding it as
+## they would; once lifted, in a view of its own in front of the box (at [param order]).
+func _place_medium(place: BoxPlace, box: Transform3D, order: int) -> void:
+	var at := _medium_rest(place)
+	if _look.card and not place.has_seat():
+		at.y = lerpf(at.y, _lift_to, _put_medium.x)
+	else:
+		at.z = lerpf(at.z, _lift_to, _put_medium.x)
+	at.z = lerpf(at.z, maxf(at.z, _clear_to), _put_medium.y)
+	var inside := _put_medium.x <= 0.0
+	place.hold(_medium if inside else null, Transform3D(Basis.IDENTITY, at - _medium_box.get_center()))
 	if not inside and not _medium.get_parent():
 		_medium_view.holder().add_child(_medium)
 		_medium.transform = Transform3D.IDENTITY
-	_medium_view.visible = not inside and _put.w < _DROPPED
-	_medium_view.z_index = order + (1 if front else -1)
-	_medium_view.place(box * standing, 0.0)
+	_medium_view.visible = not inside and _put_medium.z < 1.0
+	# Rising out of the top of a card box, it is behind the box's front until it comes clear.
+	var rising := _look.card and not place.has_seat() and _put_medium.y <= 0.0
+	_medium_view.z_index = order + (-1 if rising else 1)
+	var held := box * Transform3D(Basis.IDENTITY, at)
+	var going := _put_medium.z
+	if going > 0.0:
+		var from := held.basis.get_rotation_quaternion()
+		var turn := Basis(from.slerp(from * _games_turn, smoothstep(0.0, _HAND_TURNED, going)))
+		var size := lerpf(held.basis.get_scale().x, _games_size, smoothstep(0.0, 1.0, going))
+		var half := _medium_box.size / 2.0
+		var high := 0.0
+		for corner in 8:
+			var at_corner := Vector3(1 - 2 * (corner & 1), 1 - 2 * (corner >> 1 & 1), 1 - 2 * (corner >> 2)) * half
+			high = maxf(high, absf((turn * at_corner).y))
+		var layout := ScreenLayout.at(get_viewport())
+		var screen := get_viewport().get_visible_rect().size
+		var past := layout.on_stage(Vector2(0.0, CarouselLayout.FRAME.y + _HAND_OUT)).y \
+			- layout.on_stage(Vector2(0.0, CarouselLayout.FRAME.y)).y
+		var line := Vector2(screen.x / 2.0, screen.y + past)
+		var gone := camera.project_position(line, camera.global_position.z - held.origin.z).y - high * size * 1.05
+		var games_x := (global_transform * Vector3(_look.hand_x, 0.0, 0.0)).x
+		held = Transform3D(turn.scaled(Vector3.ONE * size), Vector3(
+			lerpf(held.origin.x, games_x, smoothstep(0.0, _HAND_ACROSS, going)), lerpf(held.origin.y, gone, going),
+			held.origin.z))
+	_medium_view.place(held * Transform3D(Basis.IDENTITY, -_medium_box.get_center()), 0.0)
 
 
 ## Where the middle box stands brought close, turned as [param turn] and as it is looked over: its middle in the

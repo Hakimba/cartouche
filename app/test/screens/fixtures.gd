@@ -724,9 +724,9 @@ class NewDevice extends CarouselFixtures.Scripted:
 			answer["art"] = {"game_id": game.id, "path": ProjectSettings.globalize_path(picture_path)}
 		return AndroidServices.ArtAnswer.new(_told(answer, true))
 
-	func check_launch(_game: AndroidServices.Game, _disc: int) -> AndroidServices.Result:
+	func check_launch(_game: AndroidServices.Game, _disc: int) -> AndroidServices.LaunchCheck:
 		launches += 1
-		return AndroidServices.Result.new({"ok": false, "code": AndroidServices.Result.UNAVAILABLE})
+		return AndroidServices.LaunchCheck.new({"ok": false, "code": AndroidServices.Result.UNAVAILABLE})
 
 	## Puts [member consoles] in [param platform_ids]' order, as the library sends them from then on.
 	func order_consoles(platform_ids: PackedStringArray) -> AndroidServices.Result:

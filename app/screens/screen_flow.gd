@@ -6,10 +6,10 @@ extends Control
 ## permission when Android does not allow it yet; while no console has games, "No console" and the
 ## form adding one and its arrival on the carousel, or the way up to the server's consoles. Later, the settings (Y):
 ## the button style, the edges' smoothing,
-## the backdrop and its veil, the region labels' images prefer and the RomM server paired; the form adding one more console (the "+" above
-## the consoles), or one of the server's consoles (A on it, above the ring); the same form editing the console the ring
-## shows (X), which it saves or removes; the RomM server's page, from a chip while no server is paired. One screen shows
-## at a time, with the focus on it. Closes once the carousel can be used.
+## the backdrop and its veil, the region labels' images prefer and the RomM server paired; the form
+## adding one more console (the "+" above the consoles), or one of the server's consoles (A on it, above the ring); the
+## same form editing the console the ring shows (X), which it saves or removes; the RomM server's page, from a chip
+## while no server is paired. One screen shows at a time, with the focus on it. Closes once the carousel can be used.
 
 ## A console was saved or removed: [param library] is the library now.
 signal library_edited(library: AndroidServices.Library)

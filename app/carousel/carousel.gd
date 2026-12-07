@@ -299,15 +299,11 @@ func _ready() -> void:
 			or _screens.shows_settings()
 	_notice.away = _game_launch.is_inserting
 	_put_in.boxes = _boxes
-	_put_in.texts_faded.connect(func(alpha: float) -> void:
-		for text: CanvasItem in [_box_pill, _shelf_hints, _choice_hints, _games_logo, _switches]:
-			text.modulate.a = alpha)
+	_put_in.texts_faded.connect(_fade_shelf_texts)
 	add_child(_put_in)
 	_close_up.boxes = _boxes
 	_close_up.hints = _close_up_hints
-	_close_up.texts_faded.connect(func(alpha: float) -> void:
-		for text: CanvasItem in [_box_pill, _shelf_hints, _choice_hints, _games_logo, _switches]:
-			text.modulate.a = alpha)
+	_close_up.texts_faded.connect(_fade_shelf_texts)
 	add_child(_close_up)
 	_game_close_up.row = _row
 	_game_close_up.hints = _close_up_hints
@@ -1089,8 +1085,7 @@ func _ask_next_boxes() -> void:
 			continue
 		var platform_id := _shelves[posmod(_shelf + places, _shelves.size())].platform_id
 		var games: Array[AndroidServices.ServerGame] = []
-		games.assign(_server.games.filter(func(game: AndroidServices.ServerGame) -> bool:
-			return game.platform_id == platform_id))
+		games.assign(_served_games[platform_id])
 		var first: Array[AndroidServices.ServerGame] = []
 		for at in range(-_ASKED_AROUND, _ASKED_AROUND + 1):
 			var game := games[posmod(at, games.size())]
@@ -1102,12 +1097,9 @@ func _ask_next_boxes() -> void:
 
 ## How many places [param way] the next console with boxes on the server stands on the ring, 0 for none.
 func _shelf_places(way: int) -> int:
-	var served: Dictionary[String, bool] = {}
-	for game in _server.games:
-		served[game.platform_id] = true
 	for places in range(1, _shelves.size()):
 		var platform_id := _shelves[posmod(_shelf + way * places, _shelves.size())].platform_id
-		if BoxLook.has(platform_id) and platform_id in served:
+		if BoxLook.has(platform_id) and platform_id in _served_games:
 			return way * places
 	return 0
 
@@ -1219,8 +1211,9 @@ func _remember() -> void:
 		Diagnostics.trace("carousel", "selection not saved (%s): %s" % [result.code, result.detail])
 
 
-func _show_message(text: String) -> void:
-	Sounds.play(SoundEffects.Cue.ERROR)
+func _show_message(text: String, failure := true) -> void:
+	if failure:
+		Sounds.play(SoundEffects.Cue.ERROR)
 	_message.text = text
 	_message.show()
 	_art_progress.give_way(true)
@@ -1292,6 +1285,15 @@ func _on_game_launch_failed(code: StringName) -> void:
 			pass
 		_:
 			_show_message(tr("The game could not be launched."))
+
+
+## Why the launch asks for a folder, just before the system's picker opens on it.
+func _on_game_launch_asking(check: AndroidServices.LaunchCheck) -> void:
+	if check.ask == &"console":
+		_show_message(tr("Your saves go beside your games: allow this folder."), false)
+	else:
+		_show_message(tr("For your saves to follow you, choose {emulator}'s saves folder ({folder}).").format(
+			{"emulator": check.emulator, "folder": check.folder}), false)
 
 
 func _selected_gel() -> Color:
@@ -1506,6 +1508,10 @@ func _show_chip() -> void:
 	var to_boxes := _screen == Screen.GAMES and not _search.is_open() and (not _served() or not _boxed_games().is_empty())
 	_shelf_chip.visible = _shown and (_screen == Screen.CONSOLES or to_boxes)
 	_shelf_chip.consoles = _screen == Screen.CONSOLES
+	if _shelf_chip.consoles:
+		_shelf_chip.announce(_new_server.consoles(), StudioTokens.NEUTRAL)
+	else:
+		_shelf_chip.announce(_new_server.count(_row_platform), _selected_gel())
 	_show_no_games()
 	# Each search shows its ribbon and what it keeps on its own screen.
 	_search.visible = _shown and not _on_boxes()

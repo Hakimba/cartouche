@@ -188,7 +188,7 @@ func test_a_box_brought_close_and_zoomed_at_rest_draws_nothing_nor_once_back_on_
 
 
 func test_while_a_game_of_the_server_downloads_only_the_marks_and_its_title_are_drawn_again() -> void:
-	var carousel := await _on_shelf()
+	var carousel := await Fixtures.on_shelf(self, _device())
 	for frame in 180:
 		await await_idle_frame()
 	# The box in the middle, only on the server or failed: asked for, the mark before its title and its line change.

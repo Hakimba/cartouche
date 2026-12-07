@@ -416,7 +416,7 @@ class Scripted extends AndroidServices:
 	## The requests a fake answers; the settings' saves are one each, named by [method save_of].
 	enum Request {
 		CURTAIN, CURRENT_LIBRARY, PICK_FOLDER, PREVIEW, SET_UP, SCAN, REMOVE, ORDER_CONSOLES, RENAME_GAME, REFRESH_PLATFORM,
-		ENTER_CONSOLE, LEAVE_GAME, CHOOSE_LABEL, PICK_LABEL_PICTURE, KEEP_OWN_LABEL, CHECK_LAUNCH,
+		ENTER_CONSOLE, LEAVE_GAME, CHOOSE_LABEL, PICK_LABEL_PICTURE, KEEP_OWN_LABEL, CHECK_LAUNCH, PICK_SAVE_FOLDER,
 		START_LAUNCH, SAVE_BUTTON_STYLE, SAVE_EDGE_SMOOTHING, SAVE_BACKDROP, SAVE_PREFERRED_REGION, SAVE_LANGUAGE, SAVE_SOUND_LEVEL,
 		SAVE_GAMES_FLOAT, SAVE_PIXEL_VEIL, SAVE_GAMES_IN_LINE, SAVE_NOTIFICATIONS, SAVE_AFTER_DOWNLOAD, LABEL_VARIANTS,
 	}
@@ -472,13 +472,23 @@ class FakeAndroid extends Scripted:
 	## Called as the game starts, before the answer; as it is checked, with the game.
 	var on_start := func() -> void: pass
 	var on_check := func(_game: AndroidServices.Game) -> void: pass
+	## The folder a check that passes asks the player for, as the plugin sends it: none by default.
+	var ask := {}
 	var checks := 0
+	var picks := 0
 	var starts := 0
 
-	func check_launch(game: AndroidServices.Game, _disc: int) -> AndroidServices.Result:
+	func check_launch(game: AndroidServices.Game, _disc: int) -> AndroidServices.LaunchCheck:
 		checks += 1
 		on_check.call(game)
-		return AndroidServices.Result.new(await _answer(Request.CHECK_LAUNCH))
+		var answer := await _answer(Request.CHECK_LAUNCH)
+		if answer["ok"]:
+			answer.merge(ask)
+		return AndroidServices.LaunchCheck.new(answer)
+
+	func pick_save_folder(_check: AndroidServices.LaunchCheck) -> AndroidServices.Result:
+		picks += 1
+		return AndroidServices.Result.new(await _answer(Request.PICK_SAVE_FOLDER))
 
 	func launch_game(_game: AndroidServices.Game, _disc: int) -> AndroidServices.Result:
 		starts += 1

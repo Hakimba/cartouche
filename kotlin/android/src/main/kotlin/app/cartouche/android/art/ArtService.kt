@@ -21,6 +21,7 @@ import app.cartouche.android.trace
 import app.cartouche.core.art.ArtSources
 import app.cartouche.core.art.ArtVariant
 import app.cartouche.core.art.ArtVersion
+import app.cartouche.core.art.BoxCandidates
 import app.cartouche.core.art.BoxFace
 import app.cartouche.core.art.Candidate
 import app.cartouche.core.art.Scraping
@@ -173,12 +174,28 @@ internal class ArtService(
      * Prints the boxes of server [games], each with the name of its file on the server, from the sources a local file of
      * that name would get its label from; [SERVER_ART_SIGNAL] tells each game whose faces were found.
      */
-    fun printBoxes(games: List<Pair<ServerGame, String>>): Job = threads.scope.launch(threads.planning) {
+    fun printBoxes(games: List<Pair<ServerGame, String>>): Job = printing(games) { found, version ->
+        found.forEach { (game, box) -> boxes.print(game, box, version) }
+    }
+
+    /**
+     * Prints the boxes of a console's server [games] as [printBoxes] does, but in the background and keeping them for its
+     * shelf: the console added, its shelf opens on boxes already printed. Only the games its shelf asks for meanwhile
+     * are told.
+     */
+    fun printBoxesAhead(games: List<Pair<ServerGame, String>>): Job = printing(games, boxes::ahead)
+
+    /** [games]' boxes, each from the sources a local file of its name would get its label from, given to [print] by console. */
+    private fun printing(
+        games: List<Pair<ServerGame, String>>,
+        print: (List<Pair<ServerGame, BoxCandidates>>, Option<ArtVersion>) -> Unit,
+    ): Job = threads.scope.launch(threads.planning) {
         val preferred = preferredRegion()
         val reference = reference()
-        games.forEach { (game, stem) ->
-            val sources = reference.sources(game.platform, preferred)
-            boxes.print(game, sources.boxOf(stem, reference.titles(game.platform)), sources.version)
+        games.groupBy { it.first.platform }.forEach { (platform, ofPlatform) ->
+            val sources = reference.sources(platform, preferred)
+            val titles = reference.titles(platform)
+            print(ofPlatform.map { (game, stem) -> game to sources.boxOf(stem, titles) }, sources.version)
         }
     }
 

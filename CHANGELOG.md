@@ -5,40 +5,55 @@ follows [Keep a Changelog](https://keepachangelog.com).
 
 ## [Unreleased]
 
+
+## [0.6.0] - 2026-12-07
+
+**RomM arrives in Cartouche, and six more consoles are ready to play: PSP, DS Lite, Switch, Dreamcast, Mega Drive and
+Master System.** Your server's games stand on a shelf of real boxes, download in a press, and your saves follow you.
+
 ### Added
 
-- Press R3 on a game to bring it close and read its label: hold L1 or R1 (or pinch) to zoom, move over it with the
-  left stick, flick the right stick to see its back, B to put it back.
-- Your RomM server in Cartouche. Pair it from the settings with its address and a code (or the QR code): its consoles
-  show above yours, to add in one press, and each console's games still on the server stand as real boxes on a shelf
-  above its games (R1 + up). Download a game, three at a time, then put it in your games: the box opens as the real
-  one and its disc or cartridge drops into the row. Turn a box with the right stick, bring it close with R3 to read
-  it, choose several with X, filter the shelf. A failed download says why.
-- L2 and R2 go straight from one console's games to the next one's, without going back to the consoles: on
-  the games screen and on the shelf of your RomM server's games. They stand on each side of the console's logo, each
-  with the logo of the console it leads to, and the new console's games glide in with their pictures already there.
-- A console with no games yet says so on its games screen, and shows the way to your RomM server's games for it when
-  the server has some.
-- Six more consoles are ready to play: PSP, DS Lite, Switch, Dreamcast, Mega Drive (both models) and Master System.
-  Each takes its own game: a UMD behind the PSP's door, a game card in the DS's and the Switch's slot, a GD-ROM
-  under the Dreamcast's lid, a cartridge through the Sega consoles' flaps. The PS Vita stays coming soon.
+- Your RomM server (5.0 or later) in Cartouche. Pair it from the settings with its address and a code or a QR code;
+  X on that page tests the address first. Its consoles show above yours, to add in one press.
+- Each console's games still on your server stand as real boxes on a shelf above its games (R1 + up). Download a
+  game, three at a time, then put it in your games: the box comes in front of you, opens as the real one, and its
+  disc or cartridge goes down into your games. Turn a box with the right stick, bring it close with R3, choose
+  several with X, filter the shelf. A failed download says why. A game kept as several discs or as a cue sheet with
+  its tracks downloads whole.
+- The boxes are printed sharp from LaunchBox's scans of your game's own region, and a console added from your server
+  has its boxes printed in the background, ready when you open its shelf.
+- Games and consoles new on your server are marked as your new games are, and opening the shelf reads the server
+  again: what you add to RomM shows without leaving Cartouche.
+- Your saves follow you through your RomM server (RomM 5.4 or later): choosing a game takes its newest save from the
+  server, coming back to Cartouche sends the one you made, so you carry on where you stopped on another device or in
+  RomM's own player. Works with RetroArch, the EX+ emulators, melonDS, My Boy! and My OldBoy!. A save replaced on
+  this device is copied aside first; when it changed on both sides, this device's is played and sent, and the
+  other stays in the game's history on RomM.
+- The EX+ emulators and melonDS now write their saves beside your games: the first time you launch one of a
+  console's games with them, Cartouche asks you to allow that console's folder, once.
+- RomM marks the games you play from Cartouche as last played, as its own player does.
+- Six more consoles are ready to play: PSP, DS Lite, Switch, Dreamcast, Mega Drive (both models) and Master System,
+  each with its own game: a UMD behind the PSP's door, a game card in the DS's and the Switch's slot, a GD-ROM under
+  the Dreamcast's lid, a cartridge through the Sega consoles' flaps. The PS Vita stays coming soon.
+- Press R3 on a game to bring it close and read its label: L1 or R1 (or pinch) to zoom, the left stick to move over
+  it, a flick of the right stick to see its back, B to put it back.
+- L2 and R2 go straight from one console's games to the next one's, on the games screen and on your server's shelf,
+  each shown with the logo of the console it leads to.
+- A console with no games yet says so, and shows the way to your server's games for it when there are some.
 
 ### Changed
 
-- The Nintendo 64 cartridge is a model true to the real Game Pak, made by Devin Sidell. Cartridges sit a little lower on
-  the shelf, and Game Boy and Game Boy Color cartridges are smaller, beside their neighbours too.
-- Choosing a game's label image: "My own image" now stands first, apart on the left, always in sight. When a game has
-  more images than the screen holds, the row says so: the card cut by the edge pales under an arrow you can tap, and
-  the title counts where you are ("3 / 12").
+- The Nintendo 64 cartridge is a model true to the real Game Pak, made by Devin Sidell. Cartridges sit a little lower,
+  and Game Boy and Game Boy Color cartridges are smaller.
+- Choosing a game's label image: "My own image" stands first, always in sight, and a row longer than the screen says
+  so with an arrow and a count ("3 / 12").
 
 ### Fixed
 
-- A disc now shows the label of its own region: a European game no longer gets another country's disc that a source
-  filed as European.
-- With a country as your preferred region, a game of its zone shows that country's label when it exists: a European
-  game with France preferred gets its French label rather than the English one.
-- Labels Cartouche picked for you are checked once after the update; a region you chose or your own picture stays
-  as it is.
+- A disc shows the label of its own region: a European game no longer gets another country's disc filed as European.
+- With a country as your preferred region, a game of its zone shows that country's label when it exists. Labels
+  Cartouche picked for you are checked once after the update; a region you chose or your own picture stays.
+
 
 ## [0.5.1] - 2026-11-20
 
@@ -224,6 +239,7 @@ the emulators you already have. NES, Super Nintendo, Nintendo 64, GameCube, Wii,
 Game Boy Advance, PlayStation, PlayStation 2, Xbox and Xbox 360; labels from ScreenScraper and LaunchBox; filters,
 a wheel to order your consoles, renaming; controller and touch; English and French.
 
+[0.6.0]: ../../compare/v0.5.1...v0.6.0
 [0.5.1]: ../../compare/v0.5.0...v0.5.1
 [0.5.0]: ../../compare/v0.4.1...v0.5.0
 [0.4.1]: ../../compare/v0.4.0...v0.4.1

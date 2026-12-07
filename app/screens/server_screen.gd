@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name ServerScreen
 extends Page
-## The player's RomM server, from the settings or from a chip while none is paired: its address typed once on the pad
-## keyboard, then the code to approve in the server's web page while the plugin polls, beside a code to scan that opens
-## that page with the code filled in; a code that expires is replaced by itself. Then the server paired and how many
-## games it holds, with a button to disconnect it; from a chip ([constant ON_THE_WAY]), it says so a moment and answers
-## true, the carousel going on where it was heading. B goes back; leaving while the code waits stops its polls. Opened
-## from the settings, it answers nothing.
+## The player's RomM server, from the settings or from a chip while none is paired: its address typed on the pad
+## keyboard, the server paired written already with where it stands, R3 disconnecting it, and X testing the address
+## typed before it is sent; then the code to approve in the server's web page while the plugin polls, beside a code to
+## scan that opens that page with the code filled in; a code that expires is replaced by itself. Once paired, it answers at once: true
+## from a chip ([constant ON_THE_WAY]), the carousel going on where it was heading, nothing from the settings. B goes
+## back; leaving while the code waits stops its polls.
 
-enum Step { TYPING, WAITING, PAIRED, ENDED }
+enum Step { TYPING, WAITING, ENDED }
 
 ## Opened from a chip: once paired, the page answers true and the carousel goes on.
 const ON_THE_WAY := &"on_the_way"
@@ -19,22 +19,21 @@ const _REFUSALS: Dictionary[StringName, Array] = {
 		"Check the address and your connection, and Tailscale if you use it."],
 	AndroidServices.Result.NOT_A_SERVER: ["This address is not a RomM server's.", "Check the address."],
 	AndroidServices.Result.SERVER_HTTPS: ["This server answers in https: type its address without http://.", ""],
+	AndroidServices.Result.SERVER_TOO_OLD: ["This RomM server is too old for Cartouche.",
+		"Update it to version 5.0 or later."],
 }
 const _ADDRESS := "The address of your RomM server, such as 192.168.1.20:8080"
-## How long "Connected" shows before the carousel goes on, opened from a chip.
-const _CONNECTED_S := 1.4
 
 var android: AndroidServices = Android
 var _step := Step.TYPING
-var _link := AndroidServices.ServerLink.new()
 ## The plugin's answer to the address typed last.
 var _answer := AndroidServices.ServerLink.new()
 ## Whether the pairing of the address typed is starting: B still goes back, its polls never starting.
 var _starting := false
-## Whether it was opened from a chip ([constant ON_THE_WAY]), and how many times it was opened: a wait of an earlier
-## opening answers nothing.
+## Whether it was opened from a chip ([constant ON_THE_WAY]).
 var _on_the_way := false
-var _openings := 0
+## What the player's test of the address typed found last.
+var _tested := AndroidServices.ServerTest.new()
 ## Whether the code shown replaces one that expired.
 var _renewed := false
 
@@ -45,9 +44,10 @@ var _renewed := false
 @onready var _naming: NameEditor = %Naming
 @onready var _action: Button = %Action
 @onready var _hints: Control = %Hints
-## What Y, Start, L1 and R1 do on the keyboard.
+@onready var _disconnect_hint: Control = %Disconnect
+## What X, Y, R3, Start, L1 and R1 do on the keyboard.
 @onready var _naming_presses: Dictionary[StringName, Callable] = {
-	&"open_settings": _naming.erase, &"form_submit": _submit,
+	&"open_properties": _test, &"open_settings": _naming.erase, &"box_close_up": _disconnect, &"form_submit": _submit,
 	&"previous_letter": _naming.move_caret.bind(-1), &"next_letter": _naming.move_caret.bind(1)}
 
 
@@ -97,20 +97,17 @@ static func paired(link: AndroidServices.ServerLink) -> bool:
 
 func _open(request: Variant) -> void:
 	_on_the_way = request == ON_THE_WAY
-	_openings += 1
+	_step = Step.TYPING
 	_renewed = false
 	_show(android.server_link())
 
 
-## Shows [param link]: the address to type when no server is paired or a pairing is not under way, the code while it
-## waits, the server once paired, or how the pairing ended.
+## Shows [param link]: the code while it waits, how the pairing ended, or else the address to type, under where the
+## server paired stands. A pairing approved answers at once.
 func _show(link: AndroidServices.ServerLink) -> void:
-	_link = link
 	match link.state:
 		&"waiting":
 			_step = Step.WAITING
-		&"paired", &"unreachable", &"refused":
-			_step = Step.PAIRED
 		&"expired":
 			if _step == Step.WAITING:
 				_renew()
@@ -118,8 +115,14 @@ func _show(link: AndroidServices.ServerLink) -> void:
 			_step = Step.ENDED
 		&"denied":
 			_step = Step.ENDED
+		&"paired", &"unreachable", &"refused":
+			if _step == Step.WAITING:
+				done.emit(true if _on_the_way else null)
+				return
+			_type_address(_told(link))
+			return
 		_:
-			_type_address(_ADDRESS)
+			_type_address(tr(_ADDRESS))
 			return
 	_naming.hide()
 	_hints.show()
@@ -128,15 +131,12 @@ func _show(link: AndroidServices.ServerLink) -> void:
 	_code.text = link.user_code
 	_qr.text = link.approve if waiting else ""
 	_note.text = _told(link)
-	_action.text = "Retry" if _step == Step.ENDED else "Pair again" if link.state == &"refused" else "Disconnect"
 	# The code waits for the web page alone: only B, to go back.
 	_action.visible = not waiting
 	if waiting:
 		_code.grab_focus()
 	else:
 		_action.grab_focus()
-	if _on_the_way and link.state == &"paired":
-		_go_on(_openings)
 
 
 ## A code expired: a new one for the same address, by itself.
@@ -145,13 +145,6 @@ func _renew() -> void:
 	await busy_while(func() -> void: _answer = await android.pair_server(_naming.typed()))
 	if is_visible_in_tree():
 		_show(_answer if _answer.ok else android.server_link())
-
-
-## Paired from a chip: "Connected" a moment, then on.
-func _go_on(opening: int) -> void:
-	await get_tree().create_timer(_CONNECTED_S).timeout
-	if opening == _openings and is_visible_in_tree() and phase == Phase.LIVE:
-		done.emit(true)
 
 
 ## What the page says of [param link].
@@ -169,17 +162,28 @@ func _told(link: AndroidServices.ServerLink) -> String:
 	return told + ("\n" + tr("Unencrypted connection") if link.plain and link.state == &"waiting" else "")
 
 
-## The keyboard, under [param note] and what to do then ([param advice]), the address typed last kept.
-func _type_address(note: String, advice := "") -> void:
+## The keyboard, under [param note], the address typed last kept.
+func _type_address(note: String) -> void:
 	_step = Step.TYPING
 	_renewed = false
-	_note.text = tr(note) + ("\n" + tr(advice) if advice else "")
+	_note.text = note
 	_code_row.hide()
 	_action.hide()
 	_hints.hide()
+	_disconnect_hint.visible = paired(android.server_link())
 	_naming.show()
-	_naming.open(_naming.typed(), "")
+	# The address tried last, kept by the plugin across starts: pairing again types nothing.
+	_naming.open(_naming.typed() if _naming.typed() else android.server_link().server, "")
 	_naming.focus_keys()
+
+
+## Why the plugin's [param refused] address could not be paired, and what to do then.
+func _refused(refused: AndroidServices.Result) -> String:
+	Diagnostics.trace("server", "not paired (%s): %s" % [refused.code, refused.detail])
+	var why: Array = _REFUSALS.get(refused.code, _REFUSALS[AndroidServices.Result.SERVER_UNREACHABLE])
+	var note: String = why[0]
+	var advice: String = why[1]
+	return tr(note) + ("\n" + tr(advice) if advice else "")
 
 
 ## The address typed is tried: its code shows, or why it could not be paired, the keyboard staying.
@@ -195,21 +199,41 @@ func _submit() -> void:
 	if _answer.ok:
 		_show(_answer)
 	else:
-		Diagnostics.trace("server", "not paired (%s): %s" % [_answer.code, _answer.detail])
-		var why: Array = _REFUSALS.get(_answer.code, _REFUSALS[AndroidServices.Result.SERVER_UNREACHABLE])
-		var note: String = why[0]
-		var advice: String = why[1]
-		_type_address(note, advice)
+		_type_address(_refused(_answer))
+
+
+## The address typed asked before it is sent, as the player checks it: whether a RomM answers there and its version,
+## whether the server paired, when it is that one, still accepts the device, or why it could not be paired.
+func _test() -> void:
+	if holds_presses() or _step != Step.TYPING:
+		return
+	Sounds.play(SoundEffects.Cue.SELECT)
+	var typed := _naming.typed()
+	await busy_while(func() -> void: _tested = await android.test_server(typed))
+	if not is_visible_in_tree() or _step != Step.TYPING:
+		return
+	if not _tested.ok:
+		_note.text = _refused(_tested)
+		return
+	var found := {"server": _tested.server, "version": _tested.version}
+	Diagnostics.trace("server", "tested %s: %s %s" % [_tested.server, _tested.state, _tested.version])
+	_note.text = {
+		&"answered": tr("{server} answers: RomM {version}.").format(found),
+		&"accepted": tr("{server} answers: RomM {version}, and it accepts this device.").format(found),
+	}.get(_tested.state, tr("{server} no longer accepts Cartouche: pair it again.").format(found))
+
+
+## R3, while a server is paired: it is forgotten at once, the address left blank.
+func _disconnect() -> void:
+	if holds_presses() or not _disconnect_hint.visible:
+		return
+	Sounds.play(SoundEffects.Cue.SELECT)
+	Diagnostics.trace("server", "disconnected: %s" % android.forget_server().state)
+	_type_address(tr("Not connected"))
+	_naming.open("", "")
 
 
 func _on_action_pressed() -> void:
 	Sounds.play(SoundEffects.Cue.SELECT)
-	match _step:
-		Step.ENDED:
-			android.stop_pairing()
-			_type_address(_ADDRESS)
-		Step.PAIRED:
-			if _link.state == &"refused":
-				_type_address(_ADDRESS)
-			else:
-				_show(android.forget_server())
+	android.stop_pairing()
+	_type_address(tr(_ADDRESS))

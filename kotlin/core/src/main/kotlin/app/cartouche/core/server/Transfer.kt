@@ -32,6 +32,9 @@ public value class Md5 private constructor(public val hex: String) {
         private val SYNTAX = Regex("[0-9a-f]{32}")
 
         public fun parse(text: String): Option<Md5> = Some(text.lowercase()).filter(SYNTAX::matches).map(::Md5)
+
+        /** The MD5 whose 16 bytes a digest gave. */
+        public fun of(digest: ByteArray): Md5 = Md5(digest.joinToString("") { "%02x".format(it) })
     }
 }
 

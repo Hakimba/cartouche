@@ -69,6 +69,8 @@ var _ticking := false
 var _put_in: Dictionary[String, Array] = {}
 ## Where the device stands with the made-up server, as the plugin sends it ([method pairServer]).
 var _link := {"state": "none"}
+## The address paired or tried last.
+var _last_address := ""
 
 
 ## A copy of part [param key] of the desktop demo, or none without the file. Exports ship it: on a device, the debug
@@ -378,7 +380,8 @@ func askConsole(platform_id: String) -> String:
 
 
 func serverLink() -> String:
-	return JSON.stringify(_link)
+	# The address tried last stays, to pair again without typing it.
+	return JSON.stringify(_link if _link.get("state") != "none" else {"state": "none", "server": _last_address})
 
 
 ## Pairs with a made-up server at the address typed, whatever it is: its code shows, then [constant _APPROVED_S] later
@@ -388,10 +391,30 @@ func pairServer(_id: int, address: String) -> String:
 	if typed.is_empty():
 		return JSON.stringify({"ok": false, "code": "bad_address", "detail": "blank"})
 	var server := typed.trim_suffix("/") if "://" in typed else "http://" + typed.trim_suffix("/")
+	_last_address = server
+	# An address naming a "legacy" server plays a RomM older than 5.0.
+	if "legacy" in server:
+		return JSON.stringify({"ok": false, "code": "server_too_old", "detail": "RomM before 5.0"})
 	_link = {"state": "waiting", "server": server, "plain": server.begins_with("http:"), "user_code": "DEMO1234",
 		"page": server + "/pair/device", "approve": server + "/pair/device?user_code=DEMO1234"}
 	_approve.call_deferred(server)
 	return JSON.stringify({"ok": true}.merged(_link))
+
+
+## The address typed answers as a RomM 5.4.1, the one paired accepting the device; nothing answers at an address naming
+## an "offline" server, and one naming a "legacy" server is older than 5.0.
+func testServer(_id: int, address: String) -> String:
+	var typed := address.strip_edges().to_lower()
+	if typed.is_empty():
+		return JSON.stringify({"ok": false, "code": "bad_address", "detail": "blank"})
+	var server := typed.trim_suffix("/") if "://" in typed else "http://" + typed.trim_suffix("/")
+	if "offline" in server:
+		return JSON.stringify({"ok": false, "code": "server_unreachable", "detail": "made up"})
+	if "legacy" in server:
+		return JSON.stringify({"ok": false, "code": "server_too_old", "detail": "RomM before 5.0"})
+	var paired: bool = _link.get("server") == server and _link.get("state") in ["paired", "unreachable", "refused"]
+	var state := ("refused" if _link["state"] == "refused" else "accepted") if paired else "answered"
+	return JSON.stringify({"ok": true, "state": state, "server": server, "version": "5.4.1"})
 
 
 func stopPairing() -> void:
@@ -401,6 +424,7 @@ func stopPairing() -> void:
 
 func forgetServer() -> String:
 	_link = {"state": "none"}
+	server_link_changed.emit(serverLink())
 	return serverLink()
 
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.cartouche.android.launch
 
+import android.app.Activity
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import app.cartouche.android.storage.AUTHORITY
@@ -27,6 +29,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -44,7 +47,13 @@ class LauncherTest {
 
     private val context = RuntimeEnvironment.getApplication()
     private val stopped = mutableListOf<PackageName>()
-    private val launcher = Launcher(context, Folders(context)) { stopped += it }
+    private val granted = mutableListOf<Triple<String, String, Int>>()
+    private var grantRefused = false
+    private val launcher =
+        Launcher(context, Folders(context), { stopped += it }) { name, uri, flags ->
+            if (grantRefused) throw SecurityException("no write access")
+            granted += Triple(name, uri.toString(), flags)
+        }
     private val game = GameFile(FileName("g.chd"), uri("content://$AUTHORITY/tree/root/document/root%2Fg.chd"), None)
     private val armsx2 = PackageName.parse("com.armsx2").shouldBeSome()
 
@@ -152,4 +161,48 @@ class LauncherTest {
                 prepared.swap().getOrNone() shouldBe Some(LaunchFailure.GameMissing(game.uri)).filter { file != GameFileState.PRESENT }
             }
         }
+
+    @Test
+    fun `INV-01 an emulator keeping its saves beside its games may write in that game's console folder only, never for good`() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val games =
+            mapOf(
+                "content://$AUTHORITY/tree/primary%3AGBA/document/primary%3AGBA%2Fg.gba" to "content://$AUTHORITY/tree/primary%3AGBA",
+                "content://$AUTHORITY/tree/primary%3AGBA/document/primary%3AGBA%2FRPG%2Fh.gba" to "content://$AUTHORITY/tree/primary%3AGBA",
+                "content://$AUTHORITY/tree/1234-5678%3ASNES/document/1234-5678%3ASNES%2Fs.sfc" to
+                    "content://$AUTHORITY/tree/1234-5678%3ASNES",
+            )
+        games.forEach { (document, tree) ->
+            granted.clear()
+            val intent = Intent(Intent.ACTION_VIEW).setPackage(armsx2.value)
+            launcher.startGame(activity, intent, Some(SavesBeside(armsx2, uri(document)))).shouldBeRight()
+            granted shouldBe listOf(Triple(armsx2.value, tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or WRITE_TREE))
+            shadowOf(activity).nextStartedActivity.shouldNotBeNull()
+        }
+    }
+
+    @Test
+    fun `INV-01 a launch grants nothing beyond its intent to an emulator not keeping its saves beside its games`() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        launcher.startGame(activity, Intent(Intent.ACTION_VIEW).setPackage(armsx2.value), None).shouldBeRight()
+        granted.shouldBeEmpty()
+        shadowOf(activity).nextStartedActivity.shouldNotBeNull()
+    }
+
+    @Test
+    fun `a game starts even when Cartouche can no longer let its emulator write its saves`() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        grantRefused = true
+        launcher
+            .startGame(
+                activity,
+                Intent(Intent.ACTION_VIEW).setPackage(armsx2.value),
+                Some(SavesBeside(armsx2, game.uri)),
+            ).shouldBeRight()
+        shadowOf(activity).nextStartedActivity.shouldNotBeNull()
+    }
+
+    private companion object {
+        const val WRITE_TREE = Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+    }
 }

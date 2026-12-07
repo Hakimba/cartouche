@@ -37,8 +37,8 @@ var _keys: Array[SatinPanel.Backing] = [SatinPanel.Backing.new(self, StudioToken
 	SatinPanel.Backing.new(self, StudioTokens.Look.KEY)]
 var _plus := StudioText.of(StudioTokens.Role.PILL, "+")
 var _label := StudioText.of(StudioTokens.Role.HINT, "")
-## The finger put down on it, -1 for none.
-var _finger := -1
+var _badge := RailBadge.new()
+var _finger := FingerPress.new()
 var _hop: Tween
 
 
@@ -87,6 +87,15 @@ func _gui_input(event: InputEvent) -> void:
 	FingerPress.press(self, presses)
 
 
+## Tells [param count] new things up there after its words, in a badge of [param colour]: the console's games new on
+## the server, or the server's new consoles. It pops in on screen; none for 0.
+func announce(count: int, colour: Color) -> void:
+	var had := _badge.count()
+	_badge.show_count(count, colour, Vector2.ZERO, count > 0 and is_visible_in_tree())
+	if count != had:
+		_name()
+
+
 ## Hops up twice and settles back, to be seen: a line elsewhere points to it.
 func bob() -> void:
 	var rest := StudioTokens.CLOCK.position.y
@@ -96,14 +105,14 @@ func bob() -> void:
 		_hop.tween_property(self, ^"position:y", rest, _BOB_S).set_ease(Tween.EASE_IN)
 
 
-## Its words in the language shown, and its width with them.
+## Its words in the language shown, and its width with them and its badge.
 func _name() -> void:
 	_label = StudioText.of(StudioTokens.Role.HINT, tr("RomM consoles") if consoles else tr("RomM games"))
 	var ring := StudioTokens.PILL_GAP + _RING if percent >= 0 else 0.0
 	# Its least size too: a container holding it gives it that room, and a shorter name narrows it.
-	custom_minimum_size = Vector2(keys + _plus.width + 2.0 * StudioTokens.PILL_GAP + StudioTokens.HINT_GAP + _label.width
-		+ ring + _PADDING + _RIGHT, StudioTokens.CLOCK.size.y)
+	custom_minimum_size = Vector2(_badge_end() - StudioTokens.PILL_GAP + ring + _RIGHT, StudioTokens.CLOCK.size.y)
 	size = custom_minimum_size
+	_badge.position = Vector2(_words_x() + _label.width + StudioTokens.PILL_GAP, (size.y - _badge.size.y) / 2.0)
 	queue_redraw()
 
 

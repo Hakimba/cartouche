@@ -28,11 +28,13 @@ import app.cartouche.core.library.DemoLibrary
 import app.cartouche.core.library.ListedFile
 import app.cartouche.core.longOrNone
 import app.cartouche.core.platforms.PlatformId
+import app.cartouche.core.saves.SaveTable
 import app.cartouche.core.search.Order
 import app.cartouche.core.search.Query
 import app.cartouche.core.server.Downloads
 import app.cartouche.core.server.OnDevice
 import app.cartouche.core.server.Percent
+import app.cartouche.core.server.Romm
 import app.cartouche.core.server.ServerArrivals
 import app.cartouche.core.server.ServerCatalogue
 import app.cartouche.core.server.ServerConsoles
@@ -56,6 +58,7 @@ import arrow.core.getOrElse
 import arrow.core.getOrNone
 import arrow.core.raise.either
 import arrow.core.raise.ensure
+import arrow.core.toOption
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -92,6 +95,8 @@ internal class ServerBridge(
      * name, and by what it holds once the facts read from the whole file are given.
      */
     private val labelAhead: (ServerGame, ListedFile, Option<FileFacts>) -> Unit,
+    /** Where each emulator keeps its saves, as the catalog loaded says. */
+    private val saveTable: () -> SaveTable,
     /** Sends a signal to Godot on its render thread, its text made there. */
     private val emit: (String, () -> String) -> Unit,
 ) {
@@ -144,6 +149,39 @@ internal class ServerBridge(
     }
 
     private val transfersFile by lazy { File(context.filesDir, "remote/transfers.json") }
+
+    /** The player's saves around their games, synced with the paired server when it allows them. */
+    val saves by lazy {
+        val documents = DocumentsGameFolder(context)
+        SaveDesk(
+            context.filesDir,
+            scope,
+            saveTable,
+            SaveSync(
+                context.filesDir,
+                saveTable,
+                documents,
+                http,
+                http,
+                { paired().filter { it.grants.saves } },
+                System::currentTimeMillis,
+            ),
+            documents,
+            folders,
+            { platform, file, size -> session.catalogue().keyOf(consoles(), platform, file, size, landed()) },
+            folderOf,
+            { played ->
+                paired().fold({ Either.Left(ServerFailure.Unpaired) }) { server ->
+                    http
+                        .send(server.address, Romm.playSessions(server.device, played), Some(server.token))
+                        .flatMap { reply ->
+                            val taken = reply.status in 200..299
+                            either { ensure(taken) { ServerFailure.Refused(reply.status) } }
+                        }
+                }
+            },
+        )
+    }
 
     /**
      * The downloads from the player's server, made at the first one asked, or as the app comes to the screen with some
@@ -215,9 +253,19 @@ internal class ServerBridge(
 
     fun stopPairing(): Unit = session.stopPairing()
 
+    /** The player's "Test" of [address], before pairing it ([ServerSession.test]); it fails as a pairing would. */
+    suspend fun test(address: String): Either<Failed, Sent.ServerTest> = session.test(address).mapLeft(::failedPairing).map { tested ->
+        val state = tested.accepts.fold({ Sent.TestState.ANSWERED }) { if (it) Sent.TestState.ACCEPTED else Sent.TestState.REFUSED }
+        Sent.ServerTest(state, "${tested.address}", tested.version)
+    }
+
+    /** The server paired, if any. */
+    private fun paired(): Option<PairedServer> = (session.link() as? Link.Paired).toOption().map { it.server }
+
     /** No server any more: its token, its games and the downloads from it are dropped. */
     fun forget(): Sent.ServerLink {
         session.forget()
+        saves.forget()
         serving { serve(None) }
         return link()
     }
@@ -383,7 +431,15 @@ internal class ServerBridge(
     }
 
     private fun sentLink(link: Link): Sent.ServerLink =
-        link.sent(if (link is Link.Paired) session.catalogue().shelf(consoles()).games.size else 0)
+        link.sent(if (link is Link.Paired) session.catalogue().shelf(consoles()).games.size else 0, session.lastAddress())
+
+    /** Every game of [platform] the paired server holds, in its shelf's order, each with the name of its file on the server. */
+    fun named(platform: PlatformId): List<Pair<ServerGame, String>> {
+        if (demo().isSome() || paired().isNone()) return emptyList()
+        val games = session.catalogue().shelf(consoles()).of(platform)
+        val stems = session.catalogue().stems(consoles(), games.mapTo(HashSet()) { it.key })
+        return games.flatMap { game -> stems.getOrNone(game.key).map { game to it }.toList() }
+    }
 
     /** The games [ids] of [platform] on the shelf, each with the name of its file on the server; none of a demo library's. */
     fun named(platform: PlatformId, ids: Array<String>): List<Pair<ServerGame, String>> {
@@ -436,6 +492,7 @@ internal class ServerBridge(
                 "${failure.failure}",
             )
         PairingFailure.SettingUp -> Failed(Code.NOT_A_SERVER, "RomM has no user yet")
+        PairingFailure.TooOld -> Failed(Code.SERVER_TOO_OLD, "RomM before 5.0")
     }
 
     private companion object {

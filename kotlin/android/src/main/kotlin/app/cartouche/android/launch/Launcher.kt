@@ -20,6 +20,7 @@ import app.cartouche.core.platforms.Launch
 import app.cartouche.core.platforms.LaunchError
 import app.cartouche.core.platforms.PlatformId
 import arrow.core.Either
+import arrow.core.Option
 import arrow.core.getOrElse
 import arrow.core.raise.catch
 import arrow.core.raise.either
@@ -57,15 +58,20 @@ internal sealed interface LaunchFailure {
             }
 }
 
+/** An emulator that keeps its saves beside its games, launched on [game]: it may write in the game's console folder. */
+internal data class SavesBeside(val emulator: PackageName, val game: ContentUri)
+
 /**
  * Preparing an intent does IO and runs off the main thread; [start] and the pickers run on the main thread.
- * Never grants a URI to a package directly: only the documents provider could revoke it, so it would last until reboot.
+ * Grants a URI to a package directly only for [SavesBeside]: its game's console folder, which lasts until reboot.
  */
 internal class Launcher(
     private val context: Context,
     private val folders: Folders,
     /** Stops the background processes of an emulator: a port, for tests to see what a launch stops. */
     private val stopInstance: (PackageName) -> Unit = { stopBackgroundInstance(context, it) },
+    /** Grants a package access to a URI (`Context.grantUriPermission`): a port, for tests to see what a launch grants. */
+    private val grant: (String, Uri, Int) -> Unit = context::grantUriPermission,
 ) {
     /**
      * Starts and stops nothing, so a game can be checked before the launch animation plays; Android's transition is
@@ -90,6 +96,22 @@ internal class Launcher(
         }
 
     fun start(activity: Activity, intent: Intent): Either<LaunchFailure, Unit> = starting(intent) { activity.startActivity(intent) }
+
+    /**
+     * Starts a game's [intent]; with [beside], first lets its emulator write in the game's console folder, the tree the
+     * game was read from and no other (INV-01). A grant Cartouche cannot give (its own write access gone) starts the
+     * game all the same: only its saves are not written.
+     */
+    fun startGame(activity: Activity, intent: Intent, beside: Option<SavesBeside>): Either<LaunchFailure, Unit> {
+        beside.onSome { (emulator, game) ->
+            val document = Uri.parse(game.value)
+            val tree = DocumentsContract.buildTreeDocumentUri(document.authority, DocumentsContract.getTreeDocumentId(document))
+            catch({ grant(emulator.value, tree, SAVES_BESIDE) }) { e: SecurityException ->
+                trace("launch") { "${emulator.value} cannot write its saves in $tree: $e" }
+            }
+        }
+        return start(activity, intent)
+    }
 
     /** Opens the system folder picker; the choice arrives in the activity result for [requestCode]. */
     fun pickFolder(activity: Activity, requestCode: Int): Either<LaunchFailure, Unit> =
@@ -132,6 +154,10 @@ internal class Launcher(
     private fun label(intent: Intent): String =
         intent.component.toOption().map { it.flattenToShortString() }.getOrElse { intent.action.orEmpty() }
 }
+
+/** Read and write in a console folder's whole tree, for the launch only: never persistable. */
+private const val SAVES_BESIDE =
+    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
 
 /**
  * Emulators like RetroArch resume the previous game while kept in the background. Stopping them only works

@@ -502,7 +502,7 @@ internal class Transfers(
     private suspend fun Raise<Stop>.check(key: ServerKey, landed: LandedFile, file: RemoteFile, digest: Option<MessageDigest>) {
         ensure(wanted(key, landed)) { Stop.Dropped }
         val size = folder.size(landed.document).failed().bind().getOrElse { -1L }
-        val md5 = digest.flatMap { Md5.parse(it.digest().joinToString("") { byte -> "%02x".format(byte) }) }
+        val md5 = digest.map { Md5.of(it.digest()) }
         Resume
             .checked(file, size, md5)
             .onLeft {

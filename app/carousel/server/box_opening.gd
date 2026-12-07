@@ -4,17 +4,18 @@ extends RefCounted
 ## How a box opens, as its note says (scripts/import_boxes.py): a keep case round its spine, its `Spine` turning half
 ## the way on the back's edge and its front half (`Lid`, under it) the other half on the spine's front edge; a box
 ## with a `Lid` alone turns it the whole way; a card box opens its end flap first, its tongue turning back on it as
-## its keys say, then its dust flaps, then its tray slides out with the cartridge. Each part turns about its own origin
-## (its hinge), from its pose at rest.
+## its keys say, then its dust flaps outward, and its tray, on its own, slides out with the cartridge. Each part turns
+## about its own origin (its hinge), from its pose at rest.
 
-## The share of a card box's opening its flap, its dust flaps and its tray take, and how far a dust flap turns.
-const _FLAP := Vector2(0.0, 0.45)
-const _DUST := Vector2(0.25, 0.55)
-const _TRAY := Vector2(0.5, 1.0)
+## The share of a card box's opening its flap and its dust flaps take: the flap is clear of the dust flaps before
+## they turn past it. How far a dust flap turns.
+const _FLAP := Vector2(0.0, 0.6)
+const _DUST := Vector2(0.45, 1.0)
 const _DUST_TURN := deg_to_rad(100.0)
 
 var _axis: Vector3
 var _opens: float
+var _card: bool
 ## The spine and the lid, or the lid alone, each turning its share of the way.
 var _turning: Array[Node3D] = []
 var _tongue: Node3D
@@ -35,6 +36,7 @@ static func of(box: Node3D, note: Dictionary) -> BoxOpening:
 	var opens: float = note["opens_deg"]
 	opening._axis = _vector(axis)
 	opening._opens = deg_to_rad(opens)
+	opening._card = note.get("kind") == "card"
 	for part: String in ["Spine", "Lid"]:
 		var turning := box.find_child(part, true, false) as Node3D
 		if turning:
@@ -67,9 +69,19 @@ func slide() -> Vector3:
 	return _slide.normalized()
 
 
-## Stands its parts [param share] of the way open, from 0 (closed) to 1.
-func pose(share: float) -> void:
-	var opening := _part(share, _FLAP) if _tray else share
+## How far its tray slides out, in its box's frame; none for a box without one.
+func pull() -> Vector3:
+	return _slide
+
+
+## The tray its medium rides out on; none for a box without one.
+func tray() -> Node3D:
+	return _tray
+
+
+## Stands its parts [param share] of the way open, from 0 (closed) to 1, its tray [param out] of the way out.
+func pose(share: float, out: float) -> void:
+	var opening := _part(share, _FLAP) if _card else share
 	var angle := -_opens * opening
 	for part in _turning:
 		_turn(part, _axis, angle / _turning.size())
@@ -79,7 +91,7 @@ func pose(share: float) -> void:
 		var turn := _dust_turns[at]
 		_turn(_dust[at], turn.normalized(), _DUST_TURN * turn.length() * _part(share, _DUST))
 	if _tray:
-		_tray.transform = _rest[_tray].translated(_slide * _part(share, _TRAY))
+		_tray.transform = _rest[_tray].translated(_slide * out)
 
 
 func _turn(part: Node3D, axis: Vector3, angle: float) -> void:

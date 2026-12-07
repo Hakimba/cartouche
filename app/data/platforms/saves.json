@@ -1,0 +1,322 @@
+{
+ "emulators": [
+  {
+   "name": "RetroArch",
+   "packages": [
+    "com.retroarch.aarch64",
+    "com.retroarch.ra32",
+    "com.retroarch"
+   ],
+   "place": "folder",
+   "folder": "RetroArch/saves",
+   "extensions": {
+    "nes": [
+     "srm"
+    ],
+    "snes": [
+     "srm"
+    ],
+    "gb": [
+     "srm"
+    ],
+    "gbc": [
+     "srm"
+    ],
+    "gba": [
+     "srm"
+    ],
+    "genesis": [
+     "srm"
+    ],
+    "master": [
+     "srm"
+    ],
+    "n64": [
+     "srm"
+    ],
+    "psx": [
+     "srm"
+    ],
+    "nds": [
+     "srm",
+     "sav"
+    ]
+   },
+   "formats": {
+    "nes": "raw",
+    "snes": "raw",
+    "gb": "raw",
+    "gbc": "raw",
+    "gba": "raw",
+    "genesis": "raw",
+    "master": "raw",
+    "n64": "n64-libretro",
+    "psx": "ps1-card",
+    "nds": "raw"
+   },
+   "cores": {
+    "mgba": "mGBA",
+    "gpsp": "gpSP",
+    "vba_next": "VBA Next",
+    "vbam": "VBA-M",
+    "mednafen_gba": "Beetle GBA",
+    "snes9x": "Snes9x",
+    "snes9x2010": "Snes9x 2010",
+    "bsnes": "bsnes",
+    "mesen-s": "Mesen-S",
+    "fceumm": "FCEUmm",
+    "nestopia": "Nestopia",
+    "mesen": "Mesen",
+    "quicknes": "QuickNES",
+    "gambatte": "Gambatte",
+    "sameboy": "SameBoy",
+    "gearboy": "Gearboy",
+    "tgbdual": "TGB Dual",
+    "genesis_plus_gx": "Genesis Plus GX",
+    "picodrive": "PicoDrive",
+    "mupen64plus_next_gles3": "Mupen64Plus-Next",
+    "mupen64plus_next": "Mupen64Plus-Next",
+    "parallel_n64": "ParaLLEl N64",
+    "mednafen_psx_hw": "Beetle PSX HW",
+    "mednafen_psx": "Beetle PSX",
+    "pcsx_rearmed": "PCSX-ReARMed",
+    "swanstation": "SwanStation",
+    "melondsds": "melonDS DS",
+    "melonds": "melonDS"
+   }
+  },
+  {
+   "name": "EX+",
+   "packages": [
+    "com.explusalpha.NesEmu",
+    "com.explusalpha.Snes9xPlus",
+    "com.explusalpha.GbcEmu",
+    "com.explusalpha.GbaEmu",
+    "com.explusalpha.MdEmu"
+   ],
+   "place": "next_to_game",
+   "extensions": {
+    "nes": [
+     "sav"
+    ],
+    "snes": [
+     "srm"
+    ],
+    "gb": [
+     "sav"
+    ],
+    "gbc": [
+     "sav"
+    ],
+    "gba": [
+     "sav"
+    ],
+    "genesis": [
+     "srm"
+    ],
+    "master": [
+     "srm"
+    ]
+   },
+   "formats": {
+    "nes": "raw",
+    "snes": "raw",
+    "gb": "raw",
+    "gbc": "raw",
+    "gba": "raw",
+    "genesis": "raw",
+    "master": "raw"
+   }
+  },
+  {
+   "name": "melonDS",
+   "packages": [
+    "me.magnum.melonds",
+    "me.magnum.melonds.nightly",
+    "me.magnum.melonds.dev",
+    "me.magnum.melondualds"
+   ],
+   "place": "next_to_game",
+   "extensions": {
+    "nds": [
+     "sav"
+    ]
+   },
+   "formats": {
+    "nds": "raw"
+   }
+  },
+  {
+   "name": "My Boy!",
+   "packages": [
+    "com.fastemulator.gba",
+    "com.fastemulator.gbafree"
+   ],
+   "place": "folder",
+   "folder": "MyBoy/save",
+   "extensions": {
+    "gba": [
+     "sav"
+    ]
+   },
+   "formats": {
+    "gba": "raw"
+   }
+  },
+  {
+   "name": "My OldBoy!",
+   "packages": [
+    "com.fastemulator.gbc",
+    "com.fastemulator.gbcfree"
+   ],
+   "place": "folder",
+   "folder": "MyOldBoy/save",
+   "extensions": {
+    "gb": [
+     "sav"
+    ],
+    "gbc": [
+     "sav"
+    ]
+   },
+   "formats": {
+    "gb": "raw",
+    "gbc": "raw"
+   }
+  },
+  {
+   "name": "AetherSX2",
+   "packages": [
+    "xyz.aethersx2.android",
+    "xyz.aethersx2.custom",
+    "xyz.aethersx2.tturnip",
+    "xyz.aethersx2.cturnip",
+    "xyz.nethersx2.custom",
+    "xyz.nethersx2.custom.classic"
+   ],
+   "place": "locked"
+  },
+  {
+   "name": "DuckStation",
+   "packages": [
+    "com.github.stenzek.duckstation"
+   ],
+   "place": "locked",
+   "suggested": "RetroArch"
+  },
+  {
+   "name": "ARMSX2",
+   "packages": [
+    "come.nanodata.armsx2",
+    "come.nanodata.armsx2.debug",
+    "com.nanodata.armsx2.debug",
+    "com.armsx2"
+   ],
+   "place": "locked"
+  },
+  {
+   "name": "ePSXe",
+   "packages": [
+    "com.epsxe.ePSXe"
+   ],
+   "place": "locked",
+   "suggested": "RetroArch"
+  },
+  {
+   "name": "Dolphin",
+   "packages": [
+    "org.dolphinemu.dolphinemu",
+    "org.dolphinemu.dolphinemu.debug",
+    "org.dolphinemu.handheld",
+    "org.dolphinemu.mmjr",
+    "org.dolphinemu.primehack",
+    "org.dolphin.ishiirukadark",
+    "com.joeyos.dolphinemu"
+   ],
+   "place": "locked"
+  },
+  {
+   "name": "Mupen64Plus FZ",
+   "packages": [
+    "org.mupen64plusae.v3.alpha",
+    "org.mupen64plusae.v3.fzurita"
+   ],
+   "place": "locked",
+   "suggested": "RetroArch"
+  },
+  {
+   "name": "DraStic",
+   "packages": [
+    "com.dsemu.drastic"
+   ],
+   "place": "locked",
+   "suggested": "melonDS"
+  },
+  {
+   "name": "Flycast",
+   "packages": [
+    "com.flycast.emulator"
+   ],
+   "place": "locked"
+  },
+  {
+   "name": "Redream",
+   "packages": [
+    "io.recompiled.redream"
+   ],
+   "place": "locked"
+  }
+ ],
+ "makers": {
+  "mgba": {
+   "gba": "raw",
+   "gb": "raw",
+   "gbc": "raw"
+  },
+  "snes9x": {
+   "snes": "raw"
+  },
+  "fceumm": {
+   "nes": "raw"
+  },
+  "nestopia": {
+   "nes": "raw"
+  },
+  "gambatte": {
+   "gb": "raw",
+   "gbc": "raw"
+  },
+  "genesis_plus_gx": {
+   "genesis": "raw",
+   "master": "raw"
+  },
+  "picodrive": {
+   "genesis": "raw",
+   "master": "raw"
+  },
+  "mupen64plus_next": {
+   "n64": "n64-libretro"
+  },
+  "parallel_n64": {
+   "n64": "n64-libretro"
+  },
+  "pcsx_rearmed": {
+   "psx": "ps1-card"
+  },
+  "mednafen_psx_hw": {
+   "psx": "ps1-card"
+  },
+  "mednafen_psx": {
+   "psx": "ps1-card"
+  },
+  "melonds": {
+   "nds": "raw"
+  },
+  "melondsds": {
+   "nds": "raw"
+  },
+  "desmume": {
+   "nds": "ds-dsv"
+  }
+ }
+}

@@ -109,7 +109,7 @@ offset_top = 60.0
 offset_bottom = 124.0
 grow_horizontal = 2
 grow_vertical = 2
-text = "Disconnect"
+text = "Retry"
 script = ExtResource("2")
 shows_glyph = true
 
@@ -136,6 +136,20 @@ layout_mode = 2
 script = ExtResource("3")
 button = &"l1 r1"
 text = "Cursor"
+
+[node name="Test" type="Control" parent="Naming/Hints" index="4"]
+layout_mode = 2
+script = ExtResource("3")
+button = &"x"
+text = "Test"
+
+[node name="Disconnect" type="Control" parent="Naming/Hints" index="5"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+script = ExtResource("3")
+button = &"r3"
+text = "Disconnect"
 
 [node name="Hints" parent="." instance=ExtResource("hint_row")]
 unique_name_in_owner = true

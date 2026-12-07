@@ -116,7 +116,7 @@ class FakePlugin extends Object:
 		return """{"count": 3, "games": [2, 0], "groups": [], "keys": {}}"""
 
 	func loadCatalog(_definitions: Dictionary, _profiles: String, _data_folders: String, _curtains: String,
-			supported: PackedStringArray, coming: PackedStringArray) -> String:
+			_saves: String, supported: PackedStringArray, coming: PackedStringArray) -> String:
 		loaded_supported = supported
 		loaded_coming = coming
 		return """{"platforms": []}"""

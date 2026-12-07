@@ -150,6 +150,7 @@ const TABLE: Array[Array] = [
 	[At.SETTINGS, Press.A, "Server", Do.GO, At.PAIRING, "", "W romm-shelf R-015"],
 	[At.SETTINGS, Press.B, "", Do.CLOSE_SETTINGS, SAME, "", "W e6-supprimer-console 2"],
 	[At.PAIRING, Press.B, "", Do.GO, At.SETTINGS, "Server", "W romm-shelf R-015"],
+	[At.PAIRING, Press.R3, "", Do.GO, SAME, "", "C ServerScreen._disconnect"],
 	[At.SETTINGS_PAGE, Press.A, "", Do.CHOOSE_ON_PAGE, At.SETTINGS, "", "W story lissage-bords"],
 	[At.SETTINGS_PAGE, Press.B, "", Do.CLOSE_PAGE, At.SETTINGS, "", "W e6-supprimer-console 2"],
 ]

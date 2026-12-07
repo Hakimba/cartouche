@@ -15,6 +15,20 @@ func after_test() -> void:
 	EdgeSmoothingScreen.smooth(get_viewport(), Viewport.MSAA_4X)
 
 
+## A device paired with a RomM server, until it is forgotten.
+class Paired extends Fixtures.NewDevice:
+	var link := {"state": "paired", "server": "http://nas:8080", "games": 3}
+	var forgotten := 0
+
+	func server_link() -> ServerLink:
+		return ServerLink.new(link)
+
+	func forget_server() -> ServerLink:
+		forgotten += 1
+		link = {"state": "none", "server": link["server"]}
+		return server_link()
+
+
 func _settings_ready(carousel: Carousel) -> bool:
 	return await Fixtures.until(self, func() -> bool:
 		var menu: SettingsMenu = carousel.get_node("%Screens/Settings")
@@ -840,3 +854,24 @@ func test_a_stick_pushed_once_moves_the_focus_one_line_its_strength_wavering_abo
 		Input.flush_buffered_events()
 		await await_idle_frame()
 	assert_str(_focused()).is_equal("Graphics")
+
+
+func test_r3_on_the_server_page_disconnects_the_server_paired_the_address_left_blank() -> void:
+	var device: Paired = auto_free(Paired.new())
+	device.first_launch = false
+	device.curtain = true
+	device.consoles = {"ps2": 3}
+	var carousel := await _press_line(device, "Server")
+	assert_bool(await Fixtures.on(self, carousel, "Server")).is_true()
+	var hint := carousel.get_node("%Screens/Server/Naming/Hints/Disconnect") as Control
+	assert_bool(hint.visible).is_true()
+	await Fixtures.joypad(self, JOY_BUTTON_RIGHT_STICK)
+	assert_int(device.forgotten).is_equal(1)
+	assert_bool(hint.visible).is_false()
+	assert_str(_text(carousel, "Server/Note")).is_equal("Not connected")
+	assert_str((carousel.get_node("%Screens/Server/Naming") as NameEditor).typed()).is_empty()
+	await Fixtures.joypad(self, JOY_BUTTON_RIGHT_STICK)
+	assert_int(device.forgotten).is_equal(1)
+	await Fixtures.joypad(self, JOY_BUTTON_B)
+	assert_bool(await _settings_ready(carousel)).is_true()
+	assert_str(_state(carousel, "Server", &"server")).is_equal("Not connected")

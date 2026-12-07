@@ -54,6 +54,9 @@ internal interface GameFolder {
 
     fun delete(document: ContentUri): Either<TransferFailure, Unit>
 
+    /** The folder [document] is in, when its provider tells. */
+    fun parent(document: ContentUri): Option<ContentUri>
+
     /** The bytes free on [folder]'s storage, when its provider tells. */
     fun free(folder: ContentUri): Option<Long>
 }
@@ -68,7 +71,7 @@ internal class DocumentsGameFolder(private val context: Context) : GameFolder {
 
     override fun children(folder: ContentUri): Either<TransferFailure, Map<String, ContentUri>> = guard {
         val tree = Uri.parse(folder.value)
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, ownId(tree))
         // A listing cut short would take a download's file for one the player deleted: it is a failure.
         query(children, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID).use { cursor ->
             listed(cursor) {
@@ -80,7 +83,7 @@ internal class DocumentsGameFolder(private val context: Context) : GameFolder {
 
     override fun create(folder: ContentUri, name: FileName): Either<TransferFailure, ContentUri> = guard {
         val tree = Uri.parse(folder.value)
-        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, ownId(tree))
         val created =
             DocumentsContract.createDocument(resolver, parent, MIME, name.value).toOption().getOrElse {
                 raise(TransferFailure.NoWriteAccess)
@@ -117,6 +120,20 @@ internal class DocumentsGameFolder(private val context: Context) : GameFolder {
             raise(TransferFailure.NameTaken(name))
         }
         contentUri(renamed)
+    }
+
+    override fun parent(document: ContentUri): Option<ContentUri> = guard {
+        val uri = Uri.parse(document.value)
+        // The ids from the tree's root down to the document: the one before it is its folder's.
+        DocumentsContract.findDocumentPath(resolver, uri).toOption().map { it.path }.filter { it.size >= 2 }.map { path ->
+            contentUri(DocumentsContract.buildDocumentUriUsingTree(uri, path[path.size - 2]))
+        }
+    }.getOrElse { None }
+
+    /** A folder's own document id: the tree's root for a tree as granted, a folder inside it for one of its documents. */
+    private fun ownId(folder: Uri): String {
+        val inside = DocumentsContract.isDocumentUri(context, folder)
+        return if (inside) DocumentsContract.getDocumentId(folder) else DocumentsContract.getTreeDocumentId(folder)
     }
 
     /** A document already gone is deleted. */

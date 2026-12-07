@@ -41,6 +41,10 @@ internal class StateFile<T>(
         atomic.write(encode(now)).map { value = Some(now) }
     }
 
+    /** The state changed by [change] from what it is, no other change coming in between. */
+    @Synchronized
+    fun update(change: (T) -> T): Either<StorageFailure, Unit> = set(change(get()))
+
     /** Deletes the file: the state is [empty] again. */
     @Synchronized
     fun clear() {

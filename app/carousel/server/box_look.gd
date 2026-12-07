@@ -12,6 +12,8 @@ const _INSIDES := "res://carousel/boxes/{box}/inside_{console}.glb"
 const _BAKED := "res://carousel/boxes/%s.tscn"
 ## How far each kind of baked box opens, in degrees: a case's lid, a jewel case's past square, a card box's flap.
 const _OPENS: Dictionary[String, float] = {"case": 90.0, "jewel": 109.8, "card": 112.0}
+## A box in front for a put-in stands as large as the properties screen brings a game.
+const _STAGE_SIZE := 1.104
 ## The gap between two parts of a model's print, in mm.
 const _GUTTER := 2.0
 
@@ -31,6 +33,10 @@ var band: Color
 var ink: Color
 var text: String
 var band_left: bool
+## Where its box stands in front while a game is put in ([BoxPutIn]), in world units: its largest side (x) and its
+## middle (y, z); and where across its medium goes down to the games, from their middle.
+var put := Vector3(_STAGE_SIZE, 0.0, 0.1)
+var hand_x := 0.0
 ## How it opens ([BoxOpening]) and where its sleeve's parts lie on its print, in mm (`print_mm`): a model's note, or
 ## for a baked box its lid's turn alone, its print in the scene's meta `print`.
 var note: Dictionary
@@ -77,7 +83,8 @@ static func of(platform_id: String) -> BoxLook:
 		var baked: Dictionary = _file()["boxes"]
 		var kind: String = baked[box]["kind"]
 		look.scene = load(_BAKED % box)
-		look.note = {"opens_deg": _OPENS[kind], "hinge_axis": [1.0, 0.0, 0.0] if kind == "card" else [0.0, 1.0, 0.0]}
+		look.note = {"kind": kind, "opens_deg": _OPENS[kind],
+			"hinge_axis": [1.0, 0.0, 0.0] if kind == "card" else [0.0, 1.0, 0.0]}
 	if ResourceLoader.exists(inside_path):
 		look.inside = load(inside_path)
 	look.card = not console.has("shell")
@@ -86,6 +93,11 @@ static func of(platform_id: String) -> BoxLook:
 	look.ink = Color(ink_html)
 	look.text = console["text"]
 	look.band_left = console.get("band_left", false)
+	var putting: Dictionary = console.get("put", {})
+	if "stage" in putting:
+		var stage: PackedFloat64Array = putting["stage"]
+		look.put = Vector3(stage[0], stage[1], stage[2])
+	look.hand_x = putting.get("hand_x", 0.0)
 	return look
 
 

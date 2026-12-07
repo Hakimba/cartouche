@@ -47,8 +47,7 @@ class Pill:
 			nudged = px
 			position.x = placed_x + px * way
 	var nudge: Tween
-	## The finger put down on it, -1 for none.
-	var _finger := -1
+	var _finger := FingerPress.new()
 	var _action: StringName
 	var _key := ButtonGlyph.new()
 	var _logo := LogoView.new()
@@ -95,24 +94,11 @@ class Pill:
 			Backdrop.palette.ink, _CHEVRON_WIDTH, true)
 
 	func _gui_input(event: InputEvent) -> void:
-		var touch := event as InputEventScreenTouch
-		if touch == null:
-			return
-		accept_event()
-		if touch.pressed:
-			_finger = touch.index
-			return
-		var lifted := touch.index == _finger and not touch.canceled and Rect2(Vector2.ZERO, size).has_point(touch.position)
-		_finger = -1
-		if not lifted:
-			return
-		for down: bool in [true, false]:
+		if _finger.lifted(self, event):
 			var press := InputEventAction.new()
 			press.action = _action
-			press.pressed = down
-			Input.parse_input_event(press)
-			if down:
-				await get_tree().process_frame
+			press.pressed = true
+			FingerPress.press(self, [press])
 
 
 func _ready() -> void:

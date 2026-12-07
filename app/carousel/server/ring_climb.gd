@@ -14,12 +14,8 @@ const _OUT := 0.5
 var consoles: ConsoleRow
 var page: ServerConsolesView
 
-## How far up the camera seems to be, from 0 (the ring) to 1 (the server's consoles).
-var _amount := 0.0
-var _above := BoxLook.shelf().above
 ## How many times the shelf's height the consoles go down.
 var _far := 1.0
-var _move: Tween
 
 
 ## Up to the server's consoles.
@@ -31,12 +27,7 @@ func rise() -> void:
 		for corner in 8:
 			top = minf(top, camera.unproject_position(consoles.global_transform * box.get_endpoint(corner)).y)
 		_far = maxf(1.0, (consoles.get_viewport().get_visible_rect().size.y - top) / (_OUT * above_px()))
-	_go(1.0, StudioTokens.TR_SHELF_RISE_S, StudioTokens.TR_SHELF_RISE_S_CURVE)
-
-
-## Down to the ring: true once there, false when sent up again first.
-func fall() -> bool:
-	return await Motion.played(_go(0.0, StudioTokens.TR_SHELF_BACK_S, StudioTokens.TR_SHELF_BACK_S_CURVE))
+	_rise()
 
 
 ## Back at the ring at once, the page staying in view: a console added drops there ([ConsoleLoot]).

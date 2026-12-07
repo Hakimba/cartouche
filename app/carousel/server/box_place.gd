@@ -46,7 +46,8 @@ var _view: MediaView
 var _printed := {}
 var _dirty := false
 var _opening: BoxOpening
-var _open := 0.0
+## How far it is open, and its tray out.
+var _open := Vector2.ZERO
 var _held: Node3D
 ## Its inside's parts, shown while it is open; those round the medium, and the medium's middle in its own frame.
 var _inside: Array[Node3D] = []
@@ -106,7 +107,7 @@ func use(look: BoxLook) -> void:
 	_model.add_child(_box)
 	_box.transform = TitlePlace.fitting(_box) * _box.transform
 	_opening = BoxOpening.of(_box, look.note)
-	_open = 0.0
+	_open = Vector2.ZERO
 	width = Plinth.bounds(_box, _model).size.x
 	_printed = look.printed() if "print_mm" in look.note else _box.get_meta(&"print")
 	var modelled := "print_mm" in look.note
@@ -207,12 +208,7 @@ func has_seat() -> bool:
 
 ## Where it holds its medium, in the box's real-size frame, as far as it is open ([method has_seat]).
 func seat() -> Transform3D:
-	var at := _seat.transform
-	var part := _seat.get_parent_node_3d()
-	while part != _box:
-		at = part.transform * at
-		part = part.get_parent_node_3d()
-	return at
+	return _in_box(_seat)
 
 
 ## The way its tray slides out with the medium, of length 1, in the box's real-size frame; none without a tray.
@@ -220,22 +216,33 @@ func slide() -> Vector3:
 	return _opening.slide()
 
 
+## Where its seat stands with its tray all the way out, in the box's real-size frame ([method has_seat]).
+func seat_out() -> Vector3:
+	return seat().origin + _opening.pull() * (1.0 - _open.y)
+
+
+## The top of its tray, in the box's real-size frame: what a cartridge lifted off it clears ([method slide]).
+func tray_top() -> float:
+	var tray := _opening.tray() as MeshInstance3D
+	return (_in_box(tray) * tray.get_aabb()).end.z
+
+
 ## Its size and middle, in the place's model, closed.
 func closed_bounds() -> AABB:
-	_opening.pose(0.0)
+	_opening.pose(0.0, 0.0)
 	var bounds := Plinth.bounds(_box, _model)
-	_opening.pose(_open)
+	_opening.pose(_open.x, _open.y)
 	return bounds
 
 
-## Opens it by [param share] of the way, from 0 (closed) to 1.
-func open(share: float) -> void:
-	if share != _open:
-		_open = share
-		_opening.pose(share)
+## Opens it by [param share] of the way, from 0 (closed) to 1, its tray [param tray] of the way out.
+func open(share: float, tray := 0.0) -> void:
+	if Vector2(share, tray) != _open:
+		_open = Vector2(share, tray)
+		_opening.pose(share, tray)
 		_dirty = true
 	# Closed, its inside is hidden: never drawn, and never through a lid thinner than its parts.
-	var shown := share > 0.0
+	var shown := share > 0.0 or tray > 0.0
 	if not _inside.is_empty() and _inside[0].visible != shown:
 		for part in _inside:
 			part.visible = shown
@@ -269,9 +276,9 @@ func hold(medium: Node3D, at: Transform3D) -> void:
 func make_room(opening: bool) -> void:
 	if not _view:
 		return
-	_opening.pose(1.0 if opening else 0.0)
+	_opening.pose(1.0 if opening else 0.0, 1.0 if opening else 0.0)
 	_view.measure()
-	_opening.pose(_open)
+	_opening.pose(_open.x, _open.y)
 
 
 ## Stands the box at [param at] in the world, softened by [param softness] ([method MediaView.softness]), drawn in
@@ -315,6 +322,16 @@ func hide_view() -> void:
 	_scans.clear()
 	_close_faces.clear()
 	_print.clear()
+
+
+## Where [param part] stands in the box's real-size frame.
+func _in_box(part: Node3D) -> Transform3D:
+	var at := part.transform
+	var parent := part.get_parent_node_3d()
+	while parent != _box:
+		at = parent.transform * at
+		parent = parent.get_parent_node_3d()
+	return at
 
 
 ## Puts the inside of [param look]'s box in its body and its lid, hidden while closed; one console's parts only in its

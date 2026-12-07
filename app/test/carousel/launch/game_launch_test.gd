@@ -95,6 +95,44 @@ func test_a_game_launched_as_the_hints_come_gives_them_back_whole() -> void:
 	assert_float(carousel._games_hints.modulate.a).is_equal(1.0)
 
 
+func test_a_game_whose_saves_need_a_folder_says_why_opens_the_picker_once_then_launches_given_or_not() -> void:
+	var carousel := await _carousel("gba")
+	var launch := carousel._game_launch
+	for given: bool in [true, false]:
+		var android: Fixtures.FakeAndroid = auto_free(Fixtures.FakeAndroid.new())
+		android.ask = {"ask": "console", "emulator": "EX+", "platform": "gba"}
+		android.answers[Fixtures.Request.PICK_SAVE_FOLDER] = Fixtures.Answer.HELD
+		if not given:
+			android.failures[Fixtures.Request.PICK_SAVE_FOLDER] = &"cancelled"
+		android.failures[Fixtures.Request.START_LAUNCH] = &"not_installed"
+		launch.android = android
+		carousel._message.hide()
+		carousel._unhandled_input(Fixtures.button(&"ui_accept", true))
+		Fixtures.step_frame(carousel)
+		assert_int(launch._stage).is_equal(GameLaunch.Stage.ASKING)
+		assert_str(carousel._message.text).is_equal(tr("Your saves go beside your games: allow this folder."))
+		assert_bool(carousel._message.visible).is_true()
+		# The reason is read before the picker covers it.
+		Fixtures.step_frame(carousel, GameLaunch.ASK_READ_S / 2.0)
+		assert_int(android.picks).is_equal(0)
+		Fixtures.step_frame(carousel, GameLaunch.ASK_READ_S)
+		assert_int(android.picks).is_equal(1)
+		# The picker is another app: Android pauses Cartouche, the player takes their time, nothing gives up.
+		launch.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+		for frame in 10:
+			Fixtures.step_frame(carousel, GameLaunch.WAIT_TIMEOUT_S)
+		launch.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+		assert_int(launch._stage).is_equal(GameLaunch.Stage.PICKING)
+		assert_int(android.starts).is_equal(0)
+		android.release()
+		for frame in 1000:
+			if not launch.is_busy():
+				break
+			Fixtures.step_frame(carousel)
+		assert_int(android.picks).is_equal(1)
+		assert_int(android.starts).is_equal(1)
+
+
 ## One launch that comes to [param outcome], with presses under way and random inputs meanwhile.
 func _check_launch(carousel: Carousel, outcome: Outcome, random: RandomNumberGenerator) -> void:
 	var launch := carousel._game_launch
@@ -156,6 +194,7 @@ func _check_launch(carousel: Carousel, outcome: Outcome, random: RandomNumberGen
 	var case: String = Outcome.keys()[outcome]
 	assert_bool(launch.is_busy()).override_failure_message("%s: still busy" % case).is_false()
 	assert_int(android.checks).is_equal(1)
+	assert_int(android.picks).is_equal(0)
 	var checked := outcome not in [Outcome.CHECK_REFUSED, Outcome.CHECK_NEVER_ANSWERED, Outcome.CHECK_ANSWERED_TOO_LATE]
 	assert_int(android.starts).is_equal(1 if checked else 0)
 	assert_str(row.selected_game().id).is_equal(game)
