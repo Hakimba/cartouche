@@ -3,7 +3,7 @@
 # Builds the Kotlin modules (with tests and lint), exports the debug APK and, with --install,
 # installs and starts it on the device connected through adb.
 #
-# Needs the tools listed in README.md: JAVA_HOME, ANDROID_HOME, Godot on PATH or in GODOT, and gdlint (gdtoolkit 4).
+# Needs the tools listed in CONTRIBUTING.md: JAVA_HOME, ANDROID_HOME, Godot on PATH or in GODOT, and gdlint (gdtoolkit 4).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

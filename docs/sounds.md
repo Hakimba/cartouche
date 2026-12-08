@@ -11,17 +11,19 @@ screen plays which sound:
 | `roles` | the limits a sound of each role must meet (length, loudness, attack, brightness) |
 | `validated` | the sounds the maintainers approved by ear, each locked by its recipe's hash |
 | `candidates` | sounds to try against the current ones |
+| `reviews`, `board` | each sound's verdict by ear, and the families of the test board (written by the maintainers: a new sound needs neither) |
 
 `scripts/audio/sfx.py` needs ffmpeg, sox, and Python's numpy, scipy and Pillow:
 
 ```sh
-python3 scripts/audio/sfx.py render      # the sounds into app/audio/sfx, the cue table into app/audio/cues.json
+python3 scripts/audio/sfx.py render      # the sounds into app/audio/sfx (and candidates), the cue table into app/audio/cues.json
 python3 scripts/audio/sfx.py qa          # measures every sound against its role, exits 1 on any miss
 python3 scripts/audio/sfx.py map         # writes build/sound-map/index.html: every screen, its gestures, their sounds
 python3 scripts/audio/test_sfx.py        # proves each qa check catches the defect it is for
 ```
 
-A threshold is never relaxed to let a sound pass: change the recipe.
+A threshold is never relaxed to let a sound pass: change the recipe. `render` refuses a changed recipe on a
+validated sound: that change needs the maintainers' ear, so say it in the pull request.
 
 ## In the app
 
@@ -39,8 +41,8 @@ each playing the file `app/audio/cues.json` names.
 
 1. In `scripts/audio/sounds.json`, add the gesture to its screen in `screens`, and its cue to `cues` with a sound,
    new or existing.
-2. For a new cue, add its name to the `Cue` enum of `app/audio/sound_effects.gd`; the name in lower case is its key
-   in `cues`.
+2. For a new cue, add its name to the `Cue` enum of `app/audio/sound_effects.gd`, at the same place as in `cues`
+   (`scripts/check_docs.py` checks the order); the name in lower case is its key in `cues`.
 3. Run `python3 scripts/audio/sfx.py render`, then `qa`.
 4. Call `Sounds.play` where the gesture happens.
 5. Add the gesture to `app/test/audio/gestures_test.gd`.

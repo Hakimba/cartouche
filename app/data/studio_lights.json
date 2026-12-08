@@ -1,5 +1,5 @@
 {
-	"generated": "the lights designed for each model and screen; never edited by hand",
+	"generated": "the lights designed for each model and screen; written from the design's source, a change made here is carried into it",
 	"today": {
 		"room": 0.55,
 		"sources": [

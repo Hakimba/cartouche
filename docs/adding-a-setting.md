@@ -5,7 +5,7 @@ declared once in the core, which stores it, checks every value sent for it and s
 generated. What is left by hand is its row on the card and what it changes.
 
 A value reaches Godot as a choice's name (the enum's `@SerialName`), a switch's `bool` or a level's number
-(`SettingValue`). Godot sends it back as text, as `str()` writes it: `saveSetting(key, value)` takes two texts.
+(`SettingValue`). Godot sends it back as text, as `str()` writes it: `saveSetting` takes the key and the value as two texts.
 
 ## Steps
 
@@ -23,19 +23,19 @@ A value reaches Godot as a choice's name (the enum's `@SerialName`), a switch's 
 4. **Generate and test.**
 
    ```sh
-   cd kotlin && ./gradlew :android:testDebugUnitTest --tests '*WireScriptTest' -Pwire.write=true   # android_wire.gd
-   cd kotlin && ./gradlew :core:test :android:testDebugUnitTest
+   (cd kotlin && ./gradlew :android:testDebugUnitTest --tests '*WireScriptTest' -Pwire.write=true)  # android_wire.gd
+   (cd kotlin && ./gradlew :core:test :android:testDebugUnitTest)
    ```
 
    `SettingTest` fails while a field of `Settings` has no declaration, `WireTest` while a declared setting is not
    sent under its key and read back, `CartouchePluginTest` saves it through the plugin. `DesktopDemoTest` writes a
-   new `desktop.json` in the `kotlin/android` build folder: copy it to `app/dev/demo/desktop.json`.
+   new `kotlin/android/build/desktop.json`: copy it to `app/dev/demo/desktop.json`.
 5. **The row.** One entry in `SettingsMenu.ROWS` (`app/screens/settings_menu.gd`), with its `label` and `kind`
    (`arc: true` for a row that only screens whose games stand on an arc show):
 
    | `kind` | Also needs |
    |---|---|
-   | `Kind.SWITCH`, keyed by the setting's key, with its `note` | `ScreenFlow._turn_switch` slides it, saves it through `ScreenFlow._save_held` and slides it back when the save fails. The new value is applied once the plugin keeps it, whenever that is, the settings closed meanwhile or not: a switch that changes something gets its case there, as the pixel veil (shown) has; a switch of the games row is a `ShelfRow` property of the setting's key, set through `ScreenFlow.row_switch_kept`, as the games' float and the games in a line are |
+   | `Kind.SWITCH`, keyed by the setting's key, with its `note` | nothing to save it: `ScreenFlow._turn_switch` slides it, saves it and slides it back if the save fails. What it changes is applied once the plugin keeps the value: a case in `_turn_switch`, as the pixel veil has; for a switch of the games row, a `ShelfRow` property of the setting's key, set through `ScreenFlow.row_switch_kept` |
    | `Kind.CHOICE` (value right of its name) or `Kind.CHOICE_BELOW` (a long value, under it) | a page to choose on (`CardChoiceScreen` for a list of names); a `_choose_…` method of `ScreenFlow` that saves through `ScreenFlow._save_held`, whose `kept` callable keeps the value in the stored `SettingsAnswer` or puts the old one back; a case in `ScreenFlow._settings_menu`; its value shown in `SettingsMenu._open(request)` |
    | `Kind.LEVEL` | the sounds' bar is drawn on its own: a second level needs its own drawing |
 

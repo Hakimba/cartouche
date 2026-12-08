@@ -1,5 +1,5 @@
 {
-	"generated": "each console's start on the turntable, in degrees; never edited by hand",
+	"generated": "each console's start on the turntable, in degrees; written from the design's source, a change made here is carried into it",
 	"consoles": {
 		"dreamcast": {
 			"yaw": 40.0,

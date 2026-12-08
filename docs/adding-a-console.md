@@ -4,40 +4,48 @@ A console model is one folder under `app/carousel/consoles/`: a manifest, a scen
 only: no console has a script of its own. Its disc or cartridge is a medium ([adding-a-medium.md](adding-a-medium.md));
 its emulators and game lists are its platform ([adding-a-platform.md](adding-a-platform.md)).
 
+For a console new to Cartouche, go in this order: its platform, its medium, its model, then the steps below. The
+scaffold refuses a console whose platform has no profile yet.
+
 ## Steps
 
-1. **Prepare the model.** One glb at its real size, in metres, X to the right, Y up, Z out of its front; each
-   moving part a node of its own with its origin on its pivot; under the triangle budget (about 10 000 for a home
-   console). Its licence must be CC-BY-4.0, as every model shipped.
+1. **Prepare the model** ([preparing-a-model.md](preparing-a-model.md)). One glb at its real size, in metres, X to
+   the right, Y up, Z out of its front; each moving part a node of its own with its origin on its pivot; under the
+   triangle budget (12 000 at most). Its licence must be CC-BY-4.0: the scaffold refuses any other (for CC0, CC-BY-SA or a model
+   of your own, open an issue first). Its textures are PNG files.
 2. **Run the scaffold.**
 
    ```sh
-   scripts/new_console.py megadrive2 --platform genesis --glb megadrive2.glb --version mk-1631 \
-     --name "Mega Drive" --model-name "Model 2" --licence license.txt --variant-of megadrive
+   scripts/new_console.py saturn --platform saturn --glb saturn.glb --version hst-3200 \
+     --name "Saturn" --model-name "Model 1" --licence license.txt --changes "Decimated, screen off."
+   # another model of a console already there: add --variant-of <its folder>
    ```
 
-   It refuses a folder that exists, a platform `app/data/platforms/profiles.json` lacks, a licence without its
+   `--model-name` is the model's own name, shown where the user picks one; `--changes` says what you changed from
+   the download. It refuses a folder that exists, a platform `app/data/platforms/profiles.json` lacks, a licence without its
    CC-BY-4.0 credit line and a model over its budget (`--budget`; by default the count rounded up to the next
    thousand). It writes the folder (the glb, its textures as PNG files, their import settings, the licence with
    `--changes`, the three files below), adds the model to `ConsoleVariant.kt` and, with `--variant-of`, to its base
-   model's `variants`, adds the credit line to the README, and prints what is left to do.
+   model's `variants`, adds the credit line to the README, and prints what is left to do. A colour variant that
+   only changes materials (`switch_grey`) reuses the base model's glb, its scene overriding the materials.
 3. **Fill the seat, the way in and the pose** it prints ([below](#the-seat-the-way-in-and-the-pose)).
 4. **Add the shared files** ([below](#shared-files)): the console's name in the README's table, its logos, its line
    on the Credits page.
 5. **Check.** `git add` the new files, then:
 
    ```sh
-   $GODOT --headless --path app --import
    GODOT=$GODOT scripts/test_godot.sh res://test/carousel/consoles res://test/assets
-   cd kotlin && ./gradlew :core:test --tests '*ConsoleVariantTest'
+   (cd kotlin && ./gradlew :core:test --tests '*ConsoleVariantTest')
    python3 scripts/check_docs.py
+   python3 scripts/plinths.py check
+   $GODOT --path app -- --coming-consoles                  # see it on the ring and in "Add a console"
    ```
 
    `scripts/render_console.sh <folder>` renders it as the carousel lights it, from six points of view, into
    `build/renders/<folder>.png` (it needs a display). `scripts/export_console.sh <folder>` writes its glb and its
    contract as JSON under `build/models/`, for a viewer.
-6. **Open a pull request.** The console shows greyed, as coming, until it has its [launch steps](#launch-steps)
-   and its medium.
+6. **Open a pull request.** The console shows greyed, as coming, until its [launch steps](#launch-steps) are set.
+   A pull request may stop at a coming console, or go on with them.
 
 ## The files of a folder
 
@@ -49,6 +57,7 @@ its emulators and game lists are its platform ([adding-a-platform.md](adding-a-p
 | `<folder>.glb`, `*.png` | the model and its textures |
 | `LICENSE.txt` | the model's licence and credit line, and what was changed |
 | `launch.json` | the launch steps, once animated |
+| `plinth.png`, `plinth_2x.png` | its picture on the plinth ([shared files](#shared-files)) |
 
 The manifest's fields:
 
@@ -118,35 +127,33 @@ console comes as a glb.
 |---|---|---|
 | `ConsoleVariant.kt` | one entry per folder (the scaffold adds it) | `ConsoleVariantTest` fails |
 | `README.md` | its credit line (the scaffold adds it) and its name in the table of consoles | `scripts/check_docs.py` fails on the credit |
-| `app/studio/logos/<slot>/<folder>.png` | its logo in the five slots (`between-mini`, `games-top`, `plinth-plate`, `rail-tile`, `ring-middle`), its official logo from Wikimedia Commons (public domain as too simple for copyright), credited in the README | `scripts/check_docs.py` fails |
+| `app/studio/logos/<slot>/<folder>.png` | its logo in the five slots, a transparent PNG centred in each slot's size: `between-mini` 33 px high and 154 wide at most, `games-top` 416 × 101, `plinth-plate` 358 × 90, `rail-tile` 151 × 102, `ring-middle` 282 × 69. Its official logo from Wikimedia Commons (public domain as too simple for copyright), credited in the README; a logo that does not read on a dark background also gets `<folder>.dark.png`, a light version | `scripts/check_docs.py` fails |
 | `app/data/credits.json` | its line on the settings' Credits page: the object's name as the app names it, its author, its licence and the path of its `LICENSE.txt`; a medium's or a box's model gets one too | `credits_test.gd` fails while a licence file under `app/carousel/` has no line |
-| `StudioTokens.GEL` | the platform's colour. The file is generated: give the hex value in the pull request | `tokens_test.gd` fails |
-| `app/data/turntable.json`, `app/data/studio_lights.json` | its pose on the plinth and its lights, written by the maintainers' tuning tool through the [debug bridge](debug-bridge.md) | it stands as drawn, under the default light |
+| `GEL` of `app/studio/studio_tokens.gd` | the console's colour, by folder. The file is generated: add the line as [lights-and-poses.md](lights-and-poses.md#design-values) says, and give the hex value in the pull request | `tokens_test.gd` fails |
+| `app/data/turntable.json`, `app/data/studio_lights.json` | its pose on the plinth and its lights ([lights-and-poses.md](lights-and-poses.md)) | it stands as drawn, under the default light |
 | `app/carousel/consoles/<folder>/plinth.png`, `plinth_2x.png` | its picture on the plinth of the **Add a console** and Edit forms, drawn by `scripts/bake_plinths.sh` (needs a display); draw it again when the model, its pose or its plinth lights change, and commit it with `scripts/plinths.json` | `scripts/build.sh` fails (`scripts/plinths.py check`) |
 
 ## Launch steps
 
-A console's launch animation is `launch.json`:
+A console's launch animation is its folder's `launch.json`, named by `launch` in `console.tres`: the steps the
+console, its parts and the game go through. [adding-a-launch-animation.md](adding-a-launch-animation.md) says how to
+write, play and check them. A console without steps plays a placeholder made from its parts' roles.
 
-| Key | Holds |
-|---|---|
-| `model_hash` | the fingerprint the steps were tuned on. `ConsoleModel.fingerprint()` hashes the seat, each moving part's property, role and values, and the bytes of the files drawn: steps tuned on another model are refused |
-| `choice` | the step at which the game is chosen |
-| `steps` | each one a whole state of the scene, reached from the previous one in `dur` seconds along its `ease`, then held `hold` seconds. Its values are grouped by what they move: `console`, `parts` (by property, in their own units), `disc`, `row`, `look`, `ui`, `fx` (`fx.black` grows the black from the seat, `fx.fade` darkens the screen). Centimetres and degrees. A missing value takes its default, a moving part its rest |
+Setting `launch` makes the console playable, and three things then follow:
 
-Steps are tuned outside the app, then become the folder's file, the fingerprint checked:
-
-```sh
-scripts/launch_steps.py <exported.json> --console ps2_slim --console-key ps2
-```
-
-Then set `launch` in `console.tres`. A console without steps plays a placeholder made from its parts' roles.
+- its platform needs every table its art is found in: `scripts/build.sh` runs `scripts/art_tables.py`, which fails
+  otherwise ([titles and prints](adding-a-platform.md#3-titles-and-prints), [art](adding-a-platform.md#4-art)). The
+  ScreenScraper table is built by the maintainers: until it ships, leave `launch` unset in the pull request;
+- the desktop demo changes: `DesktopDemoTest` fails and writes the new `kotlin/android/build/desktop.json` and
+  `kotlin/android/build/server.json`; copy them to `app/dev/demo/`;
+- its games show on the RomM server's shelf of boxes only once it has its box
+  ([adding-a-box.md](adding-a-box.md)).
 
 ## What the tests hold
 
 | Test | Holds |
 |---|---|
 | `app/test/carousel/consoles/console_folders_test.gd` | every folder: the manifest loads and its platform has a profile (INV-14); steps move only parts the console has and were tuned on its fingerprint; the contract (`moving_parts()`, `seat()`, `approach()`, `presented()`) reads no node; a console without steps plays the placeholder; the model stays under its triangle budget |
-| `app/test/assets/console_assets_test.gd` | every medium of the platform comes down its way in clear of the console's parts, takes its seat and turns on its spindle; a glb's meshes never degenerate and face the way their normals say |
+| `app/test/assets/console_assets_test.gd` | every medium of the platform comes down its way in clear of the console's parts and takes its seat; a glb's meshes never degenerate and face the way their normals say |
 | `ConsoleVariantTest` | the core's models and the folders match, both ways |
 | `scripts/check_docs.py` | a glb has its licence and credit, a console its logo in every slot |

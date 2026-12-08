@@ -29,13 +29,50 @@ Open an issue with a sketch first: where the screen sits, what each button does,
    `ScreenFlow._save_held`, and B lets it go once the save has lasted two seconds, the save going on; a game's
    properties hold theirs the same way while the plugin answers (`DiscProperties._asking`).
 5. **Input** goes through InputMap actions (`app/project.godot`), never raw keys or buttons. A confirms, B goes
-   back.
+   back. A new action is added in the editor (Project Settings, Input Map) with its pad button and a key, so the
+   desktop can press it too ([first-hour.md](first-hour.md)). A button added to a page that exists is the same: its
+   action, a `ButtonHint` in the page's `HintRow`, its text, its cue.
 6. **Focus sounds.** If the focus moves with directions, add the page to the `SoundEffects.MOVES` group
    ([sounds.md](sounds.md)).
 7. **Text** through `tr()`, in every language ([translating.md](translating.md#add-a-text-to-the-app)).
 8. **Traces.** `Diagnostics.trace("<area>", "<detail>")` at each step someone reading a log needs.
 9. **Rest.** Once still, nothing writes to the renderer: stop every tween and every `_process` that changes
    nothing; what moves on its own joins the `paced` group ([architecture.md](architecture.md#resting)).
+
+## Drawing a control
+
+The look's pieces are listed in [architecture.md](architecture.md#studio). A control of your own draws with them:
+
+| Need | Do |
+|---|---|
+| A colour of the background | read `Backdrop.palette` (a `Palette`: `ink`, `scrim`…) in `_draw`. `app/studio/palette_rect.gd` is the smallest example |
+| Something kept that was made from the palette (a material, a shader parameter, a texture) | make it again in `_notification(NOTIFICATION_THEME_CHANGED)`: the background changed |
+| Text | `StudioText.of(role, text)` with a `StudioTokens.Role`, then `fit(room)` and `draw(canvas, at, color)`; as a node, `StudioLabel` or `StudioPill` |
+| A size, a place or a timing of the design | its `StudioTokens` value. One that only this control uses is a `const` at its top, in px of the frame |
+| A controller button drawn | `ButtonGlyph`, or join the group `ButtonGlyph.GROUP` and redraw: `ScreenFlow` redraws the group when the user changes the buttons' style |
+| A place in the frame | `ScreenLayout.at(get_viewport())` ([below](#screens-of-every-shape)) |
+| The focus | visible on every control that takes it: `FocusScale` grows the focused one, `SatinStyle` gives Godot's own controls the focus ring |
+
+## Motion, and coming to rest
+
+| Need | Use |
+|---|---|
+| A motion replacing the one before | `tween = Motion.restart(self, tween)`: the old tween is killed, so two never fight |
+| Several named motions on one node | `Motion.animate(node, motions, key, seconds, easing, apply)` |
+| To wait for a tween that may be killed | `await Motion.played(tween)`: false when it was killed, where a wait on `finished` never returns |
+| A transition that can turn back half-way (a card opening, then B) | a `Motion.Timeline`, its parts sampled with `Motion.phase`, as `SettingsMenu` does |
+| A duration or a curve | a `StudioTokens` timing (`TR_FORM_OPEN_S`) and `Motion.curve(easing)`. Read it where the motion starts, never keep a copy: the [debug bridge](debug-bridge.md)'s `tune` changes these while the app runs |
+
+The app stops drawing once nothing moves ([architecture.md](architecture.md#resting)). A screen keeps that true when:
+
+1. every tween ends, and the one before is killed;
+2. a `_process` writes only what changed, and stops itself (`set_process(false)`) when it has nothing to do;
+3. what moves on its own without end (a float, a glow) is in the group `Resting.PACED` and multiplies its speed by
+   its `pace` member, which `Resting` brings down to 0 (`app/screens/logo_worm.gd`);
+4. a motion of the carousel that must not be slowed is named in `Resting.moving` (set in `carousel.gd`).
+
+`app/test/screens/at_rest_test.gd` shows the screen, waits, and fails with the names of the nodes still writing to
+the renderer: add one such test for the screen.
 
 ## A gesture on the carousel
 
@@ -45,12 +82,38 @@ gestures are read by `carousel_touch.gd` and `finger.gd`, a held direction by `h
 1. Add a `Command` to `CarouselState`, its rule in `command` where it belongs in the order, and its line in
    `_handle_input` of `carousel.gd`.
 2. Add its row to `carousel_state_test.gd`.
-3. Show its hint (a `ButtonHint` in `carousel.tscn`) only when the gesture applies.
+3. Show its hint only when the gesture applies: a `ButtonHint` in `carousel.tscn`, its `button` the pad's button
+   (`&"a"`, `&"x"`…), its `text` what it does.
 4. Give it its cue ([sounds.md](sounds.md#adding-a-sound-to-a-gesture)).
 5. If it starts something in flight that blocks presses, name that busy state in `Fixtures.alive`
    (`app/test/screens/fixtures.gd`).
 
-A finger never launches a game; only A does (INV-22).
+### Fingers
+
+| Piece | Does |
+|---|---|
+| `Finger` (`app/carousel/finger.gd`) | reads one finger as a tap, a long press, a drag or a flick; its limits are `SLOP`, `TAP_MS`, `FLICK_MS`, `LONG_MS`. Pure: times come from the caller |
+| `CarouselTouch` (`app/carousel/carousel_touch.gd`) | says what each of those means on the consoles, the games, the shelf of boxes and the properties; its header lists them all |
+| `FingerPress` (`app/screens/finger_press.gd`) | a finger lifted on a control sends the presses its button would: one path for the pad and the finger (`ButtonHint`, `ShelfChip`, `ConsoleSwitches`) |
+| `Pinch` | a pinch's zoom, in the close-ups |
+
+A tap on the item in the middle goes into it, a tap or a swipe beside it moves one item, however long or fast the
+swipe; a long press opens the properties; a drag on a game turns it. The mouse is a finger on a desktop. A finger
+never launches a game; only A does (INV-22).
+
+## Where things are
+
+| Part | Code | Tests |
+|---|---|---|
+| What a press means | `CarouselState.command` (pure rules), carried out by `Carousel._handle_input` | `app/test/carousel/carousel_state_test.gd` |
+| The games row | `ShelfRow` (the pool of `ShelfPlace`s, `_fit_width`), `GamesLayout` (poses, from `app/data/media_poses.json`), `MediaView` (one game's picture), `CarouselLayout` (the rows' moves, the repeat of a held direction, the float and sway) | `app/test/carousel/shelf_row_test.gd`, `app/test/studio/games/games_layout_test.gd`, `app/test/studio/views/media_view_test.gd` |
+| The consoles row and rail | `ConsoleRow`, `ConsoleRail`, `RailTile` | `app/test/carousel/consoles/consoles_screen_test.gd`, `app/test/studio/rail/console_rail_test.gd` |
+| The ordering ring | `ConsoleOrder`, `ConsoleWheel`, `ConsolePlacing`, `RingFit` | `app/test/carousel/consoles/console_order_test.gd`, `app/test/carousel/consoles/console_wheel_test.gd`, `app/test/studio/ring/ring_fit_test.gd` |
+| A game's properties | `DiscProperties` (opened by `Command.PROPERTIES`), its label chooser `LabelChooser` (`LabelStrip`, `LabelCard`), the framing of the user's own picture (`LabelFraming`, `LabelZone`), the name (`NameEditor`, `GamepadKeyboard`) | `app/test/carousel/properties/disc_properties_test.gd`, `app/test/carousel/properties/label_framing_test.gd`, `app/test/carousel/properties/name_editor_test.gd` |
+| The search ribbon | `GameSearch` over a `SearchModel` (opened by `Command.OPEN_SEARCH`) | `app/test/carousel/search/game_search_test.gd`, `app/test/carousel/search/search_model_test.gd` |
+| New games' badges and dots | `NewGames`, `NewServerGames`, `RailBadge`, `NewGameDots`; try them with `--new-games=gba:2` | `app/test/carousel/new_games_test.gd`, `app/test/carousel/server/new_boxes_test.gd` |
+| The "+" form | `AddConsole`, its lines (`StepField`, `ModelField`, `ModelSwatches`, `FormToggle`, `FormPill`), painted by `FormPaint` | `app/test/screens/add_console_test.gd`, `app/test/screens/console_edit_test.gd` |
+| The settings card | `SettingsMenu` ([adding-a-setting.md](adding-a-setting.md)) | `app/test/screens/settings_test.gd` |
 
 ## Tests
 

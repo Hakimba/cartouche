@@ -4,7 +4,8 @@ A background is drawn behind every screen and chosen on the settings card (Y, Ba
 the design's values. How a drawing follows the background: [architecture.md](architecture.md#studio).
 
 A background has one key, in snake case, the same in three lists, in the same order (`backdrop_test.gd` ties them).
-`device` is the one key without a scheme: it draws Light or Dark as the system's theme is.
+`device` is the one key without a scheme: it draws Light or Dark as the system's theme is, and stays last, so a new
+key goes just before it.
 
 | List | Gives | Where |
 |---|---|---|
@@ -31,7 +32,7 @@ A background has one key, in snake case, the same in three lists, in the same or
 
 2. **The core.** One entry in the `Backdrop` enum, its `@SerialName` the key, in the same place as its scheme. Run
    `cd kotlin && ./gradlew :core:test :android:testDebugUnitTest`, then copy the `desktop.json` that
-   `DesktopDemoTest` writes in the `kotlin/android` build folder to `app/dev/demo/desktop.json`.
+   `DesktopDemoTest` writes (`kotlin/android/build/desktop.json`) to `app/dev/demo/desktop.json`.
 3. **Its name.** One entry in `Backdrop.NAMES`, and the name in every `.po` file
    ([translating.md](translating.md#add-a-text-to-the-app)). The Background page shows a card per entry, drawn in
    its own scheme.

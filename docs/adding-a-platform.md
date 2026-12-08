@@ -9,10 +9,15 @@ model ([adding-a-console.md](adding-a-console.md)).
 |---|---|---|
 | [1. Definition and players](#1-the-definition-and-its-players) | `app/data/platforms/daijishou/` or `app/data/platforms/cartouche/` | always |
 | [2. Profile](#2-the-profile) | `app/data/platforms/profiles.json` | always |
-| [3. Titles and prints](#3-titles-and-prints) | `app/data/titles/<platform>.tsv`, `app/data/prints/<platform>.tsv` | to identify games; prints for cartridges |
-| [4. Art](#4-art) | `app/data/art/<platform>.tsv`, `app/data/box_art/<platform>.tsv`, `app/data/screenscraper/<platform>.tsv` | to get labels and boxes |
+| [3. Titles and prints](#3-titles-and-prints) | `app/data/titles/<platform>.tsv`, `app/data/prints/<platform>.tsv` | once a console of it plays; prints for cartridges |
+| [4. Art](#4-art) | `app/data/art/<platform>.tsv`, `app/data/box_art/<platform>.tsv`, `app/data/screenscraper/<platform>.tsv` | once a console of it plays |
 | [5. Curtain time](#5-curtain-time) | `app/data/launch/curtains.json` | slow emulators only |
-| [6. Check](#6-check) | | always |
+| [6. Saves](#6-saves) | `app/data/platforms/saves.json` | for its saves to follow the user through RomM |
+| [7. Check](#7-check) | | always |
+
+A console of the platform plays once its `launch` is set ([adding-a-console.md](adding-a-console.md#launch-steps)).
+From then on `scripts/build.sh` runs `scripts/art_tables.py`, which fails while a table or profile field it needs is
+missing; until then the console stays coming soon and its tables can follow.
 
 ## 1. The definition and its players
 
@@ -58,6 +63,7 @@ One entry of `app/data/platforms/profiles.json`, keyed by the platform's `unique
 
 ```json
 "gba": {
+  "romm": ["gba"],
   "media": "cartridge",
   "medium": {"default": "gba_cart"},
   "minimumGameBytes": 8192,
@@ -69,12 +75,13 @@ One entry of `app/data/platforms/profiles.json`, keyed by the platform's `unique
 
 | Key | Says |
 |---|---|
-| `media` | the kind of medium: `dvd`, `cartridge` or `minidisc` |
+| `romm` | the slugs a RomM server names the platform by (several allowed: `["snes", "sfam"]`); without it the server's games of this platform never show |
+| `media` | the kind of medium: `dvd` (any full-size disc: CD, GD-ROM, UMD), `cartridge` or `minidisc` |
 | `medium` | the medium folder its games are drawn with: `default`, and optionally `ntsc_u` and `ntsc_j` (`MediaRule.kt`). One not modelled yet is listed in `AWAITING` of `app/test/assets/media_assets_test.gd` and drawn on a stand-in |
 | `minimumGameBytes` | under this size, a file not identified is not a game. Pick a value under the smallest real game |
 | `minimumBytesByExtension` | optional: a lower floor for a format small by nature or an index file, beside the platform's own, such as `{"wad": 65536, "m3u": 0}` on the Wii under its 16 MB disc floor (see *Each file format* below). Use it only for a format a listed player opens as a game; the extension is written lower-case, without its dot, and matches in any case; a negative floor, or an extension given twice in any case, refuses the profiles file |
-| `screenScraperSystem` | optional: the number ScreenScraper gives this system |
-| `art` | what its scans show: `disc`, or `cartridge_front` with each cartridge's shape and label crop (`ArtKind.kt`). Without it no label is looked for |
+| `screenScraperSystem` | the number ScreenScraper gives this system: the `plateforme=` number in the address of the system's page on [screenscraper.fr](https://www.screenscraper.fr); needed once a console of it plays |
+| `art` | what its scans show: `disc`, or `cartridge_front` with each cartridge's shape and label crop (`ArtKind.kt`). Without it no label is looked for; needed once a console of it plays |
 | `scansBySerial` | optional: a site naming disc scans after a game's serial, and the serials' pattern (`SerialScans.kt`) |
 | `players` | optional: by player `uniqueId`, the `name` shown and the file `extensions` it opens, in place of the definition's (`PlayerFix`). Only what a device test proved: launch each format, archives included |
 
@@ -99,19 +106,26 @@ profile for each case (`ScanTest`), and launch one game of each format on a devi
 ## 3. Titles and prints
 
 The reference list identifies a game from its file and gives it its real title and region. It comes from a DAT of
-[libretro-database](https://github.com/libretro/libretro-database): Redump for discs, No-Intro for cartridges. A
+[libretro-database](https://github.com/libretro/libretro-database), named after the console: its Redump folder for discs,
+its No-Intro folder for cartridges (both under metadat). A
 cartridge platform also gets prints, each ROM's CRC32, read from its files by a reader in
 `kotlin/core/src/main/kotlin/app/cartouche/core/files/FileReading.kt` (a test fails when prints ship without one). A
-platform no reference list covers (Switch) has neither, and is named in `scripts/art_tables.py`.
+platform no reference list covers (Switch) has no titles, prints, ScreenScraper table or box extract (its labels and
+boxes are found by title in LaunchBox), and is named in `scripts/art_tables.py`.
 
 ```sh
 scripts/dat_titles.py "Sony - PlayStation 2.dat" > app/data/titles/ps2.tsv
 scripts/dat_titles.py --prints "Nintendo - Game Boy Advance.dat" > app/data/prints/gba.tsv
 ```
 
+Each new table gets its line in its folder's `README.md` (`app/data/titles/README.md`, `app/data/prints/README.md`):
+the source and its date. The same goes for the art tables below.
+
 ## 4. Art
 
-- **LaunchBox.** Download the Games Database's public dump (`Metadata.zip`), then extract the platform's scans:
+- **LaunchBox.** Download the Games Database's public dump
+  ([Metadata.zip](https://gamesdb.launchbox-app.com/Metadata.zip)); the platform's name is the one its site shows.
+  Then extract the platform's scans:
 
   ```sh
   scripts/launchbox_art.py Metadata.zip "Sony Playstation 2" > app/data/art/ps2.tsv
@@ -125,8 +139,10 @@ scripts/dat_titles.py --prints "Nintendo - Game Boy Advance.dat" > app/data/prin
       --type "Box - Spine" > app/data/box_art/ps2.tsv
   ```
 
-- **ScreenScraper.** The texture table `app/data/screenscraper/<platform>.tsv` is rebuilt by the project with its
-  developer key for each release (`app/data/screenscraper/README.md`). Open an issue to ask for a new platform's.
+- **ScreenScraper.** The texture table `app/data/screenscraper/<platform>.tsv` cannot be built by a
+  contributor: the maintainers rebuild it with the project's developer key for each release
+  (`app/data/screenscraper/README.md`). Open an issue to ask for a new platform's, and leave the console's `launch`
+  unset: it stays coming soon until the table ships.
 
 ## 5. Curtain time
 
@@ -134,10 +150,42 @@ While an emulator starts, a black curtain hides its own screens for `default_ms`
 `app/data/launch/curtains.json`. If an emulator takes longer to show its game, add its package under `emulators`
 with the time measured on a device: 2.5 s at most (`CurtainTimes.LONGEST`), a longer time is refused.
 
-## 6. Check
+## 6. Saves
+
+For the user's saves to follow them through their RomM server, each emulator of the platform has an entry in the
+`emulators` of `app/data/platforms/saves.json` (`SaveTable.kt`). An emulator without one keeps its saves on the
+device.
+
+```json
+{"name": "My Boy!", "packages": ["com.fastemulator.gba", "com.fastemulator.gbafree"], "place": "folder",
+ "folder": "MyBoy/save", "extensions": {"gba": ["sav"]}, "formats": {"gba": "raw"}}
+```
+
+| Key | Says |
+|---|---|
+| `name` | the emulator. It also names the folder the user picked for it: never rename one |
+| `packages` | the Android packages it is installed as |
+| `place` | where it keeps saves: `next_to_game` (beside the game: a launch then gives it write access to the console's folder, INV-01), `folder` (a folder of its own on shared storage, picked once by the user) or `locked` (private storage, or one memory card for every game: never synced) |
+| `folder` | for `folder`: its path on shared storage, where the picker opens |
+| `extensions` | by platform, the extensions of its save files; a first save takes the first one |
+| `formats` | by platform, the format of those saves: `raw` (battery memory, the same in every emulator), `n64-libretro`, `ps1-card`, `ds-dsv`, or a name of your own. Saves are exchanged only between emulators of the same format |
+| `cores` | RetroArch only: by core, the sub-folder its saves go in when RetroArch sorts them by core |
+| `suggested` | for `locked`: an emulator of the table that syncs the same console |
+
+`makers`, beside `emulators`, gives the format of the saves each core of RomM's own web player writes, by platform:
+add a core RomM names that the table lacks.
+
+- A key spelt wrong is dropped without a word, and a file that does not parse switches every save off, with a
+  trace alone. `SaveTableTest` reads the shipped file: add your emulator's case to it.
+- Check on a device, with a RomM server made for tests ([testing.md](testing.md#a-romm-server-for-tests)): the folder and
+  the exact file name the emulator writes, a first save's extension, RetroArch's sub-folder for the core, a save
+  taken from the server before the game starts with a copy of the old one kept, and the folder asked for at the
+  first launch.
+
+## 7. Check
 
 ```sh
-cd kotlin && ./gradlew :core:test --tests '*CatalogTest'      # every shipped file loads (INV-14)
+(cd kotlin && ./gradlew :core:test --tests '*CatalogTest')    # every shipped file loads (INV-14)
 GODOT=$GODOT scripts/test_godot.sh res://test/adapters        # the merged definitions, as the app reads them
 python3 scripts/art_tables.py                                 # a playable console has every table its art needs
 ```

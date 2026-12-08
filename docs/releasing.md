@@ -4,18 +4,18 @@ For maintainers. Merging to `main` publishes nothing; a release is a separate st
 [Semantic Versioning](https://semver.org), `0.x` for now: new features raise the minor number, fixes only the
 patch number.
 
-Work on a branch of its own, such as `release-0.4.0`.
+Work on a branch of its own, such as `release-X.Y.Z`.
 
-1. **Version.** In `app/export_presets.cfg`, set the new number (`version/name="0.4.0"`) and raise the version
-   code by one (`version/code=4`). Check the package name is still `package/unique_name="app.cartouche"`.
+1. **Version.** In `app/export_presets.cfg`, set the new number (`version/name="X.Y.Z"`) and raise the version
+   code (`version/code=`) by one. Check the package name is still `package/unique_name="app.cartouche"`.
 2. **Changelog.** In `CHANGELOG.md`, rename the Unreleased section to the version and its day
-   (`## [0.4.0] - 2026-12-01`) and add an empty Unreleased above it. Sections follow
+   (`## [X.Y.Z] - 2026-12-31`, its date) and add an empty Unreleased above it. Sections follow
    [Keep a Changelog](https://keepachangelog.com), in sentences a player understands. Link issues with relative
    links (`../../issues/<number>`) and thank their reporters.
 3. **Media.** If the look changed, replace the clips of `docs/media/`: short animated WebP files of the demo
    library, at real speed.
-4. **Full check.** `scripts/build.sh`. Its `scripts/check_release.sh` exports a release pack, fails if any file of
-   `app/dev/bridge/` is in it (INV-24), then starts it and fails on a script error or unless the carousel is
+4. **Full check.** `scripts/build.sh`. Its `scripts/check_release.sh` exports a release pack, fails if the bridge or a
+   debug-only script of `app/dev/` is in it (INV-24), then starts it and fails on a script error or unless the carousel is
    restored on a game. If the release touches something measured, run the
    [benchmarks](device-testing.md#benchmarks) and compare with the last release.
 5. **The engine template.** Build it if its fingerprint changed (`scripts/godot_template.sh build`): an export
@@ -38,7 +38,7 @@ Work on a branch of its own, such as `release-0.4.0`.
    labels are still there.
 8. **Commit and merge.** One commit, `Cartouche X.Y.Z: <what is new, in a phrase>`, merged to `main`.
 9. **Publish.** Push `main`, tag, and create the GitHub release with the APK, its notes the version's section of
-   `CHANGELOG.md`:
+   `CHANGELOG.md` copied into `build/notes.md`:
 
    ```sh
    git tag vX.Y.Z && git push origin vX.Y.Z

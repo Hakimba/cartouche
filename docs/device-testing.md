@@ -39,6 +39,9 @@ Keep the user's data safe:
   their own.
 - The app comes back where it was left, and A on a game starts its emulator: take a screenshot before pressing A.
   `--launch=rehearse` plays a launch without starting anything.
+- Pair a test build only with a RomM server made for tests ([testing.md](testing.md#a-romm-server-for-tests)),
+  never your own: saves follow the games, and a test
+  build would send and take them.
 
 ## Traces
 
@@ -57,7 +60,8 @@ with `--bridge`. No test covers this path: try it on a demo library first.
 
 ## Benchmarks
 
-`scripts/bench.sh` measures the debug build installed as `app.cartouche` (so on a device without a release): cold
+`scripts/bench.sh` measures the debug build installed as `app.cartouche`, or as a test package with
+`CARTOUCHE_PACKAGE=app.cartouche.test scripts/bench.sh …`: cold
 starts, then each scenario of `CarouselBench` for a fixed time, at several library sizes. Run it only when a change
 touches something measured: the scan, the library's loading, the carousel's frame cost, image decoding, the start.
 
@@ -71,9 +75,38 @@ scripts/bench.sh --record build/bench.jsonl --label before 150 1000      # sizes
 | `--record FILE`, `--label TEXT` | appends each measure to FILE as one JSON line, the label naming the run |
 | `--scenarios session` | keeps only the scenarios named; the starts stay |
 | `--starts 0` | leaves the cold starts out |
-| the size `real` | uses the library on the device: the label pictures are set aside while their download is measured, then put back |
+| the size `real` | uses the library on the device: the label pictures are set aside while their download is measured, then put back; the selected game is launched once, and its emulator stopped |
 
 The `session` scenario plays about five minutes of use and reports frames and memory as a whole and part by part
 (recorded as session/scroll, session/enter and so on); the app is then left as a game's launch leaves it and its
 memory read again (`paused`). Run the bench before and after a change, with the same sizes. More than 10 % slower is a regression to
 fix or explain in the pull request.
+
+### Scenarios
+
+Each is a part of `CarouselBench` (`app/dev/carousel_bench.gd`, its header says what each one plays), started with
+`--bench=<name>`. It traces one line of frame statistics and memory, `bench: <name>: frames=… p95_ms=…`.
+
+| Scenarios | Measure |
+|---|---|
+| `scroll`, `turn`, `swipe`, `step`, `enter`, `properties`, `order`, `placing`, `type_chooser`, `plinth`, `soft_media` | a motion, the app kept awake |
+| `idle`, `idle_consoles`, `settings` | what a still screen costs, once the app rests |
+| `scrape` | scrolling while the labels download |
+| `launch` | one launch: its frames, the time to check the game and to start it |
+| `session` | five minutes of use, part by part |
+
+`scripts/bench.sh` runs `scroll`, `enter`, `step`, `turn`, `properties`, `order`, `swipe`, `idle`, `idle_consoles`
+and `session` (`--scenarios` keeps some of them), and `scrape` and `launch` on the size `real`. One scenario also runs on a desktop, to see that it plays; its
+numbers are the computer's, never a result:
+
+```sh
+$GODOT --path app -- --welcome=skip --bench=step        # 35 s, then read the "Cartouche bench:" line and close the window
+```
+
+To add a scenario, in `app/dev/carousel_bench.gd`:
+
+1. say what it plays in the header;
+2. start it in `_ready` and drive it in `_process`; an action held from start to end goes in `_HELD` instead;
+3. name it in the first list of `_ready` if it starts on the consoles screen, in the last if it is measured at
+   rest: every other scenario goes into the games and keeps the app awake;
+4. add it to `scenarios` in `scripts/bench.sh` if every run should measure it.

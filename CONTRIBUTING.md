@@ -1,7 +1,8 @@
 # Contributing to Cartouche
 
-What a contribution must respect, how to build and check the app, and what a pull request needs. The code is
-mapped in [docs/README.md](docs/README.md).
+What a contribution must respect, how to build and check the app, and what a pull request needs. To run the app
+and make a first change, start with [docs/first-hour.md](docs/first-hour.md); the code is mapped in
+[docs/README.md](docs/README.md), with one guide per kind of change.
 
 ## Licence and what you may bring in
 
@@ -10,7 +11,8 @@ under the same licence. Every new source file starts with `SPDX-License-Identifi
 
 - **Your own work only.** Never copy code, pictures, sounds, icons or layouts from another launcher or front-end,
   even an open-source one. If you studied another app, write your version from scratch.
-- **3D models** under CC0, CC-BY or CC-BY-SA only. The licence text stays beside the model (`LICENSE.txt` in its
+- **3D models** under CC-BY-4.0, with the credit line of their download; for CC0, CC-BY-SA or a model of your own,
+  open an issue first: the scaffolds read that credit line. The licence text stays beside the model (`LICENSE.txt` in its
   folder, like `app/carousel/consoles/nes/LICENSE.txt`) and the author is credited in the README.
 - **Third-party data** (game lists, emulator definitions) keeps its licence file next to it and is credited in the
   README.
@@ -52,8 +54,9 @@ at its end, as there is no emulator. A device is needed only for what Android do
 | Step | On failure, read |
 |---|---|
 | `scripts/check_docs.py` | the `file:line` it prints. It reads only tracked files: `git add` a new file first |
-| `gdlint` on every app script (`gdlintrc`) | `build/gdlint.log` |
+| `gdlint` on every app script (`gdlintrc`), no more than two blank lines in a row | `build/gdlint.log` |
 | the engine template's checks: no class of `tools/godot/cartouche.gdbuild` named, the pipeline list whole | the message ([the engine template](docs/README.md#the-engine-template)) |
+| the data checks: each console's plinth picture (`scripts/plinths.py`), each playable console's art tables (`scripts/art_tables.py`) | the message |
 | Kotlin: `ktlint`, tests, Android lint, the plugin's build | Gradle's output, then `build/reports/` of each module in `kotlin/` |
 | every GDScript test, the asset checks included | `build/test-godot.log`, each file's own log in `build/test-godot/` |
 | `scripts/check_release.sh`: a release pack holds no debug bridge and starts | its output |
@@ -93,8 +96,9 @@ gets no ScreenScraper image. Tests never use real credentials.
 
 ## Pull requests
 
-One change per pull request. A big change (a new screen, a new setting, a change of how something works) starts
-with an issue, so it is agreed before you spend time on code. A good pull request:
+Fork the repository, branch from `main`, and open the pull request against `main`. One change per pull request. A
+big change (a new screen, a new setting, a change of how something works) starts with an issue, so it is agreed
+before you spend time on code. A good pull request:
 
 - says what changes for the user, in one or two sentences, and why, and links the issue it closes;
 - has tests for the new behaviour, and `scripts/build.sh` passes;
