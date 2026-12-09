@@ -43,7 +43,7 @@ entry names the type or file that holds it.
 - **Edit**: the form X opens on a console, the one adding a console, its type locked: its model (chosen among
   swatches), folder, emulator and options, and Remove (`AddConsole`, `ModelSwatches`).
 - **Engine template**: the Android build of Godot the APK is exported with: Cartouche's own
-  (`scripts/godot_template.sh`) or Godot's official one.
+  (`scripts/godot_template.sh`, Godot with the patches of `tools/godot/patches/`) or Godot's official one.
 - **Facts**: what a game file's bytes say about which game it is: a serial, a print, or nothing (`FileFacts`).
 - **Fingerprint**: a hash of what launch steps are tuned on (a console's dimensions and moving parts), carried in
   `launch.json` as `model_hash` (`ConsoleModel.fingerprint`).

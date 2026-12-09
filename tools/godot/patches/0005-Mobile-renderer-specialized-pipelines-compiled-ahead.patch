@@ -1,13 +1,25 @@
-Mobile renderer: specialized pipelines compiled ahead when ubershaders are off
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cartouche maintainers <maintainers@cartouche.invalid>
+Date: Thu, 12 Nov 2026 16:59:06 +0100
+Subject: [PATCH] Mobile renderer: specialized pipelines compiled ahead when
+ ubershaders are off
 
 rendering/shader_compiler/ubershaders/specialized_pipelines (default empty): twelve numbers per pipeline, as
 printed by a run with rendering/shader_compiler/ubershaders/print_specialized_pipelines. With ubershaders off,
 each one is compiled in the background, behind every other task, as soon as a surface it names is known; a frame
-that needs one before its turn compiles it itself. Applies after 0002. Against godotengine/godot 4.7.2-stable
-(ed1daf0).
+that needs one before its turn compiles it itself. Builds on the ubershaders setting.
+
+Upstream: not proposed.
+---
+ .../forward_mobile/render_forward_mobile.cpp  | 126 +++++++++++++++++-
+ .../forward_mobile/render_forward_mobile.h    |  38 ++++++
+ .../scene_shader_forward_mobile.cpp           |   1 +
+ .../scene_shader_forward_mobile.h             |   2 +
+ .../renderer_rd/pipeline_hash_map_rd.h        |  72 +++++++++-
+ 5 files changed, 236 insertions(+), 3 deletions(-)
 
 diff --git a/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp b/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp
-index aa312fc..1d74e81 100644
+index aa312fca7a2882a59c7ad31593c7d6fa2532c355..1d74e81594fa74cf311e54dbdd4ba886ba3b3507 100644
 --- a/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp
 +++ b/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp
 @@ -2589,7 +2589,15 @@ void RenderForwardMobile::_render_list_template(RenderingDevice::DrawListID p_dr
@@ -160,7 +172,7 @@ index aa312fc..1d74e81 100644
  		print_verbose("Ubershaders: Enabled");
  	}
 diff --git a/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.h b/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.h
-index 0b156b0..64b757e 100644
+index 0b156b05f1a7f486846dd54d6d71ca9b7d01f59a..64b757e9e4e256b0387ca151d0a1f66f225a5072 100644
 --- a/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.h
 +++ b/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.h
 @@ -75,6 +75,41 @@ private:
@@ -216,7 +228,7 @@ index 0b156b0..64b757e 100644
  	void _update_dirty_geometry_instances();
  	void _update_dirty_geometry_pipelines();
 diff --git a/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.cpp b/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.cpp
-index 0d598bf..9fb4c1c 100644
+index 0d598bf149632d70cedbc93c16f1e5d6fab715eb..9fb4c1cd0e5b32680d6280095d401a3a3e08deb5 100644
 --- a/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.cpp
 +++ b/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.cpp
 @@ -44,6 +44,7 @@ void SceneShaderForwardMobile::ShaderData::set_code(const String &p_code) {
@@ -228,7 +240,7 @@ index 0d598bf..9fb4c1c 100644
  	uniforms.clear();
  	_clear_vertex_input_mask_cache();
 diff --git a/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.h b/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.h
-index 78d7c94..85b334b 100644
+index 78d7c94dfbb937eeea8e56e9ca68d5b34c3de905..85b334b2aca8577c88f46a07944430b804da8fd6 100644
 --- a/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.h
 +++ b/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.h
 @@ -234,6 +234,8 @@ public:
@@ -241,7 +253,7 @@ index 78d7c94..85b334b 100644
  		DepthDraw depth_draw;
  		DepthTest depth_test;
 diff --git a/servers/rendering/renderer_rd/pipeline_hash_map_rd.h b/servers/rendering/renderer_rd/pipeline_hash_map_rd.h
-index 18a5ef6..a926e33 100644
+index 18a5ef6d7e1ece216e90fc83e0d7a6c28d87f7d2..a926e3346ca5aa4881fd1583919c71754d4d9885 100644
 --- a/servers/rendering/renderer_rd/pipeline_hash_map_rd.h
 +++ b/servers/rendering/renderer_rd/pipeline_hash_map_rd.h
 @@ -55,6 +55,10 @@ private:

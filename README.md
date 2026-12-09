@@ -75,6 +75,7 @@ Where to start:
 | run the app on your computer in a few minutes, with Godot alone, and make a first change | [docs/first-hour.md](docs/first-hour.md) |
 | build, check and send a change | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | find your way in the code, with one short guide per kind of addition | [docs/README.md](docs/README.md) |
+| change the engine: Cartouche is exported with Godot and a few patches of its own, kept in this repository | [docs/changing-the-engine.md](docs/changing-the-engine.md) |
 
 ## Building
 
@@ -89,7 +90,8 @@ Kotlin with [Arrow](https://arrow-kt.io). It runs on Android 11 to 16, arm64 wit
 demo library, to work on the screens without a device. The build needs Godot 4.7.2 with its export templates,
 JDK 17, the Android SDK, Python 3 and gdtoolkit 4: [CONTRIBUTING.md](CONTRIBUTING.md#build-and-check) has the exact
 versions, [docs/README.md](docs/README.md#the-engine-template) the lighter engine template releases are exported
-with.
+with: Godot with a few patches kept in this repository, which
+[docs/changing-the-engine.md](docs/changing-the-engine.md) says how to change.
 
 ## How art is found
 

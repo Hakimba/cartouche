@@ -1,10 +1,22 @@
-[Android] Add export option for R8 code minification and obfuscation in Gradle builds
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gustavo Maciel <gustamaciel2012@hotmail.com>
+Date: Fri, 18 Sep 2026 00:22:46 +0000
+Subject: [PATCH] [Android] Add export option for R8 code minification and
+ obfuscation in Gradle builds
 
-Upstream commit f2fbde174af221d3434290fe0c544e943103dab1 (godotengine/godot, author Gustavo Maciel, MIT),
-unchanged. Against 4.7.2-stable (ed1daf0).
+Upstream: merged, godotengine/godot f2fbde174af221d3434290fe0c544e943103dab1 (MIT), unchanged. Goes when
+the engine version holds it.
+---
+ .../EditorExportPlatformAndroid.xml            |  5 +++++
+ platform/android/export/export_plugin.cpp      |  8 ++++++++
+ platform/android/java/app/build.gradle         |  4 ++++
+ platform/android/java/app/config.gradle        |  8 ++++++++
+ platform/android/java/app/proguard-rules.pro   | 18 ++++++++++++++++++
+ 5 files changed, 43 insertions(+)
+ create mode 100644 platform/android/java/app/proguard-rules.pro
 
 diff --git a/platform/android/doc_classes/EditorExportPlatformAndroid.xml b/platform/android/doc_classes/EditorExportPlatformAndroid.xml
-index 2e96deed..3a5186bc 100644
+index 2e96deed15c0a367fd7e3bb97e243253f5a19fb1..3a5186bc0d9ceef140a128ad809fb20bf1b5f9af 100644
 --- a/platform/android/doc_classes/EditorExportPlatformAndroid.xml
 +++ b/platform/android/doc_classes/EditorExportPlatformAndroid.xml
 @@ -62,6 +62,11 @@
@@ -20,10 +32,10 @@ index 2e96deed..3a5186bc 100644
  			The Android API level on which the application is designed to run (used during Gradle build). See [url=https://developer.android.com/guide/topics/manifest/uses-sdk-element#uses]android:targetSdkVersion[/url].
  		</member>
 diff --git a/platform/android/export/export_plugin.cpp b/platform/android/export/export_plugin.cpp
-index 2e3d91eb..55960af3 100644
+index a727fabe76c84cacacf6ea1bce349e1b4d5d2e8a..3c6fd25dd66d865150248e9b54ec6b95578c7876 100644
 --- a/platform/android/export/export_plugin.cpp
 +++ b/platform/android/export/export_plugin.cpp
-@@ -2104,6 +2104,11 @@ String EditorExportPlatformAndroid::get_export_option_warning(const EditorExport
+@@ -2111,6 +2111,11 @@ String EditorExportPlatformAndroid::get_export_option_warning(const EditorExport
  			if (bool(p_preset->get("gradle_build/compress_native_libraries")) && !gradle_build_enabled) {
  				return TTR("\"Compress Native Libraries\" is only valid when \"Use Gradle Build\" is enabled.");
  			}
@@ -35,7 +47,7 @@ index 2e3d91eb..55960af3 100644
  		} else if (p_name == "gradle_build/export_format") {
  			bool gradle_build_enabled = p_preset->get("gradle_build/use_gradle_build");
  			if (int(p_preset->get("gradle_build/export_format")) == EXPORT_FORMAT_AAB && !gradle_build_enabled) {
-@@ -2188,6 +2193,7 @@ void EditorExportPlatformAndroid::get_export_options(List<ExportOption> *r_optio
+@@ -2195,6 +2200,7 @@ void EditorExportPlatformAndroid::get_export_options(List<ExportOption> *r_optio
  	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "gradle_build/gradle_build_directory", PROPERTY_HINT_PLACEHOLDER_TEXT, "res://android"), "", false, false));
  	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "gradle_build/android_source_template", PROPERTY_HINT_GLOBAL_FILE, "*.zip"), ""));
  	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "gradle_build/compress_native_libraries"), false, false, true));
@@ -43,7 +55,7 @@ index 2e3d91eb..55960af3 100644
  	r_options->push_back(ExportOption(PropertyInfo(Variant::INT, "gradle_build/export_format", PROPERTY_HINT_ENUM, "Export APK,Export AAB"), EXPORT_FORMAT_APK, false, true));
  	// Using String instead of int to default to an empty string (no override) with placeholder for instructions (see GH-62465).
  	// This implies doing validation that the string is a proper int.
-@@ -3666,6 +3672,7 @@ Error EditorExportPlatformAndroid::export_project_helper(const Ref<EditorExportP
+@@ -3887,6 +3893,7 @@ Error EditorExportPlatformAndroid::export_project_helper(const Ref<EditorExportP
  		String sign_flag = bool_to_string(should_sign);
  		String zipalign_flag = "true";
  		String compress_native_libraries_flag = bool_to_string(p_preset->get("gradle_build/compress_native_libraries"));
@@ -51,7 +63,7 @@ index 2e3d91eb..55960af3 100644
  
  		Vector<String> android_libraries;
  		Vector<String> android_dependencies;
-@@ -3743,6 +3750,7 @@ Error EditorExportPlatformAndroid::export_project_helper(const Ref<EditorExportP
+@@ -3964,6 +3971,7 @@ Error EditorExportPlatformAndroid::export_project_helper(const Ref<EditorExportP
  		cmdline.push_back("-Pperform_zipalign=" + zipalign_flag); // argument to specify whether the build should be zipaligned.
  		cmdline.push_back("-Pperform_signing=" + sign_flag); // argument to specify whether the build should be signed.
  		cmdline.push_back("-Pcompress_native_libraries=" + compress_native_libraries_flag); // argument to specify whether the build should compress native libraries.
@@ -60,7 +72,7 @@ index 2e3d91eb..55960af3 100644
  		// NOTE: The release keystore is not included in the verbose logging
  		// to avoid accidentally leaking sensitive information when sharing verbose logs for troubleshooting.
 diff --git a/platform/android/java/app/build.gradle b/platform/android/java/app/build.gradle
-index 7107c4b5..8eddedd2 100644
+index 7107c4b5d480b4ba82ecd98d4ba0eb480958b3f1..8eddedd21a84915c043d5f821688a2a9032ae20c 100644
 --- a/platform/android/java/app/build.gradle
 +++ b/platform/android/java/app/build.gradle
 @@ -222,6 +222,10 @@ android {
@@ -75,10 +87,10 @@ index 7107c4b5..8eddedd2 100644
              // performed for Godot gradle builds.
              zipAlignEnabled shouldZipAlign()
 diff --git a/platform/android/java/app/config.gradle b/platform/android/java/app/config.gradle
-index 767d3037..6770dc35 100644
+index 872f6bbbefa2069a6beb762b16d3e91cf40d9400..52e9a4d9e560c3ed3fe2fc5749c2fba435050912 100644
 --- a/platform/android/java/app/config.gradle
 +++ b/platform/android/java/app/config.gradle
-@@ -413,3 +413,11 @@ ext.getAddonsDirectory = { ->
+@@ -409,3 +409,11 @@ ext.getAddonsDirectory = { ->
      String addonsDirectory = project.hasProperty("addons_directory") ? project.property("addons_directory") : ""
      return addonsDirectory
  }
@@ -92,7 +104,7 @@ index 767d3037..6770dc35 100644
 +}
 diff --git a/platform/android/java/app/proguard-rules.pro b/platform/android/java/app/proguard-rules.pro
 new file mode 100644
-index 00000000..d1c201f3
+index 0000000000000000000000000000000000000000..d1c201f3efca33313c2cd0d78ebc11fce92b2807
 --- /dev/null
 +++ b/platform/android/java/app/proguard-rules.pro
 @@ -0,0 +1,18 @@

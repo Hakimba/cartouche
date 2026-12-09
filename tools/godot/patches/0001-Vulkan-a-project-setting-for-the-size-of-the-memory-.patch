@@ -1,10 +1,19 @@
-Vulkan: a project setting for the size of the memory blocks
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cartouche maintainers <maintainers@cartouche.invalid>
+Date: Thu, 12 Nov 2026 16:59:06 +0100
+Subject: [PATCH] Vulkan: a project setting for the size of the memory blocks
 
 rendering/rendering_device/vulkan/memory_block_size_mb (0 = the allocator's default, 256 MiB) sets
-VmaAllocatorCreateInfo::preferredLargeHeapBlockSize. Against godotengine/godot 4.7.2-stable (ed1daf0).
+VmaAllocatorCreateInfo::preferredLargeHeapBlockSize.
+
+Upstream: not proposed.
+---
+ core/config/project_settings.cpp                  | 1 +
+ drivers/vulkan/rendering_device_driver_vulkan.cpp | 4 ++++
+ 2 files changed, 5 insertions(+)
 
 diff --git a/core/config/project_settings.cpp b/core/config/project_settings.cpp
-index 0e078c32..3957846a 100644
+index 0e078c32c978281a98cdd8e05708c3ddd972039d..3957846af8d0b15e604a3e850dee8dd74c1a7340 100644
 --- a/core/config/project_settings.cpp
 +++ b/core/config/project_settings.cpp
 @@ -1829,6 +1829,7 @@ ProjectSettings::ProjectSettings() {
@@ -16,7 +25,7 @@ index 0e078c32..3957846a 100644
  	GLOBAL_DEF_RST("rendering/rendering_device/d3d12/max_resource_descriptors", 65536);
  	custom_prop_info["rendering/rendering_device/d3d12/max_resource_descriptors"] = PropertyInfo(Variant::INT, "rendering/rendering_device/d3d12/max_resource_descriptors", PROPERTY_HINT_RANGE, "512,1000000");
 diff --git a/drivers/vulkan/rendering_device_driver_vulkan.cpp b/drivers/vulkan/rendering_device_driver_vulkan.cpp
-index 4b1bd9fd..ee125f7d 100644
+index 4b1bd9fd0e98da0a1ac84b22e7e265ce8c769fe4..ee125f7de00af3793d642a7fef45d60c45a75c3f 100644
 --- a/drivers/vulkan/rendering_device_driver_vulkan.cpp
 +++ b/drivers/vulkan/rendering_device_driver_vulkan.cpp
 @@ -1562,6 +1562,10 @@ Error RenderingDeviceDriverVulkan::_initialize_allocator() {

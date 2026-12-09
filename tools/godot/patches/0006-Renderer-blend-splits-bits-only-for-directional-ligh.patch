@@ -1,11 +1,20 @@
-Renderer: the blend-splits bits of a pipeline are set only for directional lights that have a shadow
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cartouche maintainers <maintainers@cartouche.invalid>
+Date: Thu, 12 Nov 2026 16:59:06 +0100
+Subject: [PATCH] Renderer: blend-splits bits only for directional lights that
+ have a shadow
 
 The field they are read from is written only for such a light; for the others it held whatever the memory did,
 so the same scene asked for different specialized pipelines from one run to the next. The shader reads the bit
-only for a light that has a shadow. Against godotengine/godot 4.7.2-stable (ed1daf0).
+only for a light that has a shadow.
+
+Upstream: not proposed.
+---
+ servers/rendering/renderer_rd/storage_rd/light_storage.h | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
 
 diff --git a/servers/rendering/renderer_rd/storage_rd/light_storage.h b/servers/rendering/renderer_rd/storage_rd/light_storage.h
-index 71043e4..5998327 100644
+index 71043e449bd9875d1abb0778826c6c7c5c326e84..59983275740848f2fa3321be3589aaf8d7bd636e 100644
 --- a/servers/rendering/renderer_rd/storage_rd/light_storage.h
 +++ b/servers/rendering/renderer_rd/storage_rd/light_storage.h
 @@ -837,7 +837,9 @@ public:

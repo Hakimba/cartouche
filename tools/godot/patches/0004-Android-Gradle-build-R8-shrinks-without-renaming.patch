@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cartouche maintainers <maintainers@cartouche.invalid>
+Date: Thu, 12 Nov 2026 16:59:06 +0100
+Subject: [PATCH] Android Gradle build: R8 shrinks without renaming
+
+Builds on the R8 export option.
+
+Upstream: not proposed.
+---
+ platform/android/java/app/proguard-rules.pro | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/platform/android/java/app/proguard-rules.pro b/platform/android/java/app/proguard-rules.pro
+index d1c201f3efca33313c2cd0d78ebc11fce92b2807..0a385b05786cdbc1b05a587d97e1b8e52b17acbd 100644
+--- a/platform/android/java/app/proguard-rules.pro
++++ b/platform/android/java/app/proguard-rules.pro
+@@ -16,3 +16,6 @@
+ -keep public class * extends android.app.Activity
+ -keep public class * extends android.app.Application
+ -keep public class * extends android.app.Service
++
++# Stack traces and the names the engine looks up stay readable.
++-dontobfuscate

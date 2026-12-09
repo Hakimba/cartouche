@@ -24,6 +24,7 @@ Build and check commands, the rules of the code and what a pull request needs ar
 | give a console its box on the RomM server's shelf | [adding-a-box.md](adding-a-box.md) |
 | add a platform, or fix an emulator, its extensions or its art | [adding-a-platform.md](adding-a-platform.md) |
 | add a plugin call, an art source, a file reader, a server call, a stored field | [extending-the-core.md](extending-the-core.md) |
+| change the engine itself, or move to a new Godot version | [changing-the-engine.md](changing-the-engine.md) |
 | add a setting | [adding-a-setting.md](adding-a-setting.md) |
 | add a background | [adding-a-background.md](adding-a-background.md) |
 | add or change a screen or a gesture, on screens of every shape | [adding-a-screen.md](adding-a-screen.md) |
@@ -105,17 +106,23 @@ runs on either: without the template the app is the same, with more graphics mem
 
 | Command | Does |
 |---|---|
-| `scripts/godot_template.sh build` | builds the template: Godot 4.7.2, the six patches, the options below. About an hour; needs `scons` and the NDK. Nothing else runs it |
-| `scripts/godot_template.sh fingerprint` | the hash of the engine version and of every file of `tools/godot/`. The build is kept under that name in `~/.cache/cartouche/godot/`; when it changes, exports use the official template until the next build |
+| `scripts/godot_template.sh build` | builds the template: Godot 4.7.2, the patches, the options below. About an hour; needs `scons` and the NDK. Nothing else runs it |
+| `scripts/godot_template.sh fingerprint` | the hash of the engine version, of the lines the patches change and of the options. The build is kept under that name in `~/.cache/cartouche/godot/`; when it changes, exports use the official template until the next build |
 | `scripts/godot_template.sh zip` | the cached template's path; fails when there is none |
+| `scripts/godot_template.sh source`, `export` | the engine checked out with one commit per patch, and its commits written back as the patches: [changing-the-engine.md](changing-the-engine.md) |
+
+The patches of `tools/godot/patches/`, applied in order:
+
+| Patch | What it does |
+|---|---|
+| 0001 | a project setting for smaller Vulkan memory blocks, so less graphics memory stays reserved (`app/project.godot` sets 32 MiB) |
+| 0002 | a project setting turning ubershaders off: a pipeline is compiled when first drawn, and the driver keeps far less memory |
+| 0003, 0004 | R8 shrinks the release build's Java and Kotlin code, without renaming |
+| 0005 | two project settings: the list of pipelines compiled in the background as soon as a model is loaded, and a switch printing each pipeline drawn |
+| 0006 | a directional light without a shadow gives its pipelines the same key in every run |
 
 | File | What it does |
 |---|---|
-| `tools/godot/patches/0001-vma-block-size-setting.diff` | a project setting for smaller Vulkan memory blocks, so less graphics memory stays reserved (`app/project.godot` sets 32 MiB) |
-| `tools/godot/patches/0002-ubershaders-setting.diff` | a project setting turning ubershaders off: a pipeline is compiled when first drawn, and the driver keeps far less memory |
-| `tools/godot/patches/0003-r8-minification.diff`, `tools/godot/patches/0004-r8-keep-names.diff` | R8 shrinks the release build's Java and Kotlin code, without renaming |
-| `tools/godot/patches/0005-specialized-pipelines.diff` | two project settings: the list of pipelines compiled in the background as soon as a model is loaded, and a switch printing each pipeline drawn |
-| `tools/godot/patches/0006-blend-splits-of-shadowless-lights.diff` | a directional light without a shadow gives its pipelines the same key in every run |
 | `tools/godot/scons_options.txt` | link-time optimisation, and the engine parts the app never uses left out (physics, navigation, XR, networking, video, CSG…) |
 | `tools/godot/cartouche.gdbuild` | the node and resource classes left out |
 
