@@ -13,6 +13,9 @@ extends Control
 ## Every backdrop in the tree.
 static var _all: Array[Cyclorama] = []
 
+## Drawn still, its veil never moving, and hiding no other backdrop: the second screen's, whose frames are copied
+## only when what it shows changes.
+var frozen := false
 ## A preview's own backdrop; none: the one shown.
 var palette: Palette:
 	set(value):
@@ -113,13 +116,14 @@ func _lay_out() -> void:
 ## What moves follows, while shown: a backdrop hidden behind a screen in front, or behind another backdrop, draws
 ## nothing.
 func _follow() -> void:
-	set_process(is_visible_in_tree() and _drawn_veil and not _hidden())
+	set_process(not frozen and is_visible_in_tree() and _drawn_veil and not _hidden())
 
 
 ## Whether a backdrop drawn full size and shown stands in front of this one, drawn full size too.
 func _hidden() -> bool:
 	return not palette and _all.any(func(other: Cyclorama) -> bool:
-		return other != self and not other.palette and other.is_visible_in_tree() and other._in_front_of(self))
+		return other != self and not other.palette and not other.frozen and other.is_visible_in_tree() \
+			and other._in_front_of(self))
 
 
 ## Whether this backdrop is drawn after [param other]: on a higher canvas layer, or later in the tree on the same.

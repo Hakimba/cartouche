@@ -34,10 +34,21 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
+# The screen it is on, which can change: on a dual-screen device some rows go to the lower one.
+func _enter_tree() -> void:
+	get_viewport().size_changed.connect(_pin)
+	# Once its children are in the tree too.
+	if is_node_ready():
+		_pin.call_deferred()
+
+
+func _exit_tree() -> void:
+	get_viewport().size_changed.disconnect(_pin)
+
+
 func _ready() -> void:
 	add_to_group(GROUP)
 	set_notify_transform(true)
-	get_viewport().size_changed.connect(_pin)
 	_pin()
 	_fit()
 
@@ -49,6 +60,9 @@ func _notification(what: int) -> void:
 
 ## Its fixed place on the screen, at its bottom left, wherever the screen's own parts start and wherever they move.
 func _pin() -> void:
+	# Called late after a move, it may have left the tree again.
+	if not is_inside_tree():
+		return
 	var place := ScreenLayout.at(get_viewport()).bottom(StudioTokens.HINTS.position + Vector2(shift, 0.0), ScreenLayout.Side.LEFT)
 	if global_position != place:
 		global_position = place

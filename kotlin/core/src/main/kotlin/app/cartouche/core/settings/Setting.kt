@@ -113,6 +113,9 @@ public class Setting private constructor(
         public val GAMES_IN_LINE: Setting = setting("games_in_line", switch, Settings::gamesInLine) { copy(gamesInLine = it) }
         public val NOTIFICATIONS: Setting = setting("notifications", switch, Settings::notifications) { copy(notifications = it) }
         public val AFTER_DOWNLOAD: Setting = setting("after_download", choice(), Settings::afterDownload) { copy(afterDownload = it) }
+        public val CONSOLE_POSE: Setting =
+            setting("console_pose", choice(), Settings::consolePose) { copy(consolePose = it) }
+        public val LOWER_SCREEN: Setting = setting("lower_screen", switch, Settings::lowerScreen) { copy(lowerScreen = it) }
 
         /** Every setting, each field of [Settings] once. */
         public val all: List<Setting> =
@@ -128,6 +131,8 @@ public class Setting private constructor(
                 GAMES_IN_LINE,
                 NOTIFICATIONS,
                 AFTER_DOWNLOAD,
+                CONSOLE_POSE,
+                LOWER_SCREEN,
             )
 
         /** [settings] with the setting named [key] set to the value [written] as text, when there is one and it takes it. */

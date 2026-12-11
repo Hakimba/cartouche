@@ -13,6 +13,7 @@ func after_test() -> void:
 	Backdrop.show(&"light", true)
 	Sounds.level = SoundEffects.LEVELS
 	EdgeSmoothingScreen.smooth(get_viewport(), Viewport.MSAA_4X)
+	SecondScreen.close()
 
 
 ## A device paired with a RomM server, until it is forgotten.
@@ -170,6 +171,43 @@ func test_the_language_line_scrolls_into_the_card_and_its_page_offers_every_lang
 	assert_bool(await Fixtures.on(self, carousel, "Language")).is_true()
 	assert_array(_card_texts(carousel.get_node("%Screens/Language") as CardChoiceScreen)).is_equal(
 		PackedStringArray([Locale.name_of("")] + Locale.NAMES.values()))
+
+
+func test_without_a_lower_screen_neither_it_nor_the_console_s_pose_over_the_games_is_offered() -> void:
+	var carousel := await Fixtures.shown(self, Fixtures.past_first_launch(self, {"ps2": 3}))
+	var menu: SettingsMenu = carousel.get_node("%Screens/Settings")
+	await Fixtures.joypad(self, JOY_BUTTON_Y)
+	assert_bool(await _settings_ready(carousel)).is_true()
+	assert_bool(menu.row_of(&"console_pose").visible).is_false()
+	assert_bool(menu.row_of(&"lower_screen").visible).is_false()
+
+
+func test_the_lower_screen_switched_off_once_saved_puts_everything_back_on_the_main_one() -> void:
+	var device := Fixtures.past_first_launch(self, {"ps2": 3})
+	SecondScreen.open(false)
+	var carousel := await _press_line(device, "LowerScreen")
+	var menu: SettingsMenu = carousel.get_node("%Screens/Settings")
+	await Fixtures.wait(self, func() -> bool: return not menu.held.pending())
+	assert_array(device.saves(&"lower_screen")).contains_exactly([false])
+	assert_bool(SecondScreen.is_shown()).is_false()
+	assert_object(carousel._row.get_viewport()).is_same(carousel.get_viewport())
+
+
+func test_with_a_lower_screen_the_console_s_pose_over_the_games_is_offered_and_kept_once_saved() -> void:
+	var device := Fixtures.past_first_launch(self, {"ps2": 3})
+	SecondScreen.open(false)
+	var carousel := await _press_line(device, "ConsolePose")
+	assert_bool(await Fixtures.on(self, carousel, "ConsolePose")).is_true()
+	assert_array(_card_texts(carousel.get_node("%Screens/ConsolePose") as CardChoiceScreen)).is_equal(
+		PackedStringArray(SettingsMenu.CONSOLE_POSES.values()))
+	await Fixtures.action(self, &"ui_down")
+	await Fixtures.joypad(self, JOY_BUTTON_A)
+	var menu: SettingsMenu = carousel.get_node("%Screens/Settings")
+	assert_bool(await _settings_ready(carousel)).is_true()
+	await Fixtures.wait(self, func() -> bool: return not menu.held.pending())
+	assert_array(device.saves(&"console_pose")).contains_exactly([&"angled_closed"])
+	assert_str(String(carousel._sequence.pose)).is_equal("angled_closed")
+	assert_str(menu.row_of(&"console_pose").shown_value()).is_equal("Angled, closed")
 
 
 ## [param device]'s settings, opened and the line called [param line] pressed.

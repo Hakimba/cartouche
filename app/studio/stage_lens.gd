@@ -30,9 +30,34 @@ static func copy(camera: Camera3D, lens: Camera3D) -> void:
 ## Sets [param lens] to see the part [param seen] (px of [param camera]'s screen) of what [param camera] sees, whole
 ## in its own view: a view drawn over that part of the screen matches the picture under it.
 static func narrow(camera: Camera3D, lens: Camera3D, seen: Rect2) -> void:
-	var top_left := camera.to_local(camera.project_position(seen.position, camera.near))
-	var bottom_right := camera.to_local(camera.project_position(seen.end, camera.near))
+	var top_left := camera.to_local(project(camera, seen.position, camera.near))
+	var bottom_right := camera.to_local(project(camera, seen.end, camera.near))
 	lens.global_transform = camera.global_transform
 	lens.keep_aspect = Camera3D.KEEP_HEIGHT
 	lens.set_frustum(top_left.y - bottom_right.y, Vector2(top_left.x + bottom_right.x, top_left.y + bottom_right.y) / 2.0,
 		camera.near, camera.far)
+
+
+## The point [param at] (px of [param camera]'s screen) shows, [param depth] in front of the camera. Godot's own
+## [method Camera3D.project_position] leaves a frustum's offset out, which a camera has when it shows the stage off its
+## screen's centre (a dual-screen device's lower screen): the camera's own projection is undone instead.
+static func project(camera: Camera3D, at: Vector2, depth: float) -> Vector3:
+	var shown := camera.get_viewport().get_visible_rect().size
+	var ndc := Vector2(at.x / shown.x * 2.0 - 1.0, 1.0 - at.y / shown.y * 2.0)
+	var undone := camera.get_camera_projection().inverse()
+	# The line of the screen's point, from the near plane to the far one, met at the depth.
+	var near := undone * Vector4(ndc.x, ndc.y, -1.0, 1.0)
+	var far := undone * Vector4(ndc.x, ndc.y, 1.0, 1.0)
+	var from := Vector3(near.x, near.y, near.z) / near.w
+	var to := Vector3(far.x, far.y, far.z) / far.w
+	var on_line := from.lerp(to, (-depth - from.z) / (to.z - from.z))
+	return camera.global_transform * on_line
+
+
+## Where the point [param at] of the world shows on [param camera]'s screen, in px: [method project] undone, the
+## frustum's offset in.
+static func unproject(camera: Camera3D, at: Vector3) -> Vector2:
+	var seen := camera.global_transform.affine_inverse() * at
+	var clip := camera.get_camera_projection() * Vector4(seen.x, seen.y, seen.z, 1.0)
+	var shown := camera.get_viewport().get_visible_rect().size
+	return Vector2((clip.x / clip.w + 1.0) / 2.0 * shown.x, (1.0 - clip.y / clip.w) / 2.0 * shown.y)

@@ -48,6 +48,12 @@ internal const val VARIANT_SIGNAL = "label_variant_downloaded"
 /** The battery's level, or whether a charger is plugged in, changed. */
 internal const val BATTERY_SIGNAL = "battery_changed"
 
+/** The second screen came or went ([Sent.SecondSurface]). */
+internal const val SECOND_SCREEN_SIGNAL = "second_screen_changed"
+
+/** Fingers changed on the second screen ([Sent.Touches]). */
+internal const val SECOND_SCREEN_TOUCH_SIGNAL = "second_screen_touched"
+
 /** A download of the server's games changed state ([Sent.ServerDownloads]). */
 internal const val SERVER_SIGNAL = "server_downloads"
 

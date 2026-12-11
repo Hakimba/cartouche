@@ -80,6 +80,8 @@ Debug builds read arguments after `--` on a desktop (`$GODOT --path app -- --she
 | `--new-server-games=ps2:2,wii` | desktop only: the made-up server's first two PS2 boxes are new (a dot on each, "+2" on the games' chip), and a console named alone is new on the server's consoles ("+1" on the consoles' chip) |
 | `--library-unreadable` | desktop only: starts as after a damaged library file, with no console and the message saying so |
 | `--bake-plinths` | draws every console's plinth pictures into its folder (`PlinthBake`); run by `scripts/bake_plinths.sh` |
+| `--second-screen` | desktop only: the lower screen of a dual-screen device (`SecondScreen`), in a second window the mouse touches. A device that has one built in uses it by itself, unless Settings › Lower screen is off or a TV is plugged in: what is picked is on it (the games, the consoles' rail, the server's consoles), the server's boxes coming down the main one in place of the console, over the games, and its last frame stays on it while a game is played; for a DS or 3DS game, whose emulator draws there, it is black as long as the curtain over the main screen |
+| `--second-screen-size=1240x1080` | desktop only: the size of the lower screen that window stands for (the AYN Thor's by default) |
 | `--media=N` | with `--bench=soft_media`: how many softened discs the row holds (5) |
 
 ### Adding a debug argument

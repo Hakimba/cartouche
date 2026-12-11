@@ -41,7 +41,7 @@ func test_the_carousel_takes_what_each_rule_says_on_every_screen_under_every_hol
 				var expected: Dictionary[Take, bool] = {
 					Take.PRESS: holding and screen in PRESSED and not moving,
 					Take.FINGER: holding and (screen in WHOLE
-							or screen in [Screen.PROPERTIES, Screen.SHELF, Screen.CLOSE_UP, Screen.GAME_CLOSE_UP])
+							or screen in [Screen.PROPERTIES, Screen.SHELF, Screen.CLOSE_UP, Screen.GAME_CLOSE_UP, Screen.SERVER])
 						and not (moving or searching),
 					Take.LIBRARY: holding and screen in WHOLE
 						and not (flying or searching or row_gliding or consoles_gliding or climbing or putting_in),

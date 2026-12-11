@@ -194,6 +194,7 @@ mouse_filter = 2
 script = ExtResource("21")
 
 [node name="ConsoleHints" parent="ConsoleTitle" instance=ExtResource("hint_row")]
+unique_name_in_owner = true
 
 [node name="Settings" type="Control" parent="ConsoleTitle/ConsoleHints"]
 layout_mode = 2

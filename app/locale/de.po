@@ -609,6 +609,27 @@ msgstr "Warten, bis ich einräume"
 msgid "Put in by itself"
 msgstr "Selbst einräumen"
 
+msgid "Console over the games"
+msgstr "Konsole über den Spielen"
+
+msgid "How the top screen shows the console while you pick its games on the lower one."
+msgstr "Wie der obere Bildschirm die Konsole zeigt, während du auf dem unteren ihre Spiele auswählst."
+
+msgid "Angled, ready for the disc"
+msgstr "Schräg, bereit für die Disc"
+
+msgid "Angled, closed"
+msgstr "Schräg, geschlossen"
+
+msgid "Facing you, ready for the disc"
+msgstr "Dir zugewandt, bereit für die Disc"
+
+msgid "Lower screen"
+msgstr "Unterer Bildschirm"
+
+msgid "Pick your games on it"
+msgstr "Wähle dort deine Spiele aus"
+
 msgid "RomM server"
 msgstr "RomM-Server"
 
