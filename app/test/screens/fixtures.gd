@@ -445,6 +445,10 @@ class NewDevice extends CarouselFixtures.Scripted:
 	## The two settings of the server's games, as stored.
 	var notifications := true
 	var after_download := &"wait"
+	## How a dual-screen device shows the console over its games, as stored.
+	var console_pose := &"angled_open"
+	## Whether the lower screen is used, as stored.
+	var lower_screen := true
 	## The regions the plugin takes, as the settings send them.
 	var preferred_regions := PackedStringArray(["Europe", "North America", "Japan"])
 	## The language stored (empty: the device's) and those the plugin takes, as the settings send them.
@@ -533,7 +537,8 @@ class NewDevice extends CarouselFixtures.Scripted:
 		_plugin.call(&"saveSetting", 0, "after_download", String(after_download))
 		var answer := {"ok": true, "first_launch": first_launch, "games_float": games_float, "pixel_veil": pixel_veil,
 			"games_in_line": games_in_line, "preferred_regions": preferred_regions, "languages": languages,
-			"notifications": notifications, "after_download": after_download}
+			"notifications": notifications, "after_download": after_download,
+			"console_pose": console_pose, "lower_screen": lower_screen}
 		if button_style:
 			answer["button_style"] = button_style
 		if preferred_region:

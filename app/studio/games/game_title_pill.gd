@@ -51,10 +51,21 @@ var _top := 0.0:
 		position.y = _top + drop
 
 
+# Centred in its parent, which can change: on a dual-screen device the games' title goes to the lower screen.
+func _enter_tree() -> void:
+	get_parent_control().resized.connect(_centre)
+	# Once its children are in the tree too.
+	if is_node_ready():
+		_centre.call_deferred()
+
+
+func _exit_tree() -> void:
+	get_parent_control().resized.disconnect(_centre)
+
+
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	add_to_group(ButtonGlyph.GROUP)
-	get_parent_control().resized.connect(_centre)
 
 
 func _draw() -> void:
@@ -134,4 +145,7 @@ func _text_left() -> float:
 
 
 func _centre() -> void:
+	# Called late after a move, it may have left the tree again.
+	if not is_inside_tree():
+		return
 	position.x = (get_parent_control().size.x - size.x) / 2.0

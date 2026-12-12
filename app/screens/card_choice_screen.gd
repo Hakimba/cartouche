@@ -2,9 +2,9 @@
 class_name CardChoiceScreen
 extends Page
 ## A setting chosen on a page of its own, among cards of a grid built from the values the plugin takes: the
-## preferred region of images, the language. The empty value comes first; the one in use now is ticked and has
-## the focus. Left and right go through the cards in reading order, up and down from row to row. B goes back
-## when [member can_go_back], keeping the value it had. It answers the value chosen (a String).
+## preferred region of images, the language. The empty value comes first, where [member offers_none]; the one in
+## use now is ticked and has the focus. Left and right go through the cards in reading order, up and down from row
+## to row. B goes back when [member can_go_back], keeping the value it had. It answers the value chosen (a String).
 
 const _CARD_FONT_PX := 26
 
@@ -13,6 +13,8 @@ const _CARD_FONT_PX := 26
 @export var note := ""
 @export_range(1, 6) var columns := 4
 @export var card_size := Vector2(268.8, 80.0)
+## Whether the empty value is offered: not for a setting that always has one of its values.
+@export var offers_none := true
 
 ## Whether B goes back, keeping the value: not on the first launch.
 var can_go_back := false
@@ -35,13 +37,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		done.emit(_current)
 
 
-## Offers the empty value then the values of [param request] (an [Offer]), each card reading its name, the card of
-## the current one ticked.
+## Offers the empty value (where [member offers_none]) then the values of [param request] (an [Offer]), each card
+## reading its name, the card of the current one ticked.
 func _open(request: Variant) -> void:
 	var offer: Offer = request
 	_current = offer.current
 	(%Back as Control).visible = can_go_back
-	_choices = PackedStringArray([""]) + offer.values
+	var none := PackedStringArray([""]) if offers_none else PackedStringArray()
+	_choices = none + offer.values
 	for card in _cards.get_children():
 		_cards.remove_child(card)
 		card.queue_free()

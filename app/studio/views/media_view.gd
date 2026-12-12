@@ -289,7 +289,7 @@ func put_away(keep: bool) -> void:
 func place(at: Transform3D, s: float) -> void:
 	if not _shown:
 		return
-	var scale_by := StudioTokens.window_scale(get_window())
+	var scale_by := ScreenLayout.pixel_scale(camera.get_viewport())
 	var canvas_changed := _canvas_size != camera.get_viewport().get_visible_rect().size or _pixel_scale != scale_by
 	if at == _at and s == _softness and _framed and not canvas_changed:
 		if not _settled:
@@ -377,7 +377,7 @@ func _frame(settled: bool) -> void:
 	var screen := Rect2(-Vector2(margin.x, margin.y), shown + Vector2(margin.x + margin.z, margin.y + margin.w))
 	if (wanted.size.x > screen.size.x or wanted.size.y > screen.size.y) and wanted.intersects(screen):
 		wanted = wanted.intersection(screen)
-	var scale_by := StudioTokens.window_scale(get_window())
+	var scale_by := ScreenLayout.pixel_scale(camera.get_viewport())
 	var pixels := Vector2i((wanted.size * scale_by / _STEP_PX).ceil()) * _STEP_PX
 	var fitted := pixels if settled or not _framed else _view.size.max(pixels)
 	if settled and fitted == _view.size:

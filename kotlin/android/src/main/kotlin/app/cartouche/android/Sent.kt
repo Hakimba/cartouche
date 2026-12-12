@@ -41,6 +41,7 @@ import app.cartouche.core.server.Unusable
 import app.cartouche.core.settings.AfterDownload
 import app.cartouche.core.settings.Backdrop
 import app.cartouche.core.settings.ButtonStyle
+import app.cartouche.core.settings.ConsolePose
 import app.cartouche.core.settings.EdgeSmoothing
 import app.cartouche.core.settings.Language
 import app.cartouche.core.settings.Setting
@@ -132,6 +133,42 @@ internal object Sent {
         @SerialName("level_percent") val levelPercent: Option<Int> = None,
         val plugged: Boolean,
     ) : Wired
+
+    /** Whether the device has a second screen of its own, used or not. */
+    @Serializable
+    class SecondScreenHeld(val held: Boolean) : Wired
+
+    /** The surface on a dual-screen device's second screen: its size in pixels, none once it is gone. */
+    @Serializable
+    class SecondSurface(val size: Option<SurfaceSize> = None) : Wired
+
+    /** In pixels, its display's density in dots per inch. */
+    @Serializable
+    class SurfaceSize(val width: Int, val height: Int, val dpi: Int) : Wired
+
+    /** The fingers that changed on the second screen, at once. */
+    @Serializable
+    class Touches(val touches: List<Touch>) : Wired
+
+    /** A finger [kind] at [x], [y], in pixels of the second screen's surface. */
+    @Serializable
+    class Touch(val kind: TouchKind, val finger: Int, val x: Int, val y: Int) : Wired
+
+    @Serializable
+    enum class TouchKind {
+        @SerialName("pressed")
+        PRESSED,
+
+        @SerialName("moved")
+        MOVED,
+
+        @SerialName("released")
+        RELEASED,
+
+        /** Lifted by the system, which took the gesture back: no tap, no flick. */
+        @SerialName("canceled")
+        CANCELED,
+    }
 
     /** A scraping run's progress, and what it just learnt: the art [found], or the ids of games no source has art for. */
     @Serializable
@@ -288,12 +325,15 @@ internal object Sent {
         @SerialName("games_in_line") val gamesInLine: Boolean,
         val notifications: Boolean,
         @SerialName("after_download") val afterDownload: AfterDownload,
+        @SerialName("console_pose") val consolePose: ConsolePose,
+        @SerialName("lower_screen") val lowerScreen: Boolean,
         @SerialName("button_styles") val buttonStyles: List<String>,
         @SerialName("edge_smoothings") val edgeSmoothings: List<String>,
         @SerialName("preferred_regions") val preferredRegions: List<String>,
         val languages: List<String>,
         val backdrops: List<String>,
         @SerialName("after_downloads") val afterDownloads: List<String>,
+        @SerialName("console_poses") val consolePoses: List<String>,
     ) : Wired
 
     /** What a game is called once renamed, and its own title when the user gave it a name. */
@@ -717,12 +757,15 @@ internal fun CoreSettings.sent(firstLaunch: Boolean): Sent.SettingsAnswer = Sent
     gamesInLine,
     notifications,
     afterDownload,
+    consolePose,
+    lowerScreen,
     Setting.BUTTON_STYLE.names,
     Setting.EDGE_SMOOTHING.names,
     Setting.PREFERRED_REGION.names,
     Setting.LANGUAGE.names,
     Setting.BACKDROP.names,
     Setting.AFTER_DOWNLOAD.names,
+    Setting.CONSOLE_POSE.names,
 )
 
 /** Each game carries its platform's medium from [catalog], none when the platform is unknown. */

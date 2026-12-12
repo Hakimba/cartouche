@@ -53,7 +53,11 @@ const _SHELF_SCAN := 1024
 ## The most times sharper than the shelf's a box brought close is printed.
 const _SHARPEST := 4
 
-var camera: Camera3D
+var camera: Camera3D:
+	set(value):
+		camera = value
+		for place in _places:
+			place.camera = value
 ## Whether a game's box is paled: it cannot come to the device.
 var faded := func(_game: AndroidServices.ServerGame) -> bool: return false
 var _games: Array[AndroidServices.ServerGame] = []
@@ -109,14 +113,23 @@ var _close_reader := ImageReader.new()
 var _whole_asked: Array[String] = []
 
 
+# The screen it is on, which can change: on a dual-screen device the boxes go to the lower one.
+func _enter_tree() -> void:
+	get_viewport().size_changed.connect(_follow_screen)
+	# Once its children are in the tree too.
+	if is_node_ready():
+		_follow_screen.call_deferred()
+
+
+func _exit_tree() -> void:
+	get_viewport().size_changed.disconnect(_follow_screen)
+
+
 func _ready() -> void:
 	add_child(_reader)
 	_reader.read.connect(_on_scan_read)
 	add_child(_close_reader)
 	_close_reader.read.connect(_on_close_scan_read)
-	get_viewport().size_changed.connect(func() -> void:
-		_fit_width()
-		_arranged_scroll = NAN)
 	# Nothing moves before boxes are shown.
 	set_process(false)
 
@@ -260,6 +273,26 @@ func drawn(wanted: Callable) -> Array[Drawn]:
 	return found
 
 
+func _follow_screen() -> void:
+	# Called late after a move, it may have left the tree again.
+	if not is_inside_tree():
+		return
+	_fit_width()
+	_arranged_scroll = NAN
+
+
+## The box under [param point] (px of the canvas), as places from the one in the middle, the nearest to it where they
+## overlap; [constant ConsoleRail.NO_TILE] for none.
+func box_under(point: Vector2) -> int:
+	var found := ConsoleRail.NO_TILE
+	for game: int in _placed:
+		var view := _placed[game].view()
+		var places := game - selected_index()
+		if view and view.visible and view.get_global_rect().has_point(point) and absi(places) < absi(found):
+			found = places
+	return found
+
+
 ## The title's resting top on the canvas, under the selected box standing in the middle with the row at rest (at the
 ## height of the games).
 func title_top() -> float:
@@ -267,7 +300,7 @@ func title_top() -> float:
 	if Vector2(_title_top.x, _title_top.y) != frame and selected_index() in _placed:
 		var top := TitlePlace.top(TitlePlace.vertices(_placed[selected_index()].box()), _standing(0.0),
 			camera.global_transform, CarouselLayout.FRAME, camera.fov)
-		_title_top = Vector3(frame.x, frame.y, ScreenLayout.of(frame).on_stage(Vector2(0.0, top)).y)
+		_title_top = Vector3(frame.x, frame.y, ScreenLayout.at(camera.get_viewport()).on_stage(Vector2(0.0, top)).y)
 	return _title_top.z
 
 
@@ -593,7 +626,7 @@ func _place_medium(place: BoxPlace, box: Transform3D, order: int) -> void:
 		var past := layout.on_stage(Vector2(0.0, CarouselLayout.FRAME.y + _HAND_OUT)).y \
 			- layout.on_stage(Vector2(0.0, CarouselLayout.FRAME.y)).y
 		var line := Vector2(screen.x / 2.0, screen.y + past)
-		var gone := camera.project_position(line, camera.global_position.z - held.origin.z).y - high * size * 1.05
+		var gone := StageLens.project(camera, line, camera.global_position.z - held.origin.z).y - high * size * 1.05
 		var games_x := (global_transform * Vector3(_look.hand_x, 0.0, 0.0)).x
 		held = Transform3D(turn.scaled(Vector3.ONE * size), Vector3(
 			lerpf(held.origin.x, games_x, smoothstep(0.0, _HAND_ACROSS, going)), lerpf(held.origin.y, gone, going),
@@ -609,7 +642,7 @@ func _close_up(turn: Basis) -> Transform3D:
 	var middle_at := Plinth.bounds(model, model.get_parent_node_3d()).get_center()
 	var depth := camera.global_position.z - global_position.z
 	var frame_middle := CarouselLayout.FRAME / 2.0 + Vector2(_looked.x, _looked.y)
-	var middle := camera.project_position(ScreenLayout.at(get_viewport()).on_stage(frame_middle), depth)
+	var middle := StageLens.project(camera, ScreenLayout.at(get_viewport()).on_stage(frame_middle), depth)
 	var standing := Basis(Vector3.UP, _looked.z).scaled(Vector3.ONE * _close_scale() * _close.y) * turn
 	return Transform3D(standing, global_transform.affine_inverse() * middle - standing * middle_at)
 

@@ -80,6 +80,17 @@ func step(direction: int) -> bool:
 	return true
 
 
+## The tile under [param point] (px of the canvas), as places from the one in the middle; [constant ConsoleRail.NO_TILE]
+## for none.
+func tile_under(point: Vector2) -> int:
+	if not is_visible_in_tree():
+		return ConsoleRail.NO_TILE
+	for i in _tiles.size():
+		if (_tiles[i].get_global_transform() * Rect2(Vector2.ZERO, _tiles[i].size)).has_point(point):
+			return i - _at
+	return ConsoleRail.NO_TILE
+
+
 ## How far it has come in, from 0 (above, out of sight, [param above_px] higher) to 1 (in place).
 func come(amount: float, above_px: float) -> void:
 	# Its offsets, not its position: the stage stays anchored on the screen's centre, whatever its shape.

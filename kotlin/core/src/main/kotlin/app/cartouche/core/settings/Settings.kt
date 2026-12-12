@@ -132,14 +132,31 @@ public enum class AfterDownload {
 }
 
 /**
+ * How a dual-screen device's main screen shows the console over its games, on the other: as the launch has it, ready
+ * for the disc; turned as on the consoles screen, open; or turned so, closed until a game goes in.
+ */
+@Serializable
+public enum class ConsolePose {
+    @SerialName("ready")
+    READY,
+
+    @SerialName("angled_open")
+    ANGLED_OPEN,
+
+    @SerialName("angled_closed")
+    ANGLED_CLOSED,
+}
+
+/**
  * The app's own settings, apart from the library; [preferredRegion], none until the user chooses one, orders labels'
  * images; [gamesFloat] makes the selected game sway and bob (the consoles never do); [soundLevel] is how loud the
  * sounds play, full until the user turns them down; [language], none until the user chooses one, follows the
  * device's; [backdrop] is drawn behind every screen; [pixelVeil] animates a veil of pixels over it, in
  * the backdrop's own colours; [gamesInLine] stands the games of a screen narrower than 16:10 in a straight line, as
  * wider screens always do, instead of on an arc; [notifications] tells the player of the server's games downloaded;
- * [afterDownload] says what becomes of one. Each of the last three is stored only once changed, so that a file of
- * 0.3.0 is written again as it was read (INV-15).
+ * [afterDownload] says what becomes of one; [consolePose] how a dual-screen device shows the console over its games;
+ * [lowerScreen] whether it uses its lower screen at all. Each of the last five is stored only once changed, so that a
+ * file of 0.3.0 is written again as it was read (INV-15).
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -155,6 +172,8 @@ public data class Settings(
     @EncodeDefault(EncodeDefault.Mode.NEVER) public val gamesInLine: Boolean = false,
     @EncodeDefault(EncodeDefault.Mode.NEVER) public val notifications: Boolean = true,
     @EncodeDefault(EncodeDefault.Mode.NEVER) public val afterDownload: AfterDownload = AfterDownload.WAIT,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) public val consolePose: ConsolePose = ConsolePose.ANGLED_OPEN,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) public val lowerScreen: Boolean = true,
 ) {
     /**
      * Whether the first launch is still to do: no button style chosen and no platform set up. An app updated from a
