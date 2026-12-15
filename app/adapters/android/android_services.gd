@@ -33,6 +33,8 @@ signal server_shelf_changed(shelf: ServerShelf)
 signal server_art_found(game: ServerGame)
 ## A read of the game server changed what it holds that the player has not seen yet.
 signal server_arrivals_changed(arrivals: ServerArrivals)
+## An external emulator started (`away = true`) or exited (`away = false`).
+signal away_changed(away: bool)
 ## Every operation's answer, read from its JSON; callers await the one carrying their request id.
 signal _answered(payload: Dictionary)
 
@@ -102,7 +104,7 @@ var catalog := CatalogSummary.new({})
 ## The library's revision, as the latest answer told it: one more at each write of the plugin.
 var library_revision := 0
 
-var _plugin: Object = Engine.get_singleton(_SINGLETON) if Engine.has_singleton(_SINGLETON) else DesktopPlugin.new()
+var _plugin: Object = _choose_plugin()
 var _last_request_id := 0
 ## The system's font list, read on a worker while the main scene loads (nothing shapes text before the
 ## tree starts): read on first need instead, by the first text with a letter its font lacks, such as a
@@ -127,10 +129,17 @@ func _init() -> void:
 	if _plugin.has_signal(&"server_arrivals_changed"):
 		_plugin.connect(&"server_arrivals_changed", func(text: String) -> void:
 			server_arrivals_changed.emit(ServerArrivals.new(_object(text))))
+	if _plugin.has_signal(&"away_changed"):
+		_plugin.connect(&"away_changed", func(away: bool) -> void: away_changed.emit(away))
 
 
 func _enter_tree() -> void:
 	WorkerThreadPool.wait_for_task_completion(_system_fonts_read)
+
+
+func _exit_tree() -> void:
+	if _plugin is LinuxCompanion:
+		(_plugin as LinuxCompanion).shutdown()
 
 
 func _ready() -> void:
@@ -637,6 +646,14 @@ func _answer_to(id: int) -> Dictionary:
 ## those it has a method for.
 func _answers(method: StringName) -> bool:
 	return _plugin is not DesktopPlugin or _plugin.has_method(method)
+
+
+static func _choose_plugin() -> Object:
+	if Engine.has_singleton(_SINGLETON):
+		return Engine.get_singleton(_SINGLETON)
+	if OS.has_feature("linux_backend") or "--linux-backend" in OS.get_cmdline_args() or "--linux-backend" in OS.get_cmdline_user_args():
+		return LinuxCompanion.new()
+	return DesktopPlugin.new()
 
 
 ## An answer asked for now, with one of these operations, and taken later, once other work is done:

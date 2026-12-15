@@ -81,16 +81,25 @@ var _presence: Dictionary[CanvasItem, float] = {}
 
 func _ready() -> void:
 	_enter(Stage.READY)
+	if android != null:
+		android.away_changed.connect(_on_away_changed)
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
+		_on_away_changed(true)
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		_on_away_changed(false)
+
+
+func _on_away_changed(away: bool) -> void:
+	if away:
 		match _stage:
 			Stage.STARTING:
 				_enter(Stage.STARTING_LEFT)
 			Stage.AWAY:
 				_enter(Stage.AWAY_LEFT)
-	elif what == NOTIFICATION_APPLICATION_RESUMED:
+	else:
 		match _stage:
 			Stage.STARTING_LEFT:
 				_enter(Stage.STARTING_BACK)

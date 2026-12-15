@@ -5,6 +5,11 @@ follows [Keep a Changelog](https://keepachangelog.com).
 
 ## [Unreleased]
 
+### Added
+
+- Linux desktop support for scanning local game folders, fetching labels, and launching games in standalone emulators
+  or RetroArch, returning to the carousel when the emulator closes.
+
 ## [0.6.1] - 2026-12-08
 
 ### Fixed
