@@ -2,10 +2,12 @@
 package app.cartouche.android
 
 import android.app.Activity
+import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.display.DisplayManager
+import android.os.Process
 import android.view.ViewGroup
 import io.kotest.matchers.shouldBe
 import org.junit.Test
@@ -15,6 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowDisplayManager
+import org.robolectric.shadows.ShadowRoleManager
 
 @RunWith(RobolectricTestRunner::class)
 class SecondHomeTest {
@@ -42,16 +45,7 @@ class SecondHomeTest {
         val lower = app.getSystemService(DisplayManager::class.java).getDisplay(ShadowDisplayManager.addDisplay("w400dp-h300dp"))
         SecondHome.keep(owner, lower)
         shadowOf(owner).nextStartedActivity shouldBe null
-        val cartouche = ComponentName(app.packageName, "app.cartouche.Home")
-        val packages = shadowOf(app.packageManager)
-        packages.addActivityIfNotPresent(cartouche)
-        packages.addIntentFilterForActivity(
-            cartouche,
-            IntentFilter(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_HOME)
-                addCategory(Intent.CATEGORY_DEFAULT)
-            },
-        )
+        ShadowRoleManager.addRoleHolder(RoleManager.ROLE_HOME, app.packageName, Process.myUserHandle())
         SecondHome.keep(owner, lower)
         shadowOf(owner).nextStartedActivity.component shouldBe ComponentName(app, SecondHome::class.java)
     }

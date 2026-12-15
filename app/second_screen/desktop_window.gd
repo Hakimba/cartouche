@@ -28,18 +28,13 @@ func _init(view: SubViewport, size_px: Vector2i) -> void:
 
 
 ## [param event] on a picture of [param shown] px showing a view of [param view] px whole and centred, as a touch of
-## that view's canvas of [param canvas] px; none for a button but the left one, or a mouse moved with none held.
+## that view's canvas of [param canvas] px; none for anything but a finger. The mouse comes as one too, the project
+## emulating touches from it: taken as itself as well, a click would press twice.
 static func touch_of(event: InputEvent, shown: Vector2, view: Vector2, canvas: Vector2) -> InputEvent:
 	var scale := minf(shown.x / view.x, shown.y / view.y)
 	var origin := (shown - view * scale) / 2.0
-	var button := event as InputEventMouseButton
-	var motion := event as InputEventMouseMotion
 	var touch := event as InputEventScreenTouch
 	var drag := event as InputEventScreenDrag
-	if button and button.button_index == MOUSE_BUTTON_LEFT:
-		return TouchEvents.press(0, (button.position - origin) / scale * canvas / view, button.pressed, false)
-	if motion and motion.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		return TouchEvents.drag(0, (motion.position - origin) / scale * canvas / view)
 	if touch:
 		return TouchEvents.press(touch.index, (touch.position - origin) / scale * canvas / view, touch.pressed, touch.canceled)
 	if drag:

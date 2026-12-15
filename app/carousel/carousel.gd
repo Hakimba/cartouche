@@ -958,7 +958,10 @@ func _touch_lower(event: InputEvent) -> void:
 	if _screen in [Screen.GAMES, Screen.CONSOLES, Screen.SHELF, Screen.SERVER]:
 		var now: int = clock.call()
 		var selected := _selected_point() if _screen in [Screen.GAMES, Screen.SHELF] else CarouselTouch.NOWHERE
-		_touch.read(event, now, _screen, _touchable(), selected, true)
+		# The game in the middle holds as much of the lower screen's width as of the frame's, not as many px: drawn
+		# nearer on a narrower canvas, it would hold most swipes there.
+		var reach := CarouselTouch.ON_SELECTED_PX * SecondScreen.viewport.size_2d_override.x / CarouselLayout.FRAME.x
+		_touch.read(event, now, _screen, _touchable(), selected, true, reach)
 
 
 func _lay_out_lower() -> void:

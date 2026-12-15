@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends RefCounted
 ## Whether what the carousel shows agrees with the screen it is on, once it stands still: the consoles in front on the
-## consoles' side, behind on the games' side (the shelf of boxes above the games included); the rail, on its ground,
+## consoles' side, behind on the games' side (the shelf of boxes above the games included), in front there too with a
+## dual-screen device's lower screen shown, where the games are; the rail, on its ground,
 ## and the console's name on the consoles screen only; the games' logo, title pill and hints (but under the search
 ## ribbon) on the games screen only, the title pill not for a console with no game yet. The INV-20 walk asserts it after
 ## every step, and the bridge's `state` tells it, so
@@ -52,7 +53,7 @@ static func disagreement(carousel: Carousel) -> String:
 	var games := screen in [Carousel.Screen.GAMES, Carousel.Screen.PROPERTIES, Carousel.Screen.SHELF, Carousel.Screen.CLOSE_UP,
 		Carousel.Screen.GAME_CLOSE_UP]
 	var wrong: Array[String] = []
-	if (parts["consoles"] == "behind") != games:
+	if (parts["consoles"] == "behind") != (games and not SecondScreen.is_shown()):
 		wrong.append("the consoles %s" % parts["consoles"])
 	if screen in [Carousel.Screen.CONSOLES, Carousel.Screen.GAMES]:
 		for part in _PARTS:

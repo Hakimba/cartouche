@@ -10,6 +10,9 @@ const Answer := CarouselFixtures.Answer
 const ScreenAgreement := preload("res://dev/screen_agreement.gd")
 const NAVIGATION: Array[StringName] = [&"ui_up", &"ui_down", &"ui_left", &"ui_right"]
 const _FRAME_MS := 16
+## A Thor's screens: as dense, the main one drawing its frame this many pixels a px.
+const _THOR_DPI := 369.0
+const _THOR_SCALE := 1.125
 
 static var clock := Clock.new()
 
@@ -370,6 +373,35 @@ static func touch(suite: GdUnitTestSuite, points: Array[Vector2], held_s := 0.0)
 		# A frame for the long press to be seen.
 		await suite.await_idle_frame()
 	await finger(suite, points[-1], false)
+
+
+## The lower screen of a dual-screen device opened as a Thor's has it: its canvas the one its density gives there, not
+## the one of the tests' window, a few pixels wide.
+static func open_lower() -> void:
+	SecondScreen.open(false)
+	var view := SecondScreen.viewport
+	view.size_2d_override = SecondScreen.canvas_of(view.size, SecondScreen.pixels_per_px(_THOR_DPI, _THOR_SCALE, _THOR_DPI))
+
+
+## [method touch], on the lower screen of a dual-screen device: [param points] in px of its stage, told as the plugin
+## tells them, in pixels of the screen's surface.
+static func lower_touch(suite: GdUnitTestSuite, points: Array[Vector2], held_s := 0.0) -> void:
+	await lower_finger(suite, points[0], &"pressed")
+	for point: Vector2 in points.slice(1):
+		await lower_finger(suite, point, &"moved")
+	if held_s > 0.0:
+		clock.ms += int(held_s * 1000.0)
+		await suite.await_idle_frame()
+	await lower_finger(suite, points[-1], &"released")
+
+
+## A finger [param kind] (`pressed`, `moved`, `released` or `canceled`) at [param at] on the lower screen.
+static func lower_finger(suite: GdUnitTestSuite, at: Vector2, kind: StringName) -> void:
+	var view := SecondScreen.viewport
+	var pixels := Vector2i((at * Vector2(view.size) / Vector2(view.size_2d_override)).round())
+	clock.ms += _FRAME_MS
+	SecondScreen._touched(AndroidWire.Touch.new({"kind": kind, "finger": 0, "x": pixels.x, "y": pixels.y}))
+	await suite.await_idle_frame()
 
 
 ## The finger [param index] put down ([param down]) or lifted at [param at], in the screen's own

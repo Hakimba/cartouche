@@ -4,8 +4,8 @@ package app.cartouche.android
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.ActivityOptions
+import android.app.role.RoleManager
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Display
@@ -68,12 +68,10 @@ internal class SecondHome : Activity() {
             }
         }
 
-        // Cartouche is the device's home screen.
-        private fun isHome(activity: Activity): Boolean {
-            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-            val found = activity.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY).toOption()
-            return found.isSome { it.activityInfo.packageName == activity.packageName }
-        }
+        // Cartouche is the device's home screen. Asked of the role rather than resolved: Android 11 and later hide the
+        // device's launcher from an intent no query declares, and Cartouche would resolve to itself.
+        private fun isHome(activity: Activity): Boolean =
+            activity.getSystemService(RoleManager::class.java).toOption().isSome { it.isRoleHeld(RoleManager.ROLE_HOME) }
 
         // One of Cartouche's tasks holds its home already.
         private fun shows(activity: Activity): Boolean {

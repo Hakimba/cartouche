@@ -12,7 +12,7 @@ func after_test() -> void:
 
 ## A device with PS2, GameCube and Game Boy Advance games, the lower screen open: its carousel on the consoles screen.
 func _on_consoles() -> Carousel:
-	SecondScreen.open(false)
+	Fixtures.open_lower()
 	var device := Fixtures.past_first_launch(self, {"ps2": 6, "gc": 1, "gba": 1})
 	return await Fixtures.shown(self, device)
 
@@ -27,12 +27,7 @@ func _on_games() -> Carousel:
 ## A finger put down or lifted at [param at], in px of the lower screen's stage, as the plugin tells it: in pixels of
 ## the screen's surface.
 func _lower_finger(at: Vector2, down: bool, kind := &"") -> void:
-	var view := SecondScreen.viewport
-	var pixels := Vector2i((at * Vector2(view.size) / Vector2(view.size_2d_override)).round())
-	Fixtures.clock.ms += 16
-	SecondScreen._touched(AndroidWire.Touch.new({"kind": kind if kind else (&"pressed" if down else &"released"), "finger": 0,
-		"x": pixels.x, "y": pixels.y}))
-	await await_idle_frame()
+	await Fixtures.lower_finger(self, at, kind if kind else (&"pressed" if down else &"released"))
 
 
 func _lower_tap(at: Vector2) -> void:
@@ -92,6 +87,26 @@ func test_on_the_games_screen_the_games_are_touched_on_the_lower_screen_not_the_
 	assert_int(carousel._row.selected_index()).is_equal(1)
 
 
+
+func test_on_the_lower_screen_a_swipe_near_the_game_in_the_middle_moves_the_games_one_on_it_turns_it() -> void:
+	var carousel := await _on_games()
+	await Fixtures.wait(self, func() -> bool: return carousel._touchable() and not carousel._row.is_settling())
+	var middle := carousel._selected_point()
+	# As far from it as the main screen counts as on it, the lower screen's canvas being narrower than the frame.
+	assert_int(SecondScreen.viewport.size_2d_override.x).is_less(int(CarouselLayout.FRAME.x))
+	var near := middle + Vector2(0.95 * CarouselTouch.ON_SELECTED_PX, 0.0)
+	await _lower_finger(near, true)
+	await _lower_finger(near + Vector2(-200.0, 0.0), true, &"moved")
+	await _lower_finger(near + Vector2(-200.0, 0.0), false)
+	assert_int(carousel._row.selected_index()).is_equal(1)
+	await Fixtures.wait(self, func() -> bool: return not carousel._row.is_settling())
+	middle = carousel._selected_point()
+	await _lower_finger(middle, true)
+	await _lower_finger(middle + Vector2(-200.0, 0.0), true, &"moved")
+	await _lower_finger(middle + Vector2(-200.0, 0.0), false)
+	assert_int(carousel._row.selected_index()).is_equal(1)
+
+
 func test_the_animations_still_reach_the_parts_moved_to_the_lower_screen() -> void:
 	var carousel := await _on_games()
 	var player: AnimationPlayer = carousel.get_node(^"Player")
@@ -128,7 +143,7 @@ func test_the_lower_screen_rests_with_the_app_and_wakes_with_it() -> void:
 
 
 func test_with_the_lower_screen_gone_its_parts_come_back_to_the_main_one_in_their_places() -> void:
-	SecondScreen.open(false)
+	Fixtures.open_lower()
 	var device := Fixtures.past_first_launch(self, {"ps2": 6, "gc": 1})
 	var carousel := await Fixtures.shown(self, device)
 	var single := await _single_order(device)
@@ -189,7 +204,7 @@ func test_a_touch_the_system_takes_back_on_the_lower_screen_is_no_tap() -> void:
 
 ## On the shelf of boxes, settled, its boxes and the games under them touchable.
 func _on_shelf() -> Carousel:
-	SecondScreen.open(false)
+	Fixtures.open_lower()
 	var carousel := await Fixtures.on_shelf(self)
 	await Fixtures.wait(self, func() -> bool:
 		return carousel._touchable() and not carousel._boxes.is_settling() and not carousel._climb.is_moving())

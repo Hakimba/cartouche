@@ -28,7 +28,7 @@ signal shelf_left
 
 ## How near the console or the game in the middle a finger comes down to be on it, and how far it swipes to move
 ## one, in pixels.
-const _ON_SELECTED_PX := 270.0
+const ON_SELECTED_PX := 270.0
 const _SWIPE_PX := 80.0
 ## Where the console or the game in the middle is for a touch on the other screen of a dual-screen device: not there.
 const NOWHERE := Vector2.INF
@@ -59,16 +59,17 @@ func _init(consoles: ConsoleRow, row: ShelfRow, boxes: BoxRow, rail: ConsoleRail
 
 
 ## Acts on [param event], read at [param now_ms] on [param screen], the console or the game in the middle resting at
-## [param selected] ([constant NOWHERE] when on the other screen), the touch on the second screen when [param apart];
-## only the lift counts while the carousel is not [param touchable].
-func read(event: InputEvent, now_ms: int, screen: Carousel.Screen, touchable: bool, selected: Vector2, apart := false) -> void:
+## [param selected] ([constant NOWHERE] when on the other screen), a finger [param reach] px from it on it, the touch on
+## the second screen when [param apart]; only the lift counts while the carousel is not [param touchable].
+func read(event: InputEvent, now_ms: int, screen: Carousel.Screen, touchable: bool, selected: Vector2, apart := false,
+		reach := ON_SELECTED_PX) -> void:
 	# One finger at a time, on one screen: the other's, in other pixels, waits for it to lift.
 	if _finger.is_down and apart != _apart:
 		return
 	var gesture := _finger.read(event, now_ms)
 	if gesture == Finger.Gesture.DOWN:
 		_apart = apart
-		_on_selected = touchable and selected.distance_to(_finger.start) <= _ON_SELECTED_PX
+		_on_selected = touchable and selected.distance_to(_finger.start) <= reach
 		_swiped = false
 	elif not _finger.is_down:
 		lifted.emit()
