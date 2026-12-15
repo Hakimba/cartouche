@@ -19,7 +19,14 @@ var label_images: GameArt:
 		label_images = art
 		art.loaded.connect(refresh_label)
 		art.fit(_places.size())
-var camera: Camera3D
+## The camera the row is seen through: the one of the screen it is drawn on, unless one is given.
+var camera: Camera3D:
+	get:
+		if _given_camera:
+			return _given_camera
+		return get_viewport().get_camera_3d() if is_inside_tree() else null
+	set(value):
+		_given_camera = value
 var games_float := false
 ## Whether the games stand in a straight line on a screen whose shelf is an arc, as on the wider ones.
 var games_in_line := false
@@ -34,6 +41,7 @@ var neighbours := 1.0
 var selected_presence := 1.0
 ## Draws the pick.
 var random := RandomNumberGenerator.new()
+var _given_camera: Camera3D
 var _games: Array[AndroidServices.Game] = []
 var _models: Dictionary[String, PackedScene] = {}
 var _look := LabelLook.new()

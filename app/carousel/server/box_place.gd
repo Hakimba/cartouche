@@ -32,12 +32,8 @@ const _INSIDE_WHITE := 0.1
 static var _shared: Dictionary[String, Material] = {}
 static var _insides: Dictionary = {}
 
-## The app's camera, which the box's view copies: the row's, which changes with the screen it is on.
-var camera: Camera3D:
-	set(value):
-		camera = value
-		if _view:
-			_view.camera = value
+## The app's camera, which the box's view copies.
+var camera: Camera3D
 ## The game shown, -1 when the place is free.
 var game := -1
 ## The fitted box's width, in the place's space.

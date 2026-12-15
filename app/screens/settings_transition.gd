@@ -10,7 +10,7 @@ var _menu: SettingsMenu
 
 
 func _init(menu: SettingsMenu, games: bool, row: ShelfRow, consoles: ConsoleRow,
-		title: Control, pill: Control, hints: Control, search: Control,
+		title: ConsoleTitle, pill: Control, hints: Control, search: Control,
 		sequence: ConsoleSequence, console_rail: ConsoleRail, games_logo: Control, tweens: Array[Tween]) -> void:
 	_menu = menu
 	row.settle()
@@ -22,7 +22,7 @@ func _init(menu: SettingsMenu, games: bool, row: ShelfRow, consoles: ConsoleRow,
 	var subject: Node3D = row if games else consoles
 	var subject_scale := subject.scale
 	var title_position := title.position
-	var title_alpha := title.modulate.a
+	var title_alpha := title.alpha
 	var pill_alpha := pill.modulate.a
 	var rail_alpha := console_rail.ground_alpha
 	var rail_shown := console_rail.visible
@@ -43,7 +43,7 @@ func _init(menu: SettingsMenu, games: bool, row: ShelfRow, consoles: ConsoleRow,
 		hints.visible = drawn
 		subject.scale = subject_scale * lerpf(StudioTokens.TR_SETTINGS_RECEDE, 1.0, presence)
 		title.position.y = title_position.y + StudioTokens.TR_SETTINGS_DROP_PX * (1.0 - rail)
-		title.modulate.a = title_alpha * shown
+		title.alpha = title_alpha * shown
 		pill.modulate.a = pill_alpha * shown
 		hints.modulate.a = hints_alpha * shown
 		search.modulate.a = shown
@@ -56,7 +56,7 @@ func _init(menu: SettingsMenu, games: bool, row: ShelfRow, consoles: ConsoleRow,
 		title.position = title_position
 		console_rail.visible = rail_shown
 		if not arrived:
-			title.modulate.a = title_alpha
+			title.alpha = title_alpha
 			console_rail.ground_alpha = rail_alpha
 		games_logo.modulate.a = logo_alpha
 		pill.modulate.a = pill_alpha

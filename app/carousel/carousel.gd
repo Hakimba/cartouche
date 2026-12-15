@@ -176,7 +176,7 @@ var _heading_up := false
 @onready var _consoles: ConsoleRow = %Consoles
 @onready var _sequence: ConsoleSequence = %Sequence
 @onready var _clock: StudioPill = %Clock
-@onready var _console_title: Control = %ConsoleTitle
+@onready var _console_title: ConsoleTitle = %ConsoleTitle
 ## The consoles screen's hints, the title's: on a dual-screen device's lower screen, they still come and go with it.
 @onready var _console_hints: HintRow = %ConsoleHints
 @onready var _rail: ConsoleRail = %ConsoleRail
@@ -410,9 +410,7 @@ func _ready() -> void:
 	_touch.brought_close.connect(_bring_close)
 	_touch.shelf_left.connect(_leave_shelf)
 	_touch.added.connect(_add_from_server)
-	_row.camera = _camera
 	_boxes.camera = _camera
-	_sequence.follow(_lower.parts)
 	SecondScreen.shown_changed.connect(_share_screens)
 	SecondScreen.touched.connect(_touch_lower)
 	if SecondScreen.is_shown():
@@ -573,7 +571,6 @@ func _process(delta: float) -> void:
 		behind = minf(behind, 1.0 - _row.neighbours)
 	if behind != _sequence.behind_amount:
 		_sequence.behind_amount = behind
-	_follow_title()
 	var now: int = clock.call()
 	_touch.hold(now, _touchable)
 	# Read once, after a long press may have opened a screen; nothing below changes it but the shelf made again, which
@@ -937,15 +934,9 @@ func _share_screens(shared: bool) -> void:
 	else:
 		SecondScreen.viewport.size_changed.disconnect(_lay_out_lower)
 		_lower.take_back()
-		# The title's again: they come and go with it.
-		_console_hints.visible = true
-		_console_hints.modulate.a = 1.0
 		_arriving = false
-	_row.camera = SecondScreen.camera if shared else _camera
-	_sequence.sharp = shared
-	_sequence.follow_parts()
-	# The boxes stay on the main screen, over the games on the lower one.
-	_climb.apart = shared
+	_console_title.keep_hints()
+	_sequence.stand_again()
 	if _on_boxes():
 		_climb.keep()
 	Diagnostics.trace("carousel", "the games %s" % ("on the lower screen" if shared else "here"))
@@ -1444,7 +1435,7 @@ func _come_back(from := StudioTokens.TR_SETTINGS_RECEDE) -> void:
 	_consoles.arrival = from
 	_arrival = Motion.restart(self, _arrival)
 	_arrival.tween_property(_consoles, ^"arrival", 1.0, _RETURN_S).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	_console_title.modulate.a = 0.0
+	_console_title.alpha = 0.0
 	_rail.ground_alpha = 0.0
 	_fade_title(1.0, 0.0, _RETURN_S)
 	_rail.sunk = 1.0
@@ -1453,7 +1444,7 @@ func _come_back(from := StudioTokens.TR_SETTINGS_RECEDE) -> void:
 
 func _arrive() -> void:
 	_consoles.arrival = _ARRIVAL_POINT
-	_console_title.modulate.a = 0.0
+	_console_title.alpha = 0.0
 	_rail.ground_alpha = 0.0
 	_pill.modulate.a = 0.0
 	_arrival = Motion.restart(self, _arrival).set_parallel()
@@ -1473,17 +1464,6 @@ func _hints_arrived() -> void:
 		_games_hint_fade.custom_step(StudioTokens.TR_GAMES_HINTS_S)
 
 
-## The consoles screen's hints shown and faded as the title is, away from it on a dual-screen device's lower screen.
-func _follow_title() -> void:
-	if _console_hints.get_parent() == _console_title:
-		return
-	var shown := _console_title.is_visible_in_tree()
-	if _console_hints.visible != shown:
-		_console_hints.visible = shown
-	if _console_hints.modulate.a != _console_title.modulate.a:
-		_console_hints.modulate.a = _console_title.modulate.a
-
-
 func _show_rail() -> void:
 	var shown := _console_title.visible and not _shelves.is_empty() and _front() != CarouselState.Front.GAMES
 	_rail.visible = shown
@@ -1493,7 +1473,7 @@ func _show_rail() -> void:
 ## going into a console while it still comes in must not show it there.
 func _fade_title(alpha: float, delay_s := 0.0, fade_s := StudioTokens.TR_GAMES_FADE_S) -> void:
 	_title_fade = Motion.restart(self, _title_fade).set_parallel()
-	_title_fade.tween_property(_console_title, ^"modulate:a", alpha, fade_s).set_delay(delay_s)
+	_title_fade.tween_property(_console_title, ^"alpha", alpha, fade_s).set_delay(delay_s)
 	# The frame and the pool leave with it; the tiles sink.
 	_title_fade.tween_property(_rail, ^"ground_alpha", alpha, fade_s).set_delay(delay_s)
 
@@ -1846,7 +1826,7 @@ func _drop_console(library: AndroidServices.Library, platform_id: String) -> voi
 	_ring_climb.land()
 	_consoles.show()
 	_server_consoles.show()
-	_console_title.modulate.a = 0.0
+	_console_title.alpha = 0.0
 	_rail.ground_alpha = 0.0
 	_rail.sunk = 1.0
 	_consoles.arrival = 0.0
@@ -2121,7 +2101,7 @@ func _place_console(library: AndroidServices.Library, platform_id: String) -> bo
 	if _shelves.size() <= 2:
 		_screens.hide()
 		_show_front(false)
-		_console_title.modulate.a = 0.0
+		_console_title.alpha = 0.0
 		_console_arrival = ConsoleArrival.new()
 		add_child(_console_arrival)
 		var arrived := await _console_arrival.play(_consoles)
@@ -2133,7 +2113,7 @@ func _place_console(library: AndroidServices.Library, platform_id: String) -> bo
 		_come_back(1.0)
 		return true
 	_consoles.show()
-	_console_title.modulate.a = 0.0
+	_console_title.alpha = 0.0
 	_rail.ground_alpha = 0.0
 	_rail.sunk = 1.0
 	var placed := await _order.place(_platform_ids(), platform_id)

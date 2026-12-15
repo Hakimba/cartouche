@@ -34,6 +34,8 @@ const _BEYOND := 0.5
 @export var row: ShelfRow
 @export var consoles: ConsoleRow
 @export var layer: ConsoleLayer
+## The games' title, faded by the animation through [member pill_alpha].
+@export var pill: CanvasItem
 
 ## How far the chosen disc has left the row for the seat, from 0 to 1; how far it is from the seat
 ## along the console's way in ([method ConsoleModel.approach]), moved across it (world units), and
@@ -55,6 +57,38 @@ var fade := 0.0
 ## How much the carousel's controls that the animation has no track of show, from 0 to 1: the games
 ## screen's bottom row (`ui.tabs`), and with it the rest ([GameLaunch] fades them as a game goes in).
 var controls := 1.0
+## The games row and its title as the animation moves them, told on to them: the tracks name this node, which stays
+## where it is, the row and its title being drawn on a dual-screen device's lower screen as on the main one.
+var row_position: Vector3:
+	get:
+		return row.position
+	set(value):
+		row.position = value
+var row_scale: Vector3:
+	get:
+		return row.scale
+	set(value):
+		row.scale = value
+var row_neighbours: float:
+	get:
+		return row.neighbours
+	set(value):
+		row.neighbours = value
+var row_pose_amount: float:
+	get:
+		return row.pose_amount
+	set(value):
+		row.pose_amount = value
+var row_selected_presence: float:
+	get:
+		return row.selected_presence
+	set(value):
+		row.selected_presence = value
+var pill_alpha: float:
+	get:
+		return pill.modulate.a
+	set(value):
+		pill.modulate.a = value
 ## How much of the consoles behind the games shows, from 0 (none) to 1 (as the animation has them):
 ## the carousel takes them away once on the games screen, back for a launch or to go out.
 var behind_amount := 1.0:
@@ -64,23 +98,15 @@ var behind_amount := 1.0:
 		if _play == Play.STILL:
 			_look_behind(consoles.behind)
 
-## The consoles never behind the games, blurred, faded and greyed, but drawn as on the consoles screen: the games are on
-## another screen (a dual-screen device's lower one).
-var sharp := false:
-	set(value):
-		sharp = value
-		_stand_again()
-## How the console stands over its games while [member sharp] (the setting `console_pose`): [code]ready[/code] as the
+## How the console stands over its games while they are on another screen ([method _apart]), as the setting
+## `console_pose` has it: [code]ready[/code] as the
 ## launch has it, else turned as on the consoles screen, open ([code]angled_open[/code]) or closed
 ## ([code]angled_closed[/code]).
 var pose := &"angled_open":
 	set(value):
 		pose = value
-		_stand_again()
+		stand_again()
 
-## The parts the animations name that the carousel may draw elsewhere (a dual-screen device's lower screen), with every
-## path from the carousel each was known by: a track by any of them points at where the part now is.
-var _paths: Dictionary[Node, PackedStringArray] = {}
 var _animation := Animation.new()
 ## Whether a launch crosses from a dual-screen device's lower screen to the main one ([method _cross_screens]), and how
 ## long ago it began, the game's leaving the lower screen counted.
@@ -123,7 +149,6 @@ func _process(delta: float) -> void:
 func use(animation: Animation, at := &"") -> void:
 	assert(_play == Play.STILL, "ConsoleSequence: another animation while going in or out")
 	_animation = animation
-	_follow_paths(animation)
 	_placing_tracks.clear()
 	_part_tracks.clear()
 	for track in animation.get_track_count():
@@ -195,50 +220,13 @@ func launch_at(time: float, delta: float) -> void:
 
 ## How long the launch waits for its game to leave the lower screen of a dual-screen device: none on one screen.
 func _leading_s() -> float:
-	return _LEAVE_S if sharp and row.camera and row.camera != get_viewport().get_camera_3d() else 0.0
-
-
-## Follows [param moving], parts the carousel may draw elsewhere: the animations' tracks of them keep reaching them.
-func follow(moving: Array[Node]) -> void:
-	for part in moving:
-		_paths[part] = PackedStringArray([_path_of(part)])
-
-
-## The parts [method follow] follows moved: the animation's tracks go after them.
-func follow_parts() -> void:
-	for part in _paths:
-		var known := _paths[part]
-		if _path_of(part) not in known:
-			known.append(_path_of(part))
-			_paths[part] = known
-	_follow_paths(_animation)
-	player.clear_caches()
-
-
-func _follow_paths(animation: Animation) -> void:
-	for track in animation.get_track_count():
-		var path := animation.track_get_path(track)
-		var part := _known_as(String(path.get_concatenated_names()))
-		if part:
-			animation.track_set_path(track, NodePath("%s:%s" % [_path_of(part), path.get_concatenated_subnames()]))
-
-
-## The part followed that was once at [param path] from the carousel, if any.
-func _known_as(path: String) -> Node:
-	for part in _paths:
-		if path in _paths[part]:
-			return part
-	return null
-
-
-func _path_of(part: Node) -> String:
-	return String(player.get_node(player.root_node).get_path_to(part))
+	return _LEAVE_S if _apart() else 0.0
 
 
 ## Whether the animation has a track of [param item]'s opacity.
 func fades(item: CanvasItem) -> bool:
-	var path := player.get_node(player.root_node).get_path_to(item)
-	return _animation.find_track(NodePath("%s:modulate:a" % path), Animation.TYPE_VALUE) != -1
+	var path := "Sequence:pill_alpha" if item == pill else "%s:modulate:a" % player.get_node(player.root_node).get_path_to(item)
+	return _animation.find_track(NodePath(path), Animation.TYPE_VALUE) != -1
 
 
 ## Where the black starts from: the selected console's seat, else the row.
@@ -266,16 +254,15 @@ func _seek(time: float) -> void:
 	_at_s = time
 	player.seek(time, true)
 	_hold_pose(time)
-	var behind := (blur > 0.3 or layer_opacity < 0.97 or saturation < 0.97) and not sharp
+	var behind := (blur > 0.3 or layer_opacity < 0.97 or saturation < 0.97) and not _apart()
 	var trip := _play != Play.STILL
 	if trip:
 		# The games' title and art bar fade in only over the games mostly there, never over the console in close-up,
 		# and leave at once going out.
 		var arrived := _play == Play.ENTERING and row.neighbours >= 0.5
 		if not arrived:
-			for part: String in ["Pill", "ArtProgress"]:
-				var item: CanvasItem = _known_as(part) if _known_as(part) else player.get_node(player.root_node).get_node(part)
-				item.modulate.a = 0.0
+			pill.modulate.a = 0.0
+			(player.get_node(player.root_node).get_node(^"ArtProgress") as CanvasItem).modulate.a = 0.0
 		elif not _arrived:
 			games_arrived.emit()
 		_arrived = arrived
@@ -290,16 +277,23 @@ func _seek(time: float) -> void:
 	_place_disc()
 
 
-## Changed while still, the console stands so at once; not before any console's animation is in use, as the app starts.
-func _stand_again() -> void:
+## Stands at once as it now should while still: its pose changed, or the games went to another screen or came back. Not
+## before any console's animation is in use, as the app starts.
+func stand_again() -> void:
 	if _play == Play.STILL and _animation.get_track_count() > 0:
 		_seek(_at_s)
+
+
+## Whether the games are drawn on another screen than the consoles (a dual-screen device's lower one): the consoles
+## are never behind them then, blurred, faded and greyed, but drawn as on the consoles screen.
+func _apart() -> bool:
+	return row.is_inside_tree() and row.get_viewport() != get_viewport()
 
 
 ## Over its games on a dual-screen device, the console stands in the [member pose] chosen: placed as on the consoles
 ## screen, and closed there too in [code]angled_closed[/code]; from a launch on, it eases into the launch's own.
 func _hold_pose(time: float) -> void:
-	if not sharp or pose == &"ready":
+	if not _apart() or pose == &"ready":
 		return
 	var launch := _moment(&"launch", _animation.length)
 	# Crossing the screens, it turns as the game leaves the lower one.

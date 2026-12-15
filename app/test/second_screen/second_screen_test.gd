@@ -107,25 +107,6 @@ func test_on_the_lower_screen_a_swipe_near_the_game_in_the_middle_moves_the_game
 	assert_int(carousel._row.selected_index()).is_equal(1)
 
 
-func test_the_animations_still_reach_the_parts_moved_to_the_lower_screen() -> void:
-	var carousel := await _on_games()
-	var player: AnimationPlayer = carousel.get_node(^"Player")
-	var root := player.get_node(player.root_node)
-	var animation := player.get_animation(player.assigned_animation)
-	for track in animation.get_track_count():
-		var path := animation.track_get_path(track)
-		assert_object(root.get_node_or_null(NodePath(path.get_concatenated_names()))).override_failure_message(str(path)) \
-			.is_not_null()
-	assert_bool(carousel._sequence.fades(carousel._pill)).is_true()
-	# And once they are back.
-	SecondScreen._show(false)
-	animation = player.get_animation(player.assigned_animation)
-	for track in animation.get_track_count():
-		var path := animation.track_get_path(track)
-		assert_object(root.get_node_or_null(NodePath(path.get_concatenated_names()))).override_failure_message(str(path)) \
-			.is_not_null()
-
-
 func test_the_lower_screen_rests_with_the_app_and_wakes_with_it() -> void:
 	SecondScreen.open(false)
 	var view := SecondScreen.viewport
@@ -269,7 +250,6 @@ func test_a_game_put_in_for_another_console_than_the_one_shown_now_does_not_fall
 func test_with_the_lower_screen_gone_on_the_boxes_the_console_comes_back_in_its_place() -> void:
 	var carousel := await _on_shelf()
 	SecondScreen._show(false)
-	assert_bool(carousel._climb.apart).is_false()
 	assert_float(carousel._consoles.position.y).is_equal_approx(carousel._consoles.home.origin.y, 0.0001)
 
 
@@ -292,7 +272,6 @@ func _put_in_first(carousel: Carousel, shelf: AndroidServices.Shelf) -> String:
 func test_on_the_games_screen_the_console_stands_on_the_main_screen_as_chosen_and_behind_as_before_once_alone() -> void:
 	var carousel := await _on_games()
 	var sequence := carousel._sequence
-	assert_bool(sequence.sharp).is_true()
 	assert_bool(carousel._consoles.behind).is_false()
 	# Turned as on the consoles screen, by default.
 	var turned := sequence._animation.find_track(^"Consoles:console_rotation", Animation.TYPE_VALUE)
@@ -303,7 +282,6 @@ func test_on_the_games_screen_the_console_stands_on_the_main_screen_as_chosen_an
 	assert_vector(carousel._consoles.console_rotation).is_equal_approx(facing, Vector3.ONE * 0.001)
 	assert_vector(facing).is_not_equal(rest)
 	SecondScreen._show(false)
-	assert_bool(sequence.sharp).is_false()
 	assert_bool(carousel._consoles.behind).is_true()
 	await Fixtures.wait(self, func() -> bool: return sequence.behind_amount == 0.0)
 
@@ -338,20 +316,16 @@ func test_the_consoles_hints_on_the_lower_screen_come_and_go_with_the_title_on_t
 	var carousel := await _on_consoles()
 	var hints := carousel._console_hints
 	var title := carousel._console_title
-	await Fixtures.wait(self, func() -> bool: return hints.modulate.a == title.modulate.a and title.modulate.a > 0.0)
+	await Fixtures.wait(self, func() -> bool: return hints.modulate.a == title.alpha and title.alpha > 0.0)
 	assert_bool(hints.visible).is_true()
-	title.modulate.a = 0.25
-	await await_idle_frame()
+	title.alpha = 0.25
 	assert_float(hints.modulate.a).is_equal(0.25)
 	title.hide()
-	await await_idle_frame()
 	assert_bool(hints.visible).is_false()
 	title.show()
-	await await_idle_frame()
 	assert_bool(hints.visible).is_true()
 	# Back on one screen, they are the title's again, shown whole within it.
-	title.modulate.a = 0.25
-	await await_idle_frame()
+	title.alpha = 0.25
 	SecondScreen._show(false)
 	assert_object(hints.get_parent()).is_same(title)
 	assert_bool(hints.visible).is_true()

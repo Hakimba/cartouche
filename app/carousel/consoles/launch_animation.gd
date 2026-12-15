@@ -25,11 +25,11 @@ const BAKED_KEYS := 12
 const TRACKS: Array[String] = [
 	"Consoles:console_position", "Consoles:console_rotation", "Consoles:console_scale",
 	"Consoles:pose_amount", "Consoles:sway_degrees", "Consoles:bob_height",
-	"Row:position", "Row:scale", "Row:neighbours", "Row:pose_amount", "Row:selected_presence",
+	"Sequence:row_position", "Sequence:row_scale", "Sequence:row_neighbours", "Sequence:row_pose_amount", "Sequence:row_selected_presence",
 	"Sequence:disc_away", "Sequence:disc_lift", "Sequence:disc_offset", "Sequence:disc_tilt",
 	"Sequence:disc_turns_per_s", "Sequence:blur", "Sequence:layer_opacity", "Sequence:saturation",
 	"Sequence:black", "Sequence:fade", "Sequence:controls",
-	"TopBar:modulate:a", "Pill:modulate:a",
+	"TopBar:modulate:a", "Sequence:pill_alpha",
 	"ArtProgress:modulate:a",
 ]
 ## The shortest a step takes: an animation merges keys closer than a few hundred-thousandths of a
@@ -283,15 +283,15 @@ static func _value(track: String, step: Dictionary) -> Variant:
 			return _number(console, "sway", CarouselLayout.SWAY_DEGREES)
 		"Consoles:bob_height":
 			return _number(console, "bob", CarouselLayout.BOB_HEIGHT * _CM_PER_UNIT) / _CM_PER_UNIT
-		"Row:position":
+		"Sequence:row_position":
 			return (_vector(row, "x", "y", "z") + Vector3.UP * _ROW_HEIGHT_CM) / _CM_PER_UNIT
-		"Row:scale":
+		"Sequence:row_scale":
 			return Vector3.ONE * _number(row, "scale", 1.0)
-		"Row:neighbours":
+		"Sequence:row_neighbours":
 			return _number(row, "show", 1.0)
-		"Row:pose_amount":
+		"Sequence:row_pose_amount":
 			return _number(row, "pose", 1.0)
-		"Row:selected_presence":
+		"Sequence:row_selected_presence":
 			return _number(disc, "visible", 1.0)
 		"Sequence:disc_away":
 			return 1.0 - _number(disc, "inRow", 1.0)
@@ -317,7 +317,7 @@ static func _value(track: String, step: Dictionary) -> Variant:
 			return _number(shown, "tabs", 1.0)
 		"TopBar:modulate:a":
 			return _number(shown, "bar", 1.0)
-		"Pill:modulate:a":
+		"Sequence:pill_alpha":
 			return _number(shown, "pill", 1.0)
 		# The art bar shows under the pill, and with it, unless the step says otherwise: over the
 		# consoles, where the pill does not show.
