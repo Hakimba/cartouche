@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Generated from kotlin/android/src/main/kotlin/app/cartouche/android/Sent.kt by WireScriptTest; only the lines a class
+# Generated from kotlin/wire/src/main/kotlin/app/cartouche/wire/Sent.kt by WireScriptTest; only the lines a class
 # has by hand are edited here. After changing Sent.kt:
 # kotlin/gradlew -p kotlin :android:testDebugUnitTest --tests '*WireScriptTest' -Pwire.write=true
 class_name AndroidWire
@@ -188,11 +188,20 @@ class Battery:
 	var has_level_percent: bool
 	var level_percent: int
 	var plugged: bool
+	var no_battery: bool
 
 	func _init(item: Dictionary = {}) -> void:
 		has_level_percent = item.has("level_percent")
 		level_percent = item.get("level_percent", 0)
 		plugged = item.get("plugged", false)
+		no_battery = item.get("no_battery", false)
+
+
+class AwayChanged:
+	var away: bool
+
+	func _init(item: Dictionary = {}) -> void:
+		away = item.get("away", false)
 
 
 class ArtChange:

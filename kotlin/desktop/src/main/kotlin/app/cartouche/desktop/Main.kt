@@ -3,15 +3,29 @@
 
 package app.cartouche.desktop
 
-import app.cartouche.core.FilePath
+import app.cartouche.core.art.LabelFraming
 import app.cartouche.core.launch.StartDeadline
 import app.cartouche.core.library.Coming
 import app.cartouche.core.library.DiscGrouping
 import app.cartouche.core.library.FolderDepth
 import app.cartouche.core.library.GameId
+import app.cartouche.core.library.LabelChoice
 import app.cartouche.core.platforms.PlatformId
 import app.cartouche.core.search.Order
 import app.cartouche.core.settings.Setting
+import app.cartouche.wire.ANSWERED_SIGNAL
+import app.cartouche.wire.AWAY_SIGNAL
+import app.cartouche.wire.Code
+import app.cartouche.wire.Failed
+import app.cartouche.wire.Payload
+import app.cartouche.wire.Sent
+import app.cartouche.wire.answered
+import app.cartouche.wire.failed
+import app.cartouche.wire.jsonOf
+import app.cartouche.wire.payload
+import app.cartouche.wire.sent
+import app.cartouche.wire.sentBackdrop
+import app.cartouche.wire.wireJson
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option
@@ -26,14 +40,21 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.elementDescriptors
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.BufferedReader
 import java.io.File
@@ -48,19 +69,293 @@ private data class IncomingMessage(
     val sync_id: Option<Int> = None,
     val request_id: Option<Int> = None,
     val method: String,
-    val args: List<JsonElement> = emptyList(),
+    val args: JsonArray = JsonArray(emptyList()),
 )
 
 @Serializable
-private data class SyncReply(val sync_id: Int, val result: String)
+private data class SyncReply(val sync_id: Int, val result: Option<String> = None, val error: Option<String> = None)
 
 @Serializable
 private data class SignalPacket(val signal: String, val payload: String)
 
-internal class CompanionApp(private val dataDir: File, private val appDataDir: File, private val writer: PrintWriter) {
+@Serializable
+internal data class SetupArg(
+    val disc_grouping: DiscGrouping = DiscGrouping.GROUPED,
+    val folder_depth: FolderDepth = FolderDepth.TOP_LEVEL,
+    val folder_uri: String = "",
+    val player_id: String = "",
+    val variant_id: String = "",
+)
+
+@Serializable
+internal data class LaunchCheckArg(val game_id: String, val disc: Int = 0)
+
+@Serializable
+internal data class LaunchGameArg(val game_id: String, val disc: Int = 0, val within_ms: Int = 4500)
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+@JsonClassDiscriminator("method")
+internal sealed interface SyncRequest {
+    @Serializable
+    @SerialName("loadCatalogFromDisk")
+    data class LoadCatalogFromDisk(val supported: List<String>, val coming: List<String>) : SyncRequest
+
+    @Serializable
+    @SerialName("loadCatalog")
+    data class LoadCatalog(
+        val definitions: Map<String, String>,
+        val profiles: String,
+        val dataFolders: String,
+        val curtains: String = "",
+        val saves: String = "",
+        val supported: List<String> = emptyList(),
+        val coming: List<String> = emptyList(),
+    ) : SyncRequest
+
+    @Serializable
+    @SerialName("artFocus")
+    data class ArtFocus(val gameIds: List<String>) : SyncRequest
+
+    @Serializable
+    @SerialName("releaseMemory")
+    data object ReleaseMemory : SyncRequest
+
+    @Serializable
+    @SerialName("prepareTables")
+    data class PrepareTables(val platformId: String = "") : SyncRequest
+
+    @Serializable
+    @SerialName("browse")
+    data class Browse(val platformId: String, val order: String, val typed: String) : SyncRequest
+
+    @Serializable
+    @SerialName("titleMarks")
+    data class TitleMarks(val platformId: String, val position: Int, val typed: String) : SyncRequest
+
+    @Serializable
+    @SerialName("installedPlayers")
+    data class InstalledPlayers(val platformId: String) : SyncRequest
+
+    @Serializable
+    @SerialName("curtainAllowed")
+    data object CurtainAllowed : SyncRequest
+
+    @Serializable
+    @SerialName("battery")
+    data object Battery : SyncRequest
+
+    @Serializable
+    @SerialName("padMapping")
+    data class PadMapping(val guid: String = "") : SyncRequest
+
+    @Serializable
+    @SerialName("launchArguments")
+    data object LaunchArguments : SyncRequest
+
+    @Serializable
+    @SerialName("backdrop")
+    data object Backdrop : SyncRequest
+
+    @Serializable
+    @SerialName("serverLink")
+    data object ServerLink : SyncRequest
+
+    @Serializable
+    @SerialName("stopPairing")
+    data object StopPairing : SyncRequest
+
+    @Serializable
+    @SerialName("forgetServer")
+    data object ForgetServer : SyncRequest
+
+    @Serializable
+    @SerialName("browseServer")
+    data class BrowseServer(val platformId: String, val order: String, val typed: String) : SyncRequest
+
+    @Serializable
+    @SerialName("serverTitleMarks")
+    data class ServerTitleMarks(val platformId: String, val position: Int, val typed: String) : SyncRequest
+
+    @Serializable
+    @SerialName("serverArt")
+    data class ServerArt(val platformId: String = "", val ids: List<String> = emptyList()) : SyncRequest
+
+    @Serializable
+    @SerialName("serverShelfOpened")
+    data class ServerShelfOpened(val platformId: String) : SyncRequest
+
+    @Serializable
+    @SerialName("serverArrivals")
+    data object ServerArrivals : SyncRequest
+
+    @Serializable
+    @SerialName("serverConsolesOpened")
+    data object ServerConsolesOpened : SyncRequest
+
+    @Serializable
+    @SerialName("serverDownloads")
+    data object ServerDownloads : SyncRequest
+
+    @Serializable
+    @SerialName("askDownloads")
+    data class AskDownloads(val platformId: String, val ids: List<String>) : SyncRequest
+
+    @Serializable
+    @SerialName("cancelDownloads")
+    data class CancelDownloads(val platformId: String, val ids: List<String>) : SyncRequest
+
+    @Serializable
+    @SerialName("putInGames")
+    data class PutInGames(val platformId: String, val ids: List<String>) : SyncRequest
+
+    @Serializable
+    @SerialName("askConsole")
+    data class AskConsole(val platformId: String) : SyncRequest
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+@JsonClassDiscriminator("method")
+internal sealed interface AsyncRequest {
+    @Serializable
+    @SerialName("pickFolder")
+    data object PickFolder : AsyncRequest
+
+    @Serializable
+    @SerialName("pickSaveFolder")
+    data class PickSaveFolder(val emulator: String = "", val console: String = "") : AsyncRequest
+
+    @Serializable
+    @SerialName("pickLabelPicture")
+    data object PickLabelPicture : AsyncRequest
+
+    @Serializable
+    @SerialName("requestCurtainPermission")
+    data object RequestCurtainPermission : AsyncRequest
+
+    @Serializable
+    @SerialName("persistedFolders")
+    data object PersistedFolders : AsyncRequest
+
+    @Serializable
+    @SerialName("library")
+    data object GetLibrary : AsyncRequest
+
+    @Serializable
+    @SerialName("currentLibrary")
+    data object CurrentLibrary : AsyncRequest
+
+    @Serializable
+    @SerialName("useDemoLibrary")
+    data class UseDemoLibrary(val count: Int = 12, val platformId: String = "") : AsyncRequest
+
+    @Serializable
+    @SerialName("setUpPlatform")
+    data class SetUpPlatform(val platformId: String, val setup: SetupArg) : AsyncRequest
+
+    @Serializable
+    @SerialName("previewPlatform")
+    data class PreviewPlatform(val platformId: String, val setup: SetupArg) : AsyncRequest
+
+    @Serializable
+    @SerialName("scanPlatform")
+    data class ScanPlatform(val platformId: String) : AsyncRequest
+
+    @Serializable
+    @SerialName("refreshPlatform")
+    data class RefreshPlatform(val platformId: String) : AsyncRequest
+
+    @Serializable
+    @SerialName("enterConsole")
+    data class EnterConsole(val platformId: String) : AsyncRequest
+
+    @Serializable
+    @SerialName("leaveGame")
+    data class LeaveGame(val gameId: String) : AsyncRequest
+
+    @Serializable
+    @SerialName("removePlatform")
+    data class RemovePlatform(val platformId: String) : AsyncRequest
+
+    @Serializable
+    @SerialName("selectGame")
+    data class SelectGame(val gameId: String) : AsyncRequest
+
+    @Serializable
+    @SerialName("renameGame")
+    data class RenameGame(val gameId: String, val name: String) : AsyncRequest
+
+    @Serializable
+    @SerialName("orderConsoles")
+    data class OrderConsoles(val platformIds: List<String>) : AsyncRequest
+
+    @Serializable
+    @SerialName("placeConsole")
+    data class PlaceConsole(val platformId: String, val gap: Int) : AsyncRequest
+
+    @Serializable
+    @SerialName("settings")
+    data object GetSettings : AsyncRequest
+
+    @Serializable
+    @SerialName("saveSetting")
+    data class SaveSetting(val key: String, val value: String) : AsyncRequest
+
+    @Serializable
+    @SerialName("labelVariants")
+    data class LabelVariants(val gameId: String) : AsyncRequest
+
+    @Serializable
+    @SerialName("chooseLabel")
+    data class ChooseLabel(val gameId: String, val region: String, val source: String) : AsyncRequest
+
+    @Serializable
+    @SerialName("keepOwnLabel")
+    data class KeepOwnLabel(val gameId: String, val zoom: Double, val x: Double, val y: Double, val proportion: Double) : AsyncRequest
+
+    @Serializable
+    @SerialName("checkLaunch")
+    data class CheckLaunch(val request: LaunchCheckArg) : AsyncRequest
+
+    @Serializable
+    @SerialName("launchGame")
+    data class LaunchGame(val request: LaunchGameArg) : AsyncRequest
+
+    @Serializable
+    @SerialName("serverShelf")
+    data object ServerShelf : AsyncRequest
+
+    @Serializable
+    @SerialName("serverConsoles")
+    data object ServerConsoles : AsyncRequest
+
+    @Serializable
+    @SerialName("leaveServerGame")
+    data class LeaveServerGame(val platformId: String = "", val gameId: String = "") : AsyncRequest
+
+    @Serializable
+    @SerialName("pairServer")
+    data class PairServer(val address: String = "") : AsyncRequest
+
+    @Serializable
+    @SerialName("testServer")
+    data class TestServer(val address: String = "") : AsyncRequest
+
+    @Serializable
+    @SerialName("serverIcon")
+    data class ServerIcon(val slug: String = "") : AsyncRequest
+}
+
+internal class CompanionApp(
+    private val dataDir: File,
+    private val appDataDir: File,
+    private val writer: PrintWriter,
+    private val picker: FilePicker = LinuxPicker,
+) {
     private val libraryDispatcher = Executors.newSingleThreadExecutor { r -> Thread(r, "cartouche-library") }.asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + libraryDispatcher)
-    private val library = LibraryService(dataDir, appDataDir)
+    private val library = DesktopLibrary(dataDir, appDataDir)
     private val art = DesktopArtService(dataDir, appDataDir, scope, ::emitSignal)
     private val server = ServerService()
     private val pendingPick = PendingPick()
@@ -75,14 +370,11 @@ internal class CompanionApp(private val dataDir: File, private val appDataDir: F
             while (true) {
                 val line = reader.readLine() ?: break
                 if (line.isBlank()) continue
-                val msg = Either.catch { json.decodeFromString<IncomingMessage>(line) }.getOrNull() ?: continue
-                if (msg.sync_id is Some) {
-                    val result = handleSync(msg.method, msg.args)
-                    writeLine(wireJson.encodeToString(SyncReply(msg.sync_id.value, result)))
-                } else if (msg.request_id is Some) {
-                    val reqId = msg.request_id.value
-                    handleAsync(reqId, msg.method, msg.args)
-                }
+                val parsed = Either.catch { json.decodeFromString<IncomingMessage>(line) }
+                parsed.fold(
+                    { err -> replyMalformed(line, err.message ?: err.toString()) },
+                    { msg -> dispatch(msg) },
+                )
             }
         } finally {
             scope.cancel()
@@ -90,357 +382,348 @@ internal class CompanionApp(private val dataDir: File, private val appDataDir: F
         }
     }
 
-    private fun handleSync(method: String, args: List<JsonElement>): String = when (method) {
-        "loadCatalogFromDisk" -> {
-            val supported = argStringList(args, 0).map(::PlatformId).toSet()
-            val coming = Coming.of(argStringList(args, 1))
-            val loaded = library.loadCatalogFromDisk(supported, coming)
+    private fun replyMalformed(line: String, detail: String) {
+        val obj = Either.catch { json.parseToJsonElement(line).jsonObject }.getOrNull() ?: return
+        val syncId = obj["sync_id"]?.jsonPrimitive?.intOrNull
+        if (syncId != null) {
+            writeLine(wireJson.encodeToString(SyncReply(syncId, error = Some("Malformed request: $detail"))))
+            return
+        }
+        val reqId = obj["request_id"]?.jsonPrimitive?.intOrNull
+        if (reqId != null) {
+            answer(reqId, Either.Left(Failed(Code.INVALID_REQUEST, "Malformed request: $detail")))
+        }
+    }
+
+    private fun dispatch(msg: IncomingMessage) {
+        when {
+            msg.sync_id is Some -> {
+                val sid = msg.sync_id.value
+                val reply =
+                    decodeSync(msg.method, msg.args).fold(
+                        { err -> SyncReply(sid, error = Some(err)) },
+                        { req ->
+                            Either
+                                .catch { handleSync(req) }
+                                .fold(
+                                    { e -> SyncReply(sid, error = Some(e.message ?: e.toString())) },
+                                    { res -> SyncReply(sid, result = Some(res)) },
+                                )
+                        },
+                    )
+                writeLine(wireJson.encodeToString(reply))
+            }
+            msg.request_id is Some -> {
+                val reqId = msg.request_id.value
+                decodeAsync(msg.method, msg.args).fold(
+                    { err -> answer(reqId, Either.Left(Failed(Code.INVALID_REQUEST, err))) },
+                    { req -> handleAsync(reqId, req) },
+                )
+            }
+        }
+    }
+
+    private fun handleSync(req: SyncRequest): String = when (req) {
+        is SyncRequest.LoadCatalogFromDisk -> {
+            val loaded = library.loadCatalogFromDisk(req.supported.map(::PlatformId).toSet(), Coming.of(req.coming))
             loaded.fold(
                 { err -> jsonOf(Sent.CatalogSummary(emptyList(), emptyList(), listOf("${err.source}: ${err.message}"))) },
                 { ok -> jsonOf(ok.catalog.sent(ok.coming)) },
             )
         }
-        "loadCatalog" -> {
-            val defs = argMap(args, 0)
-            val profiles = argString(args, 1)
-            val dataFolders = argString(args, 2)
-            val supported = argStringList(args, 5).map(::PlatformId).toSet()
-            val coming = Coming.of(argStringList(args, 6))
-            val loaded = library.loadCatalog(defs, profiles, dataFolders, supported, coming)
+        is SyncRequest.LoadCatalog -> {
+            val loaded =
+                library.loadCatalog(
+                    req.definitions,
+                    req.profiles,
+                    req.dataFolders,
+                    req.supported.map(::PlatformId).toSet(),
+                    Coming.of(req.coming),
+                )
             loaded.fold(
                 { err -> jsonOf(Sent.CatalogSummary(emptyList(), emptyList(), listOf("${err.source}: ${err.message}"))) },
                 { ok -> jsonOf(ok.catalog.sent(ok.coming)) },
             )
         }
-        "artFocus" -> {
-            val ids = argStringList(args, 0).map(::GameId)
-            art.focus(ids, library.currentLibrary().games, library.catalogRef.catalog)
+        is SyncRequest.ArtFocus -> {
+            val ids = req.gameIds.map(::GameId)
+            scope.launch {
+                art.focus(ids, library.currentLibrary().games, library.catalogRef.catalog)
+            }
             "{}"
         }
-        "setPickedLabel" -> {
-            lastPickedImagePath = Some(argString(args, 0))
-            "{}"
-        }
-        "releaseMemory" -> {
+        SyncRequest.ReleaseMemory -> {
             System.gc()
             "{}"
         }
-        "prepareTables" -> "{}"
-        "browse" -> {
-            val pid = PlatformId(argString(args, 0))
-            val order = orderOf(argString(args, 1))
-            val typed = argString(args, 2)
-            val lib = library.currentLibrary()
-            val count = lib.games.count { it.platform == pid }
-            jsonOf(library.browse(pid, order, typed).sent(count))
+        is SyncRequest.PrepareTables -> {
+            if (req.platformId.isNotEmpty()) {
+                scope.launch(Dispatchers.IO) { library.prepareTables(PlatformId(req.platformId)) }
+            }
+            "{}"
         }
-        "titleMarks" -> {
-            val pid = PlatformId(argString(args, 0))
-            val pos = argInt(args, 1, 0)
-            val typed = argString(args, 2)
-            jsonOf(library.titleMarks(pid, pos, typed).sent())
+        is SyncRequest.Browse -> {
+            val (view, count) = library.browse(PlatformId(req.platformId), orderOf(req.order), req.typed)
+            jsonOf(view.sent(count))
         }
-        "installedPlayers" -> {
-            val pid = PlatformId(argString(args, 0))
+        is SyncRequest.TitleMarks ->
+            jsonOf(library.titleMarks(PlatformId(req.platformId), req.position, req.typed).sent())
+        is SyncRequest.InstalledPlayers -> {
             val players =
-                library.findPlatform(pid).fold(
-                    { emptyList() },
+                library.findPlatform(PlatformId(req.platformId)).fold(
+                    { _: Failed -> emptyList() },
                     { platform -> library.catalogRef.players.installedFor(platform).map { it.sent() } },
                 )
             jsonOf(Sent.Players(players))
         }
-        "curtainAllowed" -> "true"
-        "battery" -> jsonOf(LinuxBattery.read())
-        "padMapping" -> "\"\""
-        "launchArguments" -> "[]"
-        "backdrop" -> jsonOf(library.settingsStore.read().sentBackdrop())
-        "serverLink" -> jsonOf(server.link())
-        "stopPairing" -> {
+        SyncRequest.CurtainAllowed -> "true"
+        SyncRequest.Battery -> jsonOf(LinuxBattery.read())
+        is SyncRequest.PadMapping -> ""
+        SyncRequest.LaunchArguments -> "[]"
+        SyncRequest.Backdrop -> jsonOf(library.settingsStore.get().sentBackdrop())
+        SyncRequest.ServerLink -> jsonOf(server.link())
+        SyncRequest.StopPairing -> {
             server.stopPairing()
             "{}"
         }
-        "forgetServer" -> jsonOf(server.forget())
-        "browseServer" -> jsonOf(server.browse(PlatformId(argString(args, 0)), orderOf(argString(args, 1)), argString(args, 2)))
-        "serverTitleMarks" -> jsonOf(server.marks(PlatformId(argString(args, 0)), argInt(args, 1, 0), argString(args, 2)))
-        "serverArt" -> "{}"
-        "serverShelfOpened" -> jsonOf(server.shelfOpened(PlatformId(argString(args, 0))))
-        "serverArrivals" -> jsonOf(server.arrivals())
-        "serverConsolesOpened" -> jsonOf(server.consolesOpened())
-        "serverDownloads" -> jsonOf(server.downloads())
-        "askDownloads" -> jsonOf(server.ask(PlatformId(argString(args, 0)), argStringList(args, 1)))
-        "cancelDownloads" -> jsonOf(server.cancel(PlatformId(argString(args, 0)), argStringList(args, 1)))
-        "putInGames" -> jsonOf(server.putIn(PlatformId(argString(args, 0)), argStringList(args, 1)))
-        "askConsole" -> jsonOf(server.askConsole(PlatformId(argString(args, 0))))
-        else -> "{}"
+        SyncRequest.ForgetServer -> jsonOf(server.forget())
+        is SyncRequest.BrowseServer -> jsonOf(server.browse(PlatformId(req.platformId), orderOf(req.order), req.typed))
+        is SyncRequest.ServerTitleMarks -> jsonOf(server.marks(PlatformId(req.platformId), req.position, req.typed))
+        is SyncRequest.ServerArt -> "{}"
+        is SyncRequest.ServerShelfOpened -> jsonOf(server.shelfOpened(PlatformId(req.platformId)))
+        SyncRequest.ServerArrivals -> jsonOf(server.arrivals())
+        SyncRequest.ServerConsolesOpened -> jsonOf(server.consolesOpened())
+        SyncRequest.ServerDownloads -> jsonOf(server.downloads())
+        is SyncRequest.AskDownloads -> jsonOf(server.ask(PlatformId(req.platformId), req.ids))
+        is SyncRequest.CancelDownloads -> jsonOf(server.cancel(PlatformId(req.platformId), req.ids))
+        is SyncRequest.PutInGames -> jsonOf(server.putIn(PlatformId(req.platformId), req.ids))
+        is SyncRequest.AskConsole -> jsonOf(server.askConsole(PlatformId(req.platformId)))
     }
 
-    private fun handleAsync(requestId: Int, method: String, args: List<JsonElement>) {
-        when (method) {
-            "pickFolder" -> {
-                pendingPick.start(requestId)
-                scope.launch(Dispatchers.IO) {
-                    val result = LinuxPicker.pickFolder(library.catalogRef.players)
-                    if (pendingPick.isCurrent(requestId)) {
-                        answer(requestId, result.map { payload(Sent.Pick(it)) })
-                    } else {
-                        answer(requestId, Either.Left(Failure(Code.CANCELLED, "Superseded")))
-                    }
-                }
-            }
-            "pickSaveFolder" -> {
-                pendingPick.start(requestId)
-                scope.launch(Dispatchers.IO) {
-                    val result = LinuxPicker.pickFolder(library.catalogRef.players)
-                    if (pendingPick.isCurrent(requestId)) {
-                        answer(requestId, result.map { payload(Sent.Pick(it)) })
-                    } else {
-                        answer(requestId, Either.Left(Failure(Code.CANCELLED, "Superseded")))
-                    }
-                }
-            }
-            "pickLabelPicture" -> {
+    private fun handleAsync(requestId: Int, req: AsyncRequest) {
+        when (req) {
+            AsyncRequest.PickFolder -> handlePickFolder(requestId, "Choose games folder")
+            is AsyncRequest.PickSaveFolder -> handlePickFolder(requestId, "Choose saves folder")
+            AsyncRequest.PickLabelPicture -> {
                 pendingPicture.start(requestId)
                 scope.launch(Dispatchers.IO) {
                     val result =
                         either {
-                            val path = LinuxPicker.pickImage(library.catalogRef.players).bind()
-                            val img =
-                                Either.catch { ImageIO.read(File(path)) }.getOrNull()
-                                    ?: raise(Failure(Code.UNREADABLE_IMAGE, "Could not read image"))
-                            lastPickedImagePath = Some(path)
-                            payload(Sent.LabelPicture(path, img.width, img.height))
+                            val path = picker.pickImage(library.catalogRef.players).bind()
+                            readPickedImage(path).bind()
                         }
                     if (pendingPicture.isCurrent(requestId)) {
                         answer(requestId, result)
                     } else {
-                        answer(requestId, Either.Left(Failure(Code.CANCELLED, "Superseded")))
+                        answer(requestId, Either.Left(Failed(Code.CANCELLED, "Superseded")))
                     }
                 }
             }
-            else ->
-                onLibrary(requestId) {
-                    when (method) {
-                        "requestCurtainPermission" -> Either.Right(Payload.NONE)
-                        "persistedFolders" -> Either.Right(payload(Sent.FolderList(emptyList())))
-                        "library", "currentLibrary" -> {
-                            val (lib, problem) = library.loadLibraryAnswer()
-                            val (foundArt, absentIds) = art.storedArt(lib.games)
-                            Either.Right(
-                                payload(
-                                    Sent.LibraryAnswer(
-                                        library.sentLibrary(lib),
-                                        foundArt,
-                                        absentIds,
-                                        Some(library.currentArrivals().sent()),
-                                        problem,
-                                    ),
-                                ),
-                            )
-                        }
-                        "useDemoLibrary" -> {
-                            val count = argInt(args, 0, 12)
-                            val pid = argString(args, 1).takeIf { it.isNotEmpty() }?.let(::PlatformId)
-                            val lib = library.useDemoLibrary(count, pid?.let(::Some) ?: None)
-                            Either.Right(payload(Sent.LibraryAnswer(library.sentLibrary(lib))))
-                        }
-                        "setUpPlatform" ->
-                            either {
-                                val pid = PlatformId(argString(args, 0))
-                                val setupObj = argObject(args, 1)
-                                val discs =
-                                    if (setupObj["disc_grouping"]?.jsonPrimitive?.content ==
-                                        "separate"
-                                    ) {
-                                        DiscGrouping.SEPARATE
-                                    } else {
-                                        DiscGrouping.GROUPED
-                                    }
-                                val depth =
-                                    if (setupObj["folder_depth"]?.jsonPrimitive?.content ==
-                                        "subfolders"
-                                    ) {
-                                        FolderDepth.SUBFOLDERS
-                                    } else {
-                                        FolderDepth.TOP_LEVEL
-                                    }
-                                val folder = setupObj["folder_uri"]?.jsonPrimitive?.content?.takeIf { it.isNotEmpty() }?.let(::Some) ?: None
-                                val player = setupObj["player_id"]?.jsonPrimitive?.content?.takeIf { it.isNotEmpty() }?.let(::Some) ?: None
-                                val variant =
-                                    setupObj["variant_id"]?.jsonPrimitive?.content?.takeIf { it.isNotEmpty() }?.let(::Some) ?: None
-                                val next = library.setUpPlatform(pid, discs, depth, folder, player, variant).bind()
-                                payload(Sent.LibraryAnswer(library.sentLibrary(next)))
-                            }
-                        "previewPlatform" ->
-                            either {
-                                val pid = PlatformId(argString(args, 0))
-                                val setupObj = argObject(args, 1)
-                                val discs =
-                                    if (setupObj["disc_grouping"]?.jsonPrimitive?.content ==
-                                        "separate"
-                                    ) {
-                                        DiscGrouping.SEPARATE
-                                    } else {
-                                        DiscGrouping.GROUPED
-                                    }
-                                val depth =
-                                    if (setupObj["folder_depth"]?.jsonPrimitive?.content ==
-                                        "subfolders"
-                                    ) {
-                                        FolderDepth.SUBFOLDERS
-                                    } else {
-                                        FolderDepth.TOP_LEVEL
-                                    }
-                                val folder =
-                                    setupObj["folder_uri"]?.jsonPrimitive?.content?.takeIf { it.isNotEmpty() }
-                                        ?: raise(Failure(Code.NO_FOLDER, "No folder chosen"))
-                                val report = library.previewPlatform(pid, depth, discs, folder).bind()
-                                payload(Sent.PreviewAnswer(report))
-                            }
-                        "scanPlatform" ->
-                            either {
-                                val pid = PlatformId(argString(args, 0))
-                                val (next, report) = library.scanPlatform(pid).bind()
-                                payload(Sent.ScanAnswer(library.sentLibrary(next), report, library.currentArrivals().sent()))
-                            }
-                        "refreshPlatform" ->
-                            either {
-                                val pid = PlatformId(argString(args, 0))
-                                val changed = library.refreshPlatform(pid).bind()
-                                payload(Sent.RefreshAnswer(library.currentArrivals().sent(), changed.map { library.sentLibrary(it) }))
-                            }
-                        "enterConsole" -> {
-                            val pid = PlatformId(argString(args, 0))
-                            Either.Right(payload(Sent.ArrivalsAnswer(library.enterConsole(pid).sent())))
-                        }
-                        "leaveGame" -> {
-                            val gid = GameId(argString(args, 0))
-                            Either.Right(payload(Sent.ArrivalsAnswer(library.leaveGame(gid).sent())))
-                        }
-                        "removePlatform" ->
-                            either {
-                                val pid = PlatformId(argString(args, 0))
-                                val next = library.removePlatform(pid, art.store).bind()
-                                payload(Sent.LibraryAnswer(library.sentLibrary(next)))
-                            }
-                        "selectGame" -> library.selectGame(GameId(argString(args, 0))).map { Payload.NONE }
-                        "renameGame" ->
-                            either {
-                                val game = library.renameGame(GameId(argString(args, 0)), argString(args, 1)).bind()
-                                payload(Sent.Renamed(game.shownTitle, game.displayName.map { game.title }))
-                            }
-                        "orderConsoles" -> library.orderConsoles(argStringList(args, 0).map(::PlatformId)).map { Payload.NONE }
-                        "placeConsole" ->
-                            either {
-                                val order = library.placeConsole(PlatformId(argString(args, 0)), argInt(args, 1, 0)).bind()
-                                payload(Sent.Placed(order.map { it.value }))
-                            }
-                        "settings" -> {
-                            val s = library.settingsStore.read()
-                            val first = s.isFirstLaunch(library.currentLibrary())
-                            Either.Right(payload(s.sent(first)))
-                        }
-                        "saveSetting" ->
-                            either {
-                                val key = argString(args, 0)
-                                val value = argString(args, 1)
-                                val before = library.settingsStore.read()
-                                val updated =
-                                    Setting.change(before, key, value).getOrElse {
-                                        raise(Failure(Code.INVALID_REQUEST, "Invalid value $value for $key"))
-                                    }
-                                library.settingsStore.write(updated)
-                                val first = updated.isFirstLaunch(library.currentLibrary())
-                                payload(updated.sent(first))
-                            }
-                        "labelVariants" ->
-                            either {
-                                val game = library.findGame(GameId(argString(args, 0))).bind()
-                                payload(art.labelVariants(game, library.catalogRef.catalog))
-                            }
-                        "chooseLabel" ->
-                            either {
-                                val game = library.findGame(GameId(argString(args, 0))).bind()
-                                val region = argString(args, 1)
-                                val source = argString(args, 2)
-                                val answer = art.chooseLabel(game, region, source, library.catalogRef.catalog).bind()
-                                payload(answer)
-                            }
-                        "keepOwnLabel" ->
-                            either {
-                                val gameId = GameId(argString(args, 0))
-                                val src = lastPickedImagePath.getOrElse { raise(Failure(Code.NO_IMAGE, "No picture picked")) }
-                                payload(art.keepOwnLabel(gameId, src).bind())
-                            }
-                        "checkLaunch" ->
-                            either {
-                                val req = argObject(args, 0)
-                                val gameId = GameId(req["game_id"]?.jsonPrimitive?.content.orEmpty())
-                                val disc = req["disc"]?.jsonPrimitive?.intOrNull ?: 0
-                                val game = library.findGame(gameId).bind()
-                                val platform = library.findPlatform(game.platform).bind()
-                                val setup = library.currentLibrary().setup(platform.id)
-                                val discFile = game.discs.getOrNull(disc) ?: game.discs.first()
-                                val filePath = discFile.file.path.getOrElse { FilePath(discFile.file.uri.value) }
-                                library.catalogRef.players.checkLaunch(platform, setup.player, discFile.file.name, filePath).bind()
-                                payload(Sent.LaunchCheck())
-                            }
-                        "launchGame" ->
-                            either {
-                                val req = argObject(args, 0)
-                                val gameId = GameId(req["game_id"]?.jsonPrimitive?.content.orEmpty())
-                                val disc = req["disc"]?.jsonPrimitive?.intOrNull ?: 0
-                                val withinMs = req["within_ms"]?.jsonPrimitive?.intOrNull ?: 4500
-                                val deadline =
-                                    StartDeadline.ofMillis(withinMs).getOrElse {
-                                        raise(Failure(Code.INVALID_REQUEST, "Invalid launch deadline"))
-                                    }
-                                val started = TimeSource.Monotonic.markNow()
-                                val game = library.findGame(gameId).bind()
-                                val platform = library.findPlatform(game.platform).bind()
-                                val setup = library.currentLibrary().setup(platform.id)
-                                val discFile = game.discs.getOrNull(disc) ?: game.discs.first()
-                                val filePath = discFile.file.path.getOrElse { FilePath(discFile.file.uri.value) }
-                                val argv =
-                                    library.catalogRef.players
-                                        .checkLaunch(
-                                            platform,
-                                            setup.player,
-                                            discFile.file.name,
-                                            filePath,
-                                        ).bind()
-                                ensure(deadline.allows(started.elapsedNow())) { Failure(Code.TOO_LATE, "Launch deadline passed") }
-                                val process =
-                                    Either
-                                        .catch { ProcessBuilder(argv).inheritIO().start() }
-                                        .getOrElse { e -> raise(Failure(Code.UNEXPECTED, "Failed to launch: $e")) }
-                                emitSignal(AWAY_SIGNAL, jsonOf(Sent.AwayChanged(true)))
-                                scope.launch(Dispatchers.IO) {
-                                    Either.catch { process.waitFor() }
-                                    emitSignal(AWAY_SIGNAL, jsonOf(Sent.AwayChanged(false)))
-                                }
-                                Payload.NONE
-                            }
-                        "serverShelf" -> Either.Right(payload(server.shelf()))
-                        "serverConsoles" -> Either.Right(payload(server.serverConsoles()))
-                        "leaveServerGame" -> Either.Right(payload(server.arrivals()))
-                        "pairServer" -> Either.Left(Failure(Code.UNEXPECTED, "RomM pairing is not supported on desktop yet"))
-                        "testServer" -> Either.Left(Failure(Code.BAD_ADDRESS, "RomM testing is not supported on desktop yet"))
-                        "serverIcon" -> Either.Left(Failure(Code.NO_ICON, "No server icon"))
-                        else -> Either.Left(Failure(Code.INVALID_REQUEST, "Unknown method $method"))
-                    }
-                }
+            else -> onLibrary(requestId) { handleLibraryAsync(req) }
         }
     }
 
-    private fun onLibrary(requestId: Int, block: suspend () -> Either<Failure, Payload>) {
+    private fun handlePickFolder(requestId: Int, title: String) {
+        pendingPick.start(requestId)
+        scope.launch(Dispatchers.IO) {
+            val result = picker.pickFolder(library.catalogRef.players, title)
+            if (pendingPick.isCurrent(requestId)) {
+                answer(requestId, result.map { payload(Sent.Pick(it)) })
+            } else {
+                answer(requestId, Either.Left(Failed(Code.CANCELLED, "Superseded")))
+            }
+        }
+    }
+
+    private fun readPickedImage(path: String): Either<Failed, Payload> = either {
+        val img =
+            Either.catch { ImageIO.read(File(path)) }.getOrNull()
+                ?: raise(Failed(Code.UNREADABLE_IMAGE, "Could not read image"))
+        lastPickedImagePath = Some(path)
+        payload(Sent.LabelPicture(path, img.width, img.height))
+    }
+
+    private fun handleLibraryAsync(req: AsyncRequest): Either<Failed, Payload> = when (req) {
+        AsyncRequest.PickFolder,
+        is AsyncRequest.PickSaveFolder,
+        AsyncRequest.PickLabelPicture,
+        -> Either.Left(Failed(Code.UNEXPECTED, "Pick requests are handled off the library thread"))
+        AsyncRequest.RequestCurtainPermission -> Either.Right(Payload.NONE)
+        AsyncRequest.PersistedFolders -> Either.Right(payload(Sent.FolderList(emptyList())))
+        AsyncRequest.GetLibrary, AsyncRequest.CurrentLibrary -> {
+            val (lib, problem) = library.loadLibraryAnswer()
+            val (foundArt, absentIds) = art.storedArt(lib.games)
+            Either.Right(
+                payload(
+                    Sent.LibraryAnswer(
+                        library.sentLibrary(lib),
+                        foundArt,
+                        absentIds,
+                        Some(library.currentArrivals().sent()),
+                        problem,
+                    ),
+                ),
+            )
+        }
+        is AsyncRequest.UseDemoLibrary ->
+            either {
+                val pid = req.platformId.takeIf { it.isNotEmpty() }?.let(::PlatformId)
+                val lib = library.useDemoLibrary(req.count, pid?.let(::Some) ?: None).bind()
+                payload(Sent.LibraryAnswer(library.sentLibrary(lib)))
+            }
+        is AsyncRequest.SetUpPlatform ->
+            either {
+                val next =
+                    library
+                        .setUpPlatform(
+                            PlatformId(req.platformId),
+                            req.setup.disc_grouping,
+                            req.setup.folder_depth,
+                            req.setup.folder_uri,
+                            req.setup.player_id,
+                            req.setup.variant_id.takeIf { it.isNotEmpty() }?.let(::Some) ?: None,
+                        ).bind()
+                payload(Sent.LibraryAnswer(library.sentLibrary(next)))
+            }
+        is AsyncRequest.PreviewPlatform ->
+            either {
+                val folder = req.setup.folder_uri.takeIf { it.isNotEmpty() } ?: raise(Failed(Code.NO_FOLDER, "No folder chosen"))
+                val report =
+                    library
+                        .previewPlatform(
+                            PlatformId(req.platformId),
+                            req.setup.folder_depth,
+                            req.setup.disc_grouping,
+                            folder,
+                        ).bind()
+                payload(Sent.PreviewAnswer(report))
+            }
+        is AsyncRequest.ScanPlatform ->
+            either {
+                val (next, report) = library.scanPlatform(PlatformId(req.platformId)).bind()
+                payload(Sent.ScanAnswer(library.sentLibrary(next), report, library.currentArrivals().sent()))
+            }
+        is AsyncRequest.RefreshPlatform ->
+            either {
+                val reread = library.refreshPlatform(PlatformId(req.platformId)).bind()
+                payload(Sent.RefreshAnswer(reread.arrivals.sent(), reread.library.map { library.sentLibrary(it) }))
+            }
+        is AsyncRequest.EnterConsole ->
+            library.enterConsole(PlatformId(req.platformId)).map { payload(Sent.ArrivalsAnswer(it.sent())) }
+        is AsyncRequest.LeaveGame ->
+            library.leaveGame(GameId(req.gameId)).map { payload(Sent.ArrivalsAnswer(it.sent())) }
+        is AsyncRequest.RemovePlatform ->
+            either {
+                val next = library.removePlatform(PlatformId(req.platformId), art.store).bind()
+                payload(Sent.LibraryAnswer(library.sentLibrary(next)))
+            }
+        is AsyncRequest.SelectGame -> library.selectGame(GameId(req.gameId)).map { Payload.NONE }
+        is AsyncRequest.RenameGame ->
+            either {
+                val game = library.renameGame(GameId(req.gameId), req.name).bind()
+                payload(Sent.Renamed(game.shownTitle, game.displayName.map { game.title }))
+            }
+        is AsyncRequest.OrderConsoles ->
+            library.orderConsoles(req.platformIds.map(::PlatformId)).map { Payload.NONE }
+        is AsyncRequest.PlaceConsole ->
+            either {
+                val order = library.placeConsole(PlatformId(req.platformId), req.gap).bind()
+                payload(Sent.Placed(order))
+            }
+        AsyncRequest.GetSettings -> {
+            val s = library.settingsStore.get()
+            val first = s.isFirstLaunch(library.currentLibrary())
+            Either.Right(payload(s.sent(first)))
+        }
+        is AsyncRequest.SaveSetting ->
+            either {
+                val before = library.settingsStore.get()
+                val updated =
+                    Setting.change(before, req.key, req.value).getOrElse {
+                        raise(Failed(Code.INVALID_REQUEST, "Invalid value ${req.value} for ${req.key}"))
+                    }
+                library.settingsStore.set(updated).mapLeft { it.failed }.bind()
+                val first = updated.isFirstLaunch(library.currentLibrary())
+                payload(updated.sent(first))
+            }
+        is AsyncRequest.LabelVariants ->
+            either {
+                val game = library.findGame(GameId(req.gameId)).bind()
+                payload(art.labelVariants(game, library.catalogRef.catalog))
+            }
+        is AsyncRequest.ChooseLabel ->
+            either {
+                val game = library.findGame(GameId(req.gameId)).bind()
+                val (answer, choice) = art.chooseLabel(game, req.region, req.source, library.catalogRef.catalog).bind()
+                library.chooseLabel(game.id, choice).bind()
+                payload(answer)
+            }
+        is AsyncRequest.KeepOwnLabel ->
+            either {
+                val gameId = GameId(req.gameId)
+                library.findGame(gameId).bind()
+                val src = lastPickedImagePath.getOrElse { raise(Failed(Code.NO_IMAGE, "No picture picked")) }
+                val framing = LabelFraming(req.zoom, req.x, req.y, req.proportion)
+                val answer = art.keepOwnLabel(gameId, src, framing).bind()
+                library.chooseLabel(gameId, LabelChoice.Own).bind()
+                payload(answer)
+            }
+        is AsyncRequest.CheckLaunch ->
+            either {
+                val choice = library.launchChoice(GameId(req.request.game_id), Some(req.request.disc)).bind()
+                val platform = library.findPlatform(choice.game.platform).bind()
+                val filePath = library.launchPath(choice.file.path, choice.file.uri)
+                library.catalogRef.players.checkLaunch(platform, choice.setup.player, choice.file.name, filePath).bind()
+                payload(Sent.LaunchCheck())
+            }
+        is AsyncRequest.LaunchGame ->
+            either {
+                val deadline =
+                    StartDeadline
+                        .ofMillis(req.request.within_ms)
+                        .getOrElse { raise(Failed(Code.INVALID_REQUEST, "Invalid launch deadline")) }
+                val started = TimeSource.Monotonic.markNow()
+                val choice = library.launchChoice(GameId(req.request.game_id), Some(req.request.disc)).bind()
+                val platform = library.findPlatform(choice.game.platform).bind()
+                val filePath = library.launchPath(choice.file.path, choice.file.uri)
+                val argv =
+                    library.catalogRef.players
+                        .checkLaunch(
+                            platform,
+                            choice.setup.player,
+                            choice.file.name,
+                            filePath,
+                        ).bind()
+                ensure(deadline.allows(started.elapsedNow())) { Failed(Code.TOO_LATE, "Launch deadline passed") }
+                val process =
+                    Either
+                        .catch { ProcessBuilder(argv).inheritIO().start() }
+                        .getOrElse { e -> raise(Failed(Code.UNEXPECTED, "Failed to launch: $e")) }
+                library.recordLaunch(choice.game.id, choice.disc)
+                emitSignal(AWAY_SIGNAL, jsonOf(Sent.AwayChanged(true)))
+                scope.launch(Dispatchers.IO) {
+                    Either.catch { process.waitFor() }
+                    emitSignal(AWAY_SIGNAL, jsonOf(Sent.AwayChanged(false)))
+                }
+                Payload.NONE
+            }
+        AsyncRequest.ServerShelf -> Either.Right(payload(server.shelf()))
+        AsyncRequest.ServerConsoles -> Either.Right(payload(server.serverConsoles()))
+        is AsyncRequest.LeaveServerGame -> Either.Right(payload(server.arrivals()))
+        is AsyncRequest.PairServer -> Either.Left(Failed(Code.UNEXPECTED, "RomM pairing is not supported on desktop yet"))
+        is AsyncRequest.TestServer -> Either.Left(Failed(Code.BAD_ADDRESS, "RomM testing is not supported on desktop yet"))
+        is AsyncRequest.ServerIcon -> Either.Left(Failed(Code.NO_ICON, "No server icon"))
+    }
+
+    private fun onLibrary(requestId: Int, block: suspend () -> Either<Failed, Payload>) {
         scope.launch {
-            val res = Either.catch { block() }.getOrElse { Either.Left(Failure(Code.UNEXPECTED, it.toString())) }
+            val res = Either.catch { block() }.getOrElse { Either.Left(Failed(Code.UNEXPECTED, it.toString())) }
             answer(requestId, res)
         }
     }
 
-    private fun answer(requestId: Int, result: Either<Failure, Payload>) {
-        val encoded = result.encodeAnswer(requestId, Some(library.currentRevision()))
+    private fun answer(requestId: Int, result: Either<Failed, Payload>) {
+        val encoded = answered(requestId, Some(library.currentRevision()), result)
         emitSignal(ANSWERED_SIGNAL, encoded)
     }
 
@@ -461,23 +744,47 @@ internal class CompanionApp(private val dataDir: File, private val appDataDir: F
         else -> Order.TITLE
     }
 
-    private fun argString(args: List<JsonElement>, index: Int): String = (args.getOrNull(index) as? JsonPrimitive)?.content.orEmpty()
-
-    private fun argInt(args: List<JsonElement>, index: Int, default: Int): Int =
-        (args.getOrNull(index) as? JsonPrimitive)?.intOrNull ?: default
-
-    private fun argObject(args: List<JsonElement>, index: Int): JsonObject =
-        (args.getOrNull(index) as? JsonObject) ?: JsonObject(emptyMap())
-
-    private fun argStringList(args: List<JsonElement>, index: Int): List<String> =
-        (args.getOrNull(index) as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
-
-    private fun argMap(args: List<JsonElement>, index: Int): Map<String, String> = (args.getOrNull(index) as? JsonObject)
-        ?.mapValues { (_, v) -> (v as? JsonPrimitive)?.content.orEmpty() }
-        .orEmpty()
-
     companion object {
-        private val json = Json { ignoreUnknownKeys = true }
+        private val json = Json { ignoreUnknownKeys = false }
+
+        @OptIn(ExperimentalSerializationApi::class)
+        private val syncDescriptors: Map<String, SerialDescriptor> = descriptorsOf(SyncRequest.serializer())
+
+        @OptIn(ExperimentalSerializationApi::class)
+        private val asyncDescriptors: Map<String, SerialDescriptor> = descriptorsOf(AsyncRequest.serializer())
+
+        @OptIn(ExperimentalSerializationApi::class)
+        private fun <T> descriptorsOf(serializer: KSerializer<T>): Map<String, SerialDescriptor> = serializer.descriptor
+            .getElementDescriptor(1)
+            .elementDescriptors
+            .associateBy { it.serialName }
+
+        internal fun decodeSync(method: String, args: JsonArray): Either<String, SyncRequest> =
+            decode(method, args, syncDescriptors, SyncRequest.serializer())
+
+        internal fun decodeAsync(method: String, args: JsonArray): Either<String, AsyncRequest> =
+            decode(method, args, asyncDescriptors, AsyncRequest.serializer())
+
+        @OptIn(ExperimentalSerializationApi::class)
+        private fun <T> decode(
+            method: String,
+            args: JsonArray,
+            descriptors: Map<String, SerialDescriptor>,
+            serializer: KSerializer<T>,
+        ): Either<String, T> {
+            val desc = descriptors[method] ?: return Either.Left("Unknown method: $method")
+            if (args.size > desc.elementsCount) {
+                return Either.Left("Too many arguments for $method: expected at most ${desc.elementsCount}, got ${args.size}")
+            }
+            val fields = LinkedHashMap<String, JsonElement>(args.size + 1)
+            fields["method"] = JsonPrimitive(method)
+            for (i in args.indices) {
+                fields[desc.getElementName(i)] = args[i]
+            }
+            return Either
+                .catch { json.decodeFromJsonElement(serializer, JsonObject(fields)) }
+                .mapLeft { it.message ?: it.toString() }
+        }
     }
 }
 

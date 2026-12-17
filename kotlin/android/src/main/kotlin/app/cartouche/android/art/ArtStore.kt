@@ -3,8 +3,6 @@ package app.cartouche.android.art
 
 import android.util.AtomicFile
 import app.cartouche.android.storage.StateFile
-import app.cartouche.android.storage.StorageFailure
-import app.cartouche.android.storage.orUnreadable
 import app.cartouche.android.storage.write
 import app.cartouche.core.art.Absences
 import app.cartouche.core.art.ArtSources
@@ -15,6 +13,9 @@ import app.cartouche.core.art.ProvisionalArt
 import app.cartouche.core.library.Game
 import app.cartouche.core.library.GameId
 import app.cartouche.core.platforms.PlatformId
+import app.cartouche.wire.storage.StateFile
+import app.cartouche.wire.storage.StorageFailure
+import app.cartouche.wire.storage.orUnreadable
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option

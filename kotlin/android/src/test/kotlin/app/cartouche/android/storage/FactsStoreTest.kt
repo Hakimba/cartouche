@@ -5,6 +5,8 @@ import app.cartouche.core.ContentUri
 import app.cartouche.core.files.FileFacts
 import app.cartouche.core.files.Shell
 import app.cartouche.core.platforms.PlatformId
+import app.cartouche.wire.storage.FileStamp
+import app.cartouche.wire.storage.KnownFacts
 import arrow.core.None
 import arrow.core.Option
 import arrow.core.Some

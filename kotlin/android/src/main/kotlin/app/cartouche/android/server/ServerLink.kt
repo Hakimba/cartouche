@@ -5,11 +5,12 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import app.cartouche.android.storage.StateFile
-import app.cartouche.android.storage.StorageFailure
-import app.cartouche.android.storage.orUnreadable
 import app.cartouche.core.server.Grants
 import app.cartouche.core.server.ServerAddress
 import app.cartouche.core.server.Token
+import app.cartouche.wire.storage.StateFile
+import app.cartouche.wire.storage.StorageFailure
+import app.cartouche.wire.storage.orUnreadable
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option

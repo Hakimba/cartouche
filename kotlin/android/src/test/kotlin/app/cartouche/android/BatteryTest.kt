@@ -91,4 +91,17 @@ class BatteryTest {
         told.size shouldBe 3
         watch.stop(context)
     }
+
+    @Test
+    fun `an unknown level keeps the battery present while EXTRA_PRESENT false marks noBattery`() {
+        val unknown = BatteryState.of(broadcast(0, 100, 0))
+        unknown.levelPercent shouldBe arrow.core.None
+        unknown.plugged shouldBe false
+        unknown.noBattery shouldBe false
+
+        val absent = BatteryState.of(broadcast(0, 100, 0).putExtra(BatteryManager.EXTRA_PRESENT, false))
+        absent.noBattery shouldBe true
+        absent.levelPercent shouldBe arrow.core.None
+        absent.plugged shouldBe false
+    }
 }

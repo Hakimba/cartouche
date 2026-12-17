@@ -2,6 +2,10 @@
 package app.cartouche.android
 
 import app.cartouche.core.library.PlatformSetup
+import app.cartouche.wire.Failed
+import app.cartouche.wire.Sent
+import app.cartouche.wire.sent
+import app.cartouche.wire.sentBackdrop
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.firstOrNone
@@ -45,6 +49,7 @@ internal object WireScript {
             Root(Sent.Marks.serializer()),
             Root(Sent.BackdropAnswer.serializer()),
             Root(Sent.Battery.serializer()),
+            Root(Sent.AwayChanged.serializer()),
             Root(Sent.ArtChange.serializer()),
             Root(Sent.LabelDownload.serializer()),
             Root(Sent.LabelVariant.serializer()),
@@ -350,7 +355,7 @@ internal object WireScript {
     private val HEADER =
         """
         |# SPDX-License-Identifier: GPL-3.0-or-later
-        |# Generated from kotlin/android/src/main/kotlin/app/cartouche/android/Sent.kt by WireScriptTest; only the lines a class
+        |# Generated from kotlin/wire/src/main/kotlin/app/cartouche/wire/Sent.kt by WireScriptTest; only the lines a class
         |# has by hand are edited here. After changing Sent.kt:
         |# kotlin/gradlew -p kotlin :android:testDebugUnitTest --tests '*WireScriptTest' -Pwire.write=true
         |class_name AndroidWire

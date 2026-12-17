@@ -8,6 +8,9 @@ import app.cartouche.core.FilePath
 import app.cartouche.core.platforms.Platform
 import app.cartouche.core.platforms.PlatformId
 import app.cartouche.core.platforms.PlayerId
+import app.cartouche.wire.Code
+import app.cartouche.wire.Failed
+import app.cartouche.wire.Sent
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option
@@ -116,27 +119,29 @@ internal class LinuxPlayers(
         return result
     }
 
-    fun checkLaunch(
-        platform: Platform,
-        playerId: Option<PlayerId>,
-        fileName: FileName,
-        filePath: FilePath,
-    ): Either<Failure, List<String>> = either {
-        val installed = installedFor(platform)
-        val chosen =
-            playerId.fold(
-                { installed.firstOrNone().getOrElse { raise(Failure(Code.NO_PLAYER, "No emulator installed for ${platform.id.value}")) } },
-                { wanted ->
-                    installed.firstOrNone { it.id == wanted }.getOrElse {
-                        raise(Failure(Code.NOT_INSTALLED, "Emulator ${wanted.value} is not installed"))
-                    }
-                },
-            )
-        ensure(chosen.supports(fileName)) { Failure(Code.UNSUPPORTED_FILE, "${chosen.name} cannot open ${fileName.value}") }
-        val file = File(filePath.value)
-        ensure(file.isFile) { Failure(Code.GAME_MISSING, "Missing file: ${filePath.value}") }
-        chosen.resolveCommand(filePath)
-    }
+    fun checkLaunch(platform: Platform, playerId: Option<PlayerId>, fileName: FileName, filePath: FilePath): Either<Failed, List<String>> =
+        either {
+            val installed = installedFor(platform)
+            val chosen =
+                playerId.fold(
+                    {
+                        installed.firstOrNone().getOrElse {
+                            raise(
+                                Failed(Code.NO_PLAYER, "No emulator installed for ${platform.id.value}"),
+                            )
+                        }
+                    },
+                    { wanted ->
+                        installed.firstOrNone { it.id == wanted }.getOrElse {
+                            raise(Failed(Code.NOT_INSTALLED, "Emulator ${wanted.value} is not installed"))
+                        }
+                    },
+                )
+            ensure(chosen.supports(fileName)) { Failed(Code.UNSUPPORTED_FILE, "${chosen.name} cannot open ${fileName.value}") }
+            val file = File(filePath.value)
+            ensure(file.isFile) { Failed(Code.GAME_MISSING, "Missing file: ${filePath.value}") }
+            chosen.resolveCommand(filePath)
+        }
 
     private fun resolveBinaryOrFlatpak(binaries: List<String>, flatpakId: Option<String>): Option<List<String>> {
         for (bin in binaries) {

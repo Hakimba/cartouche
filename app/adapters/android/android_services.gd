@@ -130,7 +130,8 @@ func _init() -> void:
 		_plugin.connect(&"server_arrivals_changed", func(text: String) -> void:
 			server_arrivals_changed.emit(ServerArrivals.new(_object(text))))
 	if _plugin.has_signal(&"away_changed"):
-		_plugin.connect(&"away_changed", func(away: bool) -> void: away_changed.emit(away))
+		_plugin.connect(&"away_changed", func(text: String) -> void:
+			away_changed.emit(AndroidWire.AwayChanged.new(_object(text)).away))
 
 
 func _enter_tree() -> void:
@@ -559,7 +560,11 @@ static func _files_in(folder: String, extension: String) -> Dictionary:
 
 ## Asks the plugin for its JSON text; [param nothing] when it is the desktop stand-in and that has no answer.
 func _query(method: StringName, args: Array, nothing := "{}") -> String:
-	var answered: Variant = _plugin.callv(method, args) if _answers(method) else nothing
+	var answered: Variant
+	if _plugin is LinuxCompanion:
+		answered = (_plugin as LinuxCompanion).query(String(method), args, nothing)
+	else:
+		answered = _plugin.callv(method, args) if _answers(method) else nothing
 	var value := str(answered) if answered != null else nothing
 	# The catalog's arguments are whole data files, a shelf's view thousands of positions: not
 	# worth formatting (the plugin traces the view's size).
@@ -596,8 +601,13 @@ func _request(method: StringName, args: Array = []) -> Dictionary:
 	var started := Time.get_ticks_msec()
 	if Diagnostics.enabled:
 		Diagnostics.trace("plugin", "#%d %s%s" % [id, method, args])
-	var at_once: Variant = _plugin.callv(method, [id] + args)
-	var payload: Dictionary = _object(str(at_once)) if at_once is String else await _answer_to(id)
+	var payload: Dictionary
+	if _plugin is LinuxCompanion:
+		(_plugin as LinuxCompanion).request(id, String(method), args)
+		payload = await _answer_to(id)
+	else:
+		var at_once: Variant = _plugin.callv(method, [id] + args)
+		payload = _object(str(at_once)) if at_once is String else await _answer_to(id)
 	if Diagnostics.enabled:
 		var elapsed := Time.get_ticks_msec() - started
 		# The library and its labels would cost as much to trace as their games: their counts stand for them.

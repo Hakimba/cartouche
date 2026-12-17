@@ -22,6 +22,7 @@ import app.cartouche.core.server.TransferBook
 import app.cartouche.core.server.TransferBookFormat
 import app.cartouche.core.server.TransferFailure
 import app.cartouche.core.uri
+import app.cartouche.wire.Failed
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option

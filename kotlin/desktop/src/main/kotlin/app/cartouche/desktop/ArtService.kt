@@ -3,13 +3,24 @@ package app.cartouche.desktop
 
 import app.cartouche.core.art.ArtRequest
 import app.cartouche.core.art.ArtSources
+import app.cartouche.core.art.ArtVariant
 import app.cartouche.core.art.Candidate
+import app.cartouche.core.art.LabelFraming
 import app.cartouche.core.library.Game
 import app.cartouche.core.library.GameId
 import app.cartouche.core.library.LabelChoice
 import app.cartouche.core.platforms.Catalog
 import app.cartouche.core.platforms.PlatformId
 import app.cartouche.core.platforms.PlatformTables
+import app.cartouche.core.serialName
+import app.cartouche.core.storage.StateUnreadable
+import app.cartouche.wire.ART_SIGNAL
+import app.cartouche.wire.Code
+import app.cartouche.wire.Failed
+import app.cartouche.wire.Sent
+import app.cartouche.wire.VariantFailure
+import app.cartouche.wire.jsonOf
+import app.cartouche.wire.storage.StorageFailure
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option
@@ -23,6 +34,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.URI
 import java.net.http.HttpClient
@@ -31,6 +45,7 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 import javax.imageio.ImageIO
+import kotlin.math.roundToInt
 
 internal class DesktopArtStore(private val artDir: File) {
     init {
@@ -73,10 +88,10 @@ internal class DesktopArtService(
         StateFile(
             File(dataDir, "absences.json"),
             emptySet<String>(),
-            { text -> Either.catch { Json.decodeFromString<Set<String>>(text) }.mapLeft { it.toString() } },
+            { text -> Either.catch { Json.decodeFromString<Set<String>>(text) }.mapLeft { StateUnreadable(it.toString()) } },
             { set -> Json.encodeToString(set) },
         )
-    private var absentGames: MutableSet<String> = absencesStore.read().toMutableSet()
+    private var absentGames: MutableSet<String> = absencesStore.get().toMutableSet()
     private val mutex = Mutex()
     private val http =
         HttpClient
@@ -131,7 +146,7 @@ internal class DesktopArtService(
                         is FetchOutcome.Absent -> {
                             mutex.withLock {
                                 absentGames.add(game.id.value)
-                                absencesStore.write(absentGames.toSet())
+                                absencesStore.set(absentGames.toSet())
                             }
                             emitSignal(ART_SIGNAL, jsonOf(Sent.ArtChange(progress, absent = listOf(game.id.value))))
                         }
@@ -151,21 +166,26 @@ internal class DesktopArtService(
         val variants = sources.variantsOf(game) { true }
         val sent =
             variants.map { v ->
-                val cached = store.variantFile(game.id, v.region.name, v.candidate.source.name)
+                val cached = store.variantFile(game.id, v.region.name, v.candidate.source.serialName)
                 val path = if (cached.isFile && cached.length() > 0) Some(cached.absolutePath) else None
-                v.sent(None, path, None)
+                v.sentLabelVariant(None, path, None)
             }
         return Sent.LabelVariants(sent)
     }
 
-    fun chooseLabel(game: Game, region: String, source: String, catalog: Catalog): Either<Failure, Sent.ArtAnswer> = either {
+    fun chooseLabel(
+        game: Game,
+        region: String,
+        source: String,
+        catalog: Catalog,
+    ): Either<Failed, Pair<Sent.ArtAnswer, LabelChoice.Region>> = either {
         val sources = sourcesFor(catalog, game.platform)
         val variants = sources.variantsOf(game) { true }
         val chosen =
             variants
-                .firstOrNone { it.region.name == region && it.candidate.source.name == source }
-                .getOrElse { raise(Failure(Code.NO_IMAGE, "Unknown label variant")) }
-        val cached = store.variantFile(game.id, chosen.region.name, chosen.candidate.source.name)
+                .firstOrNone { it.region.name == region && it.candidate.source.serialName == source }
+                .getOrElse { raise(Failed(Code.NO_IMAGE, "Unknown label variant")) }
+        val cached = store.variantFile(game.id, chosen.region.name, chosen.candidate.source.serialName)
         val bytes =
             if (cached.isFile && cached.length() > 0) {
                 cached.readBytes()
@@ -175,31 +195,54 @@ internal class DesktopArtService(
                         store.write(cached, dl.data)
                         dl.data
                     }
-                    is DownloadResult.NotFound -> raise(Failure(Code.NO_IMAGE, "Label image not found"))
-                    is DownloadResult.NetworkError -> raise(Failure(Code.UNEXPECTED, dl.detail))
+                    is DownloadResult.NotFound -> raise(Failed(Code.NO_IMAGE, "Label image not found"))
+                    is DownloadResult.NetworkError -> raise(Failed(Code.UNEXPECTED, dl.detail))
                 }
             }
         val dest = store.fileFor(game.id, own = false)
-        store.write(dest, bytes).mapLeft { Failure(Code.FOLDER_UNAVAILABLE, it.message) }.bind()
-        Sent.ArtAnswer(Sent.Art(game.id.value, dest.absolutePath))
+        store.write(dest, bytes).mapLeft { Failed(Code.FOLDER_UNAVAILABLE, it.message) }.bind()
+        Sent.ArtAnswer(Sent.Art(game.id.value, dest.absolutePath)) to LabelChoice.Region(chosen.region, chosen.candidate.source)
     }
 
-    fun keepOwnLabel(gameId: GameId, sourcePath: String): Either<Failure, Sent.ArtAnswer> = either {
+    fun keepOwnLabel(gameId: GameId, sourcePath: String, framing: LabelFraming): Either<Failed, Sent.ArtAnswer> = either {
         val src = File(sourcePath)
-        if (!src.isFile) raise(Failure(Code.NO_IMAGE, "Image file not found: $sourcePath"))
+        if (!src.isFile) raise(Failed(Code.NO_IMAGE, "Image file not found: $sourcePath"))
         val img =
             Either.catch { ImageIO.read(src) }.getOrNull()
-                ?: raise(Failure(Code.UNREADABLE_IMAGE, "Could not read image: $sourcePath"))
-        val dest = store.fileFor(gameId, own = true)
-        val ok =
+                ?: raise(Failed(Code.UNREADABLE_IMAGE, "Could not read image: $sourcePath"))
+        val shown = framing.framed(img.width, img.height)
+        val scale = LARGEST_LABEL.toDouble() / maxOf(shown.width, shown.height)
+        val width = maxOf(1, (shown.width * scale).roundToInt())
+        val height = maxOf(1, (shown.height * scale).roundToInt())
+        val label = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
+        val g = label.createGraphics()
+        try {
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+            g.drawImage(img, 0, 0, width, height, shown.left, shown.top, shown.right, shown.bottom, null)
+        } finally {
+            g.dispose()
+        }
+        val bytes =
             Either
                 .catch {
-                    val tmp = File(dest.parentFile, ".${dest.name}.tmp")
-                    ImageIO.write(img, "jpg", tmp)
-                    tmp.renameTo(dest)
-                }.getOrElse { false }
-        if (!ok) raise(Failure(Code.FOLDER_UNAVAILABLE, "Could not save own label"))
+                    ByteArrayOutputStream().use { out ->
+                        if (!ImageIO.write(label, "jpg", out)) error("No JPEG writer")
+                        out.toByteArray()
+                    }
+                }.getOrElse { raise(Failed(Code.UNREADABLE_IMAGE, "Could not encode own label: $it")) }
+        val dest = store.fileFor(gameId, own = true)
+        store.write(dest, bytes).mapLeft { Failed(Code.FOLDER_UNAVAILABLE, it.message) }.bind()
         Sent.ArtAnswer(Sent.Art(gameId.value, dest.absolutePath))
+    }
+
+    private fun ArtVariant.sentLabelVariant(
+        game: Option<GameId>,
+        path: Option<String>,
+        failure: Option<VariantFailure>,
+    ): Sent.LabelVariant = Sent.LabelVariant(game.map { it.value }, region.name, candidate.source, candidate.source.label, path, failure)
+
+    private companion object {
+        const val LARGEST_LABEL = 1024
     }
 
     private sealed interface FetchOutcome {

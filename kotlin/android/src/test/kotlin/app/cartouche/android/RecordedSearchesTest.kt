@@ -6,6 +6,7 @@ import app.cartouche.core.library.game
 import app.cartouche.core.platforms.PlatformId
 import app.cartouche.core.search.Finders
 import app.cartouche.core.search.Order
+import app.cartouche.wire.sent
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.json.Json

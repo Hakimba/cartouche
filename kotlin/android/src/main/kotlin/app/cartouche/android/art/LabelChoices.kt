@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.cartouche.android.art
 
-import app.cartouche.android.library.LibraryFailure
-import app.cartouche.android.library.LibraryService
-import app.cartouche.android.storage.StorageFailure
 import app.cartouche.android.trace
 import app.cartouche.core.art.ArtVariant
 import app.cartouche.core.library.Game
 import app.cartouche.core.library.LabelChoice
+import app.cartouche.wire.library.LibraryFailure
+import app.cartouche.wire.library.LibraryService
+import app.cartouche.wire.storage.StorageFailure
 import arrow.core.Either
 import arrow.core.raise.either
 import arrow.core.raise.ensure

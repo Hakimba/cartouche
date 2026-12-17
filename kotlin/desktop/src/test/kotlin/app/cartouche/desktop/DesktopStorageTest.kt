@@ -11,6 +11,8 @@ import app.cartouche.core.library.GameId
 import app.cartouche.core.library.LibraryError
 import app.cartouche.core.library.ListedFile
 import app.cartouche.core.platforms.PlatformId
+import app.cartouche.wire.storage.FileStamp
+import app.cartouche.wire.storage.KnownFacts
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Some
@@ -87,21 +89,23 @@ public class DesktopStorageTest {
     }
 
     @Test
-    public fun `FactsStore computes real CRC32 and caches by mtime and size`() {
+    public fun `DesktopFolders computes real CRC32 and FactsStore persists it`() {
         val tempDir = Files.createTempDirectory("cartouche-facts-test").toFile()
         try {
             val rom = File(tempDir, "Super Mario.gba").apply { writeBytes(ByteArray(512) { it.toByte() }) }
             val uri = ContentUri.parse("content://local${rom.absolutePath}").getOrNull()!!
             val listed = ListedFile(FileName(rom.name), uri, Some(FilePath(rom.absolutePath)), Some(rom.length()))
-            val factsStore = FactsStore(File(tempDir, "facts.json"))
-            val first = factsStore.factsFor(PlatformId("gba"), listed)
-            assertTrue(first is Either.Right)
-            assertTrue((first as Either.Right).value is FileFacts.Print)
-            factsStore.save()
+            val folders = DesktopFolders()
+            val facts = folders.facts(PlatformId("gba"), listed)
+            assertTrue(facts is Either.Right)
+            val fileFacts = (facts as Either.Right).value
+            assertTrue(fileFacts is FileFacts.Print)
 
-            val reloaded = FactsStore(File(tempDir, "facts.json"))
-            val second = reloaded.factsFor(PlatformId("gba"), listed)
-            assertEquals(first, second)
+            val factsStore = FactsStore(File(tempDir, "facts"))
+            val stamp = FileStamp(Some(rom.length()), Some(rom.lastModified()))
+            factsStore.save(PlatformId("gba"), mapOf(uri to KnownFacts(stamp, fileFacts)))
+            val reloaded = FactsStore(File(tempDir, "facts")).load(PlatformId("gba"))
+            assertEquals(fileFacts, reloaded[uri]?.facts)
         } finally {
             tempDir.deleteRecursively()
         }
@@ -115,6 +119,7 @@ public class DesktopStorageTest {
             val pc = LinuxBattery.read(emptyDir)
             assertEquals(None, pc.levelPercent)
             assertFalse(pc.plugged)
+            assertTrue(pc.noBattery)
 
             val handheldDir = File(tempDir, "handheld")
             val bat0 = File(handheldDir, "BAT0").apply { mkdirs() }

@@ -21,6 +21,7 @@ import app.cartouche.core.server.ServerKey
 import app.cartouche.core.server.ServerReply
 import app.cartouche.core.server.Token
 import app.cartouche.core.server.TransferFailure
+import app.cartouche.wire.storage.StateFile
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option

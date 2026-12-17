@@ -11,22 +11,25 @@ import arrow.core.Option
 import arrow.core.Some
 import arrow.core.toOption
 
-/** The battery as the top bar shows it: its level when known, and whether a charger is plugged in. */
-internal data class BatteryState(val levelPercent: Option<Int>, val plugged: Boolean) {
+/** The battery as the top bar shows it: its level when known, whether a charger is plugged in, and whether a battery exists. */
+internal data class BatteryState(val levelPercent: Option<Int>, val plugged: Boolean, val noBattery: Boolean = false) {
     companion object {
-        /** Nothing known: no battery, or nothing said about it yet. */
-        val NONE = BatteryState(None, plugged = false)
+        /** Nothing known yet (before the first sticky broadcast); assumes a battery may exist. */
+        val NONE = BatteryState(None, plugged = false, noBattery = false)
+
+        /** The system explicitly reports that no battery is present. */
+        val ABSENT = BatteryState(None, plugged = false, noBattery = true)
 
         /**
          * Plugged means into any charger, charging or full. A level without its scale, or at 0 (what some devices report
          * when unknown), is unknown.
          */
         fun of(broadcast: Intent): BatteryState {
-            if (!broadcast.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true)) return NONE
+            if (!broadcast.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true)) return ABSENT
             val level = broadcast.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
             val scale = broadcast.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
             val percent = if (level in 1..scale) Some(level * 100 / scale) else None
-            return BatteryState(percent, broadcast.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)
+            return BatteryState(percent, broadcast.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0, noBattery = false)
         }
 
         fun now(context: Context): BatteryState = context.registerReceiver(null, BATTERY).toOption().fold({ NONE }, ::of)

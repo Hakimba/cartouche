@@ -4,14 +4,11 @@ package app.cartouche.android.server
 import android.content.Context
 import android.net.Uri
 import android.util.AtomicFile
-import app.cartouche.android.Code
-import app.cartouche.android.Failed
 import app.cartouche.android.SERVER_ARRIVALS_SIGNAL
 import app.cartouche.android.SERVER_LINK_SIGNAL
 import app.cartouche.android.SERVER_PROGRESS_SIGNAL
 import app.cartouche.android.SERVER_SHELF_SIGNAL
 import app.cartouche.android.SERVER_SIGNAL
-import app.cartouche.android.Sent
 import app.cartouche.android.Threads
 import app.cartouche.android.jsonOf
 import app.cartouche.android.sent
@@ -48,6 +45,11 @@ import app.cartouche.core.server.TransferBook
 import app.cartouche.core.server.TransferBookFormat
 import app.cartouche.core.server.TransferFailure
 import app.cartouche.core.server.key
+import app.cartouche.wire.Code
+import app.cartouche.wire.Failed
+import app.cartouche.wire.Sent
+import app.cartouche.wire.sent
+import app.cartouche.wire.storage.StateFile
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option

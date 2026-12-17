@@ -18,6 +18,7 @@ application {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":wire"))
     implementation(libs.arrow.core)
     implementation(libs.arrow.serialization)
     implementation(libs.serialization.json)

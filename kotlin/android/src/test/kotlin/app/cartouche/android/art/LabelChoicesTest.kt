@@ -11,6 +11,9 @@ import app.cartouche.core.library.LabelChoice
 import app.cartouche.core.library.LabelRegion
 import app.cartouche.core.library.Library
 import app.cartouche.core.library.game
+import app.cartouche.wire.library.LibraryService
+import app.cartouche.wire.storage.FactsStore
+import app.cartouche.wire.storage.LibraryStore
 import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.assertions.arrow.core.shouldBeSome

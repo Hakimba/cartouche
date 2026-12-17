@@ -5,6 +5,8 @@ import app.cartouche.core.platforms.PlatformId
 import app.cartouche.core.search.Order
 import app.cartouche.core.server.ServerArrivals
 import app.cartouche.core.server.ServerShelf
+import app.cartouche.wire.Sent
+import app.cartouche.wire.sent
 
 internal class ServerService {
     private val emptyShelf = ServerShelf(emptyList())
