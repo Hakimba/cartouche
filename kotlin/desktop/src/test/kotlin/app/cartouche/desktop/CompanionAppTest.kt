@@ -277,9 +277,15 @@ public class CompanionAppTest {
             val script =
                 """
                 set -eu
-                fd0=${'$'}(readlink "/proc/${'$'}${'$'}/fd/0")
-                fd1=${'$'}(readlink "/proc/${'$'}${'$'}/fd/1")
-                fd2=${'$'}(readlink "/proc/${'$'}${'$'}/fd/2")
+                if [ -d "/proc/${'$'}${'$'}/fd" ]; then
+                    fd0=${'$'}(readlink "/proc/${'$'}${'$'}/fd/0")
+                    fd1=${'$'}(readlink "/proc/${'$'}${'$'}/fd/1")
+                    fd2=${'$'}(readlink "/proc/${'$'}${'$'}/fd/2")
+                else
+                    fd0=no-proc
+                    fd1=no-proc
+                    fd2=no-proc
+                fi
                 stdin_data=${'$'}(cat)
                 printf '%s\n%s\n%s\nstdin_len=%d\n' "${'$'}fd0" "${'$'}fd1" "${'$'}fd2" "${'$'}{#stdin_data}" > "${report.absolutePath}"
                 i=0
@@ -290,10 +296,18 @@ public class CompanionAppTest {
                 done
                 """.trimIndent()
             val proc = CompanionApp.startEmulator(listOf("/bin/sh", "-c", script))
+            assertEquals(-1, proc.inputStream.read())
+            assertEquals(-1, proc.errorStream.read())
             assertTrue("Emulator process did not exit cleanly", proc.waitFor(10, TimeUnit.SECONDS))
             assertEquals(0, proc.exitValue())
             val lines = report.readLines()
-            assertEquals(listOf("/dev/null", "/dev/null", "/dev/null", "stdin_len=0"), lines)
+            val expectedFds =
+                if (File("/proc/self/fd").isDirectory) {
+                    listOf("/dev/null", "/dev/null", "/dev/null")
+                } else {
+                    listOf("no-proc", "no-proc", "no-proc")
+                }
+            assertEquals(expectedFds + "stdin_len=0", lines)
         } finally {
             tempDir.deleteRecursively()
         }

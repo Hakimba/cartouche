@@ -4,6 +4,10 @@ package app.cartouche.desktop
 import app.cartouche.core.ContentUri
 import app.cartouche.core.FileName
 import app.cartouche.core.FilePath
+import app.cartouche.core.art.LabelCut
+import app.cartouche.core.art.cartridge
+import app.cartouche.core.art.crop
+import app.cartouche.core.art.web
 import app.cartouche.core.files.FileFacts
 import app.cartouche.core.library.FolderDepth
 import app.cartouche.core.library.FolderWalk
@@ -11,6 +15,7 @@ import app.cartouche.core.library.GameId
 import app.cartouche.core.library.LibraryError
 import app.cartouche.core.library.ListedFile
 import app.cartouche.core.platforms.PlatformId
+import app.cartouche.core.platforms.mediumId
 import app.cartouche.wire.storage.FileStamp
 import app.cartouche.wire.storage.KnownFacts
 import arrow.core.Either
@@ -18,10 +23,16 @@ import arrow.core.None
 import arrow.core.Some
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.awt.Color
+import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
+import javax.imageio.ImageIO
 
 public class DesktopStorageTest {
     @Test
@@ -71,10 +82,12 @@ public class DesktopStorageTest {
         val tempDir = Files.createTempDirectory("cartouche-art-test").toFile()
         try {
             val artStore = DesktopArtStore(tempDir)
-            val gid = GameId("game-1")
+            val gid = GameId("gba/content://local/roms/Advance Wars (USA).gba")
             val main = artStore.fileFor(gid, own = false)
             val own = artStore.fileFor(gid, own = true)
             val variant = artStore.variantFile(gid, "USA", "launchbox")
+            assertEquals(tempDir, main.parentFile)
+            assertEquals(File(tempDir, "variants"), variant.parentFile)
             artStore.write(main, byteArrayOf(1, 2, 3))
             artStore.write(own, byteArrayOf(4, 5, 6))
             artStore.write(variant, byteArrayOf(7, 8, 9))
@@ -86,6 +99,41 @@ public class DesktopStorageTest {
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    public fun `DesktopArtService renders PNG cartridge scans into cropped JPEG labels`() {
+        // 1000x574 GBA cartridge scan padded by 20px transparent border on all sides: red shell, green inner label
+        val canvas = BufferedImage(1040, 614, BufferedImage.TYPE_INT_ARGB)
+        val g = canvas.createGraphics()
+        try {
+            g.color = Color.RED
+            g.fillRect(20, 20, 1000, 574)
+            g.color = Color.GREEN
+            g.fillRect(20 + 147, 20 + 125, 706, 361)
+        } finally {
+            g.dispose()
+        }
+        val pngBytes =
+            ByteArrayOutputStream().use { out ->
+                assertTrue(ImageIO.write(canvas, "png", out))
+                out.toByteArray()
+            }
+        val cut = LabelCut(cartridge("gba_cart", 1.74, crop(0.147, 0.218, 0.706, 0.628)), mediumId("gba_cart"))
+        val candidate = web("https://example.test/advance_wars.png", "North America")
+        val rendered = DesktopArtService.renderLabel(pngBytes, candidate, cut)
+        assertTrue("Expected Some(jpeg), got $rendered", rendered is Some)
+        val jpeg = (rendered as Some).value
+        assertEquals(0xFF.toByte(), jpeg[0])
+        assertEquals(0xD8.toByte(), jpeg[1])
+        assertEquals(0xFF.toByte(), jpeg[2])
+        val decoded = ImageIO.read(ByteArrayInputStream(jpeg))
+        assertNotNull(decoded)
+        assertEquals(706, decoded.width)
+        assertEquals(360, decoded.height)
+        val center = Color(decoded.getRGB(decoded.width / 2, decoded.height / 2))
+        assertTrue("Expected green cropped label, got $center", center.green > 200 && center.red < 50 && center.blue < 50)
+        assertEquals(None, DesktopArtService.renderLabel("not an image".encodeToByteArray(), candidate, cut))
     }
 
     @Test

@@ -5,10 +5,12 @@ import app.cartouche.core.art.ArtRequest
 import app.cartouche.core.art.ArtSources
 import app.cartouche.core.art.ArtVariant
 import app.cartouche.core.art.Candidate
+import app.cartouche.core.art.LabelCut
 import app.cartouche.core.art.LabelFraming
 import app.cartouche.core.library.Game
 import app.cartouche.core.library.GameId
 import app.cartouche.core.library.LabelChoice
+import app.cartouche.core.platforms.ArtKind
 import app.cartouche.core.platforms.Catalog
 import app.cartouche.core.platforms.PlatformId
 import app.cartouche.core.platforms.PlatformTables
@@ -36,14 +38,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import java.awt.Color
+import java.awt.Rectangle
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.security.MessageDigest
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 import javax.imageio.ImageIO
@@ -60,12 +66,16 @@ internal class DesktopArtStore(private val artDir: File) {
     }
 
     fun variantFile(gameId: GameId, region: String, source: String): File {
+        val stem = sha1(gameId.value)
         val safeRegion = region.replace(Regex("[^A-Za-z0-9_-]"), "_")
         val safeSource = source.replace(Regex("[^A-Za-z0-9_-]"), "_")
-        return File(artDir, "variants/${gameId.value}_${safeRegion}_$safeSource.jpg")
+        return File(artDir, "variants/${stem}_${safeRegion}_$safeSource.jpg")
     }
 
-    fun fileFor(gameId: GameId, own: Boolean): File = File(artDir, if (own) "${gameId.value}_own.jpg" else "${gameId.value}.jpg")
+    fun fileFor(gameId: GameId, own: Boolean): File {
+        val stem = sha1(gameId.value)
+        return File(artDir, if (own) "${stem}_own.jpg" else "$stem.jpg")
+    }
 
     fun write(file: File, bytes: ByteArray): Either<StorageFailure, File> = AtomicStorage.writeBytes(file, bytes).map { file }
 
@@ -73,11 +83,17 @@ internal class DesktopArtStore(private val artDir: File) {
         for (id in gameIds) {
             fileFor(id, own = false).delete()
             fileFor(id, own = true).delete()
+            val prefix = "${sha1(id.value)}_"
             val variantsDir = File(artDir, "variants")
-            variantsDir.listFiles { f -> f.name.startsWith("${id.value}_") }.toOption().onSome { files ->
+            variantsDir.listFiles { f -> f.name.startsWith(prefix) }.toOption().onSome { files ->
                 files.forEach { it.delete() }
             }
         }
+    }
+
+    private companion object {
+        fun sha1(text: String): String =
+            MessageDigest.getInstance("SHA-1").digest(text.encodeToByteArray()).joinToString("") { "%02x".format(it) }
     }
 }
 
@@ -199,8 +215,12 @@ internal class DesktopArtService(
             } else {
                 when (val dl = downloadCandidate(chosen.candidate)) {
                     is DownloadResult.Bytes -> {
-                        store.write(cached, dl.data)
-                        dl.data
+                        val rendered =
+                            renderLabel(dl.data, chosen.candidate, sources.cutOf(game)).getOrElse {
+                                raise(Failed(Code.UNREADABLE_IMAGE, "Could not decode or crop label image"))
+                            }
+                        store.write(cached, rendered)
+                        rendered
                     }
                     is DownloadResult.NotFound -> raise(Failed(Code.NO_IMAGE, "Label image not found"))
                     is DownloadResult.NetworkError -> raise(Failed(Code.UNEXPECTED, dl.detail))
@@ -250,8 +270,75 @@ internal class DesktopArtService(
         failure: Option<VariantFailure>,
     ): Sent.LabelVariant = Sent.LabelVariant(game.map { it.value }, region.name, candidate.source, candidate.source.label, path, failure)
 
-    private companion object {
+    internal companion object {
         const val LARGEST_LABEL = 1024
+        private const val MARGIN_ALPHA = 32
+
+        fun renderLabel(bytes: ByteArray, candidate: Candidate, cut: LabelCut): Option<ByteArray> {
+            val img =
+                Either
+                    .catch { ImageIO.read(ByteArrayInputStream(bytes)).toOption() }
+                    .getOrElse { None }
+                    .getOrElse { return None }
+            val medium = opaquePart(img)
+            val labelRect = cut.on(candidate, medium.width, medium.height).getOrElse { return None }
+            val left = medium.x + labelRect.left
+            val top = medium.y + labelRect.top
+            val right = left + labelRect.width
+            val bottom = top + labelRect.height
+            val longest = maxOf(labelRect.width, labelRect.height)
+            val scale = minOf(1.0, LARGEST_LABEL.toDouble() / longest)
+            val width = maxOf(1, (labelRect.width * scale).roundToInt())
+            val height = maxOf(1, (labelRect.height * scale).roundToInt())
+            val square = cut.kind == ArtKind.Disc
+            val canvasW = if (square) maxOf(width, height) else width
+            val canvasH = if (square) maxOf(width, height) else height
+            val out = BufferedImage(canvasW, canvasH, BufferedImage.TYPE_INT_RGB)
+            val g = out.createGraphics()
+            try {
+                g.color = Color.BLACK
+                g.fillRect(0, 0, canvasW, canvasH)
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+                val dx = (canvasW - width) / 2
+                val dy = (canvasH - height) / 2
+                g.drawImage(img, dx, dy, dx + width, dy + height, left, top, right, bottom, null)
+            } finally {
+                g.dispose()
+            }
+            return Either
+                .catch {
+                    ByteArrayOutputStream().use { stream ->
+                        if (!ImageIO.write(out, "jpg", stream)) error("No JPEG writer")
+                        stream.toByteArray()
+                    }
+                }.getOrNone()
+        }
+
+        private fun opaquePart(img: BufferedImage): Rectangle {
+            if (!img.colorModel.hasAlpha()) return Rectangle(0, 0, img.width, img.height)
+            val row = IntArray(img.width)
+            var left = img.width
+            var top = img.height
+            var right = -1
+            var bottom = -1
+            for (y in 0 until img.height) {
+                img.getRGB(0, y, img.width, 1, row, 0, img.width)
+                for (x in 0 until img.width) {
+                    val alpha = (row[x] ushr 24) and 0xFF
+                    if (alpha >= MARGIN_ALPHA) {
+                        left = minOf(left, x)
+                        right = maxOf(right, x)
+                        top = minOf(top, y)
+                        bottom = y
+                    }
+                }
+            }
+            return if (right < 0) {
+                Rectangle(0, 0, img.width, img.height)
+            } else {
+                Rectangle(left, top, right - left + 1, bottom - top + 1)
+            }
+        }
     }
 
     private sealed interface FetchOutcome {
@@ -277,12 +364,15 @@ internal class DesktopArtService(
         for (candidate in req.candidates) {
             when (val dl = downloadCandidate(candidate)) {
                 is DownloadResult.Bytes -> {
-                    val dest = store.fileFor(game.id, own = false)
-                    val written = store.write(dest, dl.data)
-                    if (written is Either.Right) {
-                        return FetchOutcome.Found(written.value)
+                    val rendered = renderLabel(dl.data, candidate, req.cut)
+                    if (rendered is Some) {
+                        val dest = store.fileFor(game.id, own = false)
+                        val written = store.write(dest, rendered.value)
+                        if (written is Either.Right) {
+                            return FetchOutcome.Found(written.value)
+                        }
+                        hadTransientError = true
                     }
-                    hadTransientError = true
                 }
                 is DownloadResult.NotFound -> continue
                 is DownloadResult.NetworkError -> hadTransientError = true
@@ -299,7 +389,13 @@ internal class DesktopArtService(
             }
         return Either
             .catch {
-                val req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15)).GET().build()
+                val req =
+                    HttpRequest
+                        .newBuilder(URI.create(url))
+                        .header("User-Agent", "Cartouche")
+                        .timeout(Duration.ofSeconds(15))
+                        .GET()
+                        .build()
                 val resp = http.send(req, HttpResponse.BodyHandlers.ofByteArray())
                 when (resp.statusCode()) {
                     in 200..299 -> {

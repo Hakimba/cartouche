@@ -17,9 +17,14 @@ signal server_art(text: String)
 signal server_arrivals_changed(text: String)
 signal away_changed(text: String)
 
+const _DEFAULT_SYNC_TIMEOUT_MS := 10000
+const _STDERR_LOG_LIMIT_BYTES := 1048576
+
 var _pipe: Dictionary = {}
 var _stdio: FileAccess = null
+var _stderr: FileAccess = null
 var _reader := Thread.new()
+var _stderr_reader := Thread.new()
 var _running := false
 var _next_sync_id := 0
 var _sync_mutex := Mutex.new()
@@ -30,26 +35,36 @@ var _sync_waiters: Dictionary = {}
 var _pending_async_ids: Dictionary = {}
 var _data_dir := ""
 var _app_data_dir := ""
+var _sync_timeout_ms := _DEFAULT_SYNC_TIMEOUT_MS
 
 
-func _init(data_dir := "") -> void:
+func _init(data_dir := "", sync_timeout_ms := _DEFAULT_SYNC_TIMEOUT_MS, command := PackedStringArray()) -> void:
 	_data_dir = data_dir
-	_start()
+	_sync_timeout_ms = maxi(1, sync_timeout_ms)
+	if command.is_empty():
+		_start()
+	else:
+		_start_process(command[0], command.slice(1))
 
 
 func shutdown() -> void:
 	_sync_mutex.lock()
 	_running = false
-	_sync_mutex.unlock()
 	var pid: int = _pipe.get("pid", -1)
+	_sync_mutex.unlock()
 	if pid > 0 and OS.is_process_running(pid):
 		OS.kill(pid)
 	if _reader.is_started():
 		_reader.wait_to_finish()
+	if _stderr_reader.is_started():
+		_stderr_reader.wait_to_finish()
 	_write_mutex.lock()
 	if _stdio != null:
 		_stdio.close()
 		_stdio = null
+	if _stderr != null:
+		_stderr.close()
+		_stderr = null
 	_write_mutex.unlock()
 	_fail_all_pending()
 	_pipe.clear()
@@ -79,15 +94,22 @@ func _start() -> void:
 		args.append("--app-data-dir=" + _app_data_dir)
 	if not _data_dir.is_empty():
 		args.append("--data-dir=" + _data_dir)
-	_pipe = OS.execute_with_pipe(java_bin, args, true)
+	_start_process(java_bin, args)
+
+
+func _start_process(executable: String, args: PackedStringArray) -> void:
+	_pipe = OS.execute_with_pipe(executable, args, true)
 	if _pipe.is_empty():
-		push_error("LinuxCompanion: failed to start companion process")
+		push_error("LinuxCompanion: failed to start companion process (%s)" % executable)
 		return
 	_stdio = _pipe["stdio"]
+	_stderr = _pipe.get("stderr")
 	_sync_mutex.lock()
 	_running = true
 	_sync_mutex.unlock()
 	_reader.start(_read_loop)
+	if _stderr != null:
+		_stderr_reader.start(_stderr_loop)
 
 
 func _read_loop() -> void:
@@ -136,6 +158,57 @@ func _read_loop() -> void:
 	_fail_all_pending()
 
 
+func _stderr_loop() -> void:
+	var pid: int = _pipe.get("pid", -1)
+	var stderr := _stderr
+	var log_attempted := false
+	var log_file: FileAccess = null
+	var written := 0
+	while stderr != null:
+		var line := stderr.get_line()
+		if line.is_empty():
+			if pid <= 0 or not OS.is_process_running(pid) or stderr.eof_reached():
+				break
+			continue
+		if not log_attempted:
+			log_attempted = true
+			log_file = _open_stderr_log()
+		if log_file != null and written < _STDERR_LOG_LIMIT_BYTES:
+			log_file.store_line(line)
+			log_file.flush()
+			written += line.length() + 1
+	if log_file != null:
+		log_file.close()
+
+
+func _open_stderr_log() -> FileAccess:
+	var dir := _resolved_data_dir()
+	if dir.is_empty():
+		return null
+	DirAccess.make_dir_recursive_absolute(dir)
+	return FileAccess.open(dir.path_join("companion.log"), FileAccess.WRITE)
+
+
+func _resolved_data_dir() -> String:
+	if not _data_dir.is_empty():
+		return _data_dir
+	var xdg_data := OS.get_environment("XDG_DATA_HOME").strip_edges()
+	if not xdg_data.is_empty():
+		return xdg_data.path_join("cartouche")
+	var home := OS.get_environment("HOME").strip_edges()
+	if not home.is_empty():
+		return home.path_join(".local/share/cartouche")
+	return OS.get_user_data_dir()
+
+
+func _kill_process() -> void:
+	_sync_mutex.lock()
+	var pid: int = _pipe.get("pid", -1)
+	_sync_mutex.unlock()
+	if pid > 0 and OS.is_process_running(pid):
+		OS.kill(pid)
+
+
 func _fail_all_pending() -> void:
 	_sync_mutex.lock()
 	_running = false
@@ -167,7 +240,7 @@ func _sync(method: String, args: Array, nothing: String) -> String:
 		_sync_mutex.unlock()
 		push_error("LinuxCompanion: failed to send %s" % method)
 		return nothing
-	sem.wait()
+	var signaled := _wait_with_deadline(sem, _sync_timeout_ms)
 	_sync_mutex.lock()
 	var has_error := _sync_errors.has(sid)
 	var err_msg: String = _sync_errors.get(sid, "")
@@ -177,6 +250,11 @@ func _sync(method: String, args: Array, nothing: String) -> String:
 	_sync_results.erase(sid)
 	_sync_waiters.erase(sid)
 	_sync_mutex.unlock()
+	if not signaled and not has_result and not has_error:
+		push_error("LinuxCompanion: %s timed out after %d ms" % [method, _sync_timeout_ms])
+		_kill_process()
+		_fail_all_pending()
+		return nothing
 	if has_error:
 		push_error("LinuxCompanion: %s failed: %s" % [method, err_msg])
 		return nothing
@@ -184,6 +262,21 @@ func _sync(method: String, args: Array, nothing: String) -> String:
 		push_error("LinuxCompanion: companion exited before answering %s" % method)
 		return nothing
 	return result
+
+
+static func _wait_with_deadline(sem: Semaphore, timeout_ms: int) -> bool:
+	if sem.try_wait():
+		return true
+	var start_ms := Time.get_ticks_msec()
+	var deadline := start_ms + timeout_ms
+	while Time.get_ticks_msec() < deadline:
+		if Time.get_ticks_msec() - start_ms < 2:
+			OS.delay_usec(200)
+		else:
+			OS.delay_msec(1)
+		if sem.try_wait():
+			return true
+	return sem.try_wait()
 
 
 func _async(request_id: int, method: String, args: Array) -> void:
