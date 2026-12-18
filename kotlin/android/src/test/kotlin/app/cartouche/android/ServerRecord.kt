@@ -9,6 +9,7 @@ import app.cartouche.core.server.Fetch
 import app.cartouche.core.server.ServerConsoleEntry
 import app.cartouche.core.server.ServerSearch
 import app.cartouche.core.server.ServerShelf
+import app.cartouche.wire.sent
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add

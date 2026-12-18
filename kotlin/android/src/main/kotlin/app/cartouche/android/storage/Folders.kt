@@ -23,7 +23,6 @@ import app.cartouche.core.FilePath
 import app.cartouche.core.files.FileFacts
 import app.cartouche.core.files.FileReading
 import app.cartouche.core.library.DataFolders
-import app.cartouche.core.library.FolderContents
 import app.cartouche.core.library.FolderDepth
 import app.cartouche.core.library.FolderEntry
 import app.cartouche.core.library.FolderWalk
@@ -34,6 +33,9 @@ import app.cartouche.core.storage.DocumentId
 import app.cartouche.core.storage.DocumentPaths
 import app.cartouche.core.storage.FolderPlace
 import app.cartouche.core.storage.VolumeId
+import app.cartouche.wire.storage.FolderListing
+import app.cartouche.wire.storage.FolderSource
+import app.cartouche.wire.storage.StorageFailure
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option
@@ -70,9 +72,6 @@ internal data class DocumentEntry(
     val modified: Option<Long>,
 )
 
-/** The files [FolderWalk] found, and when each last changed, as far as the provider reports it. */
-internal data class FolderListing(val contents: FolderContents, val modified: Map<ContentUri, Long>)
-
 internal enum class EntryKind { DIRECTORY, FILE }
 
 private val DocumentEntry.asFolderEntry: FolderEntry
@@ -81,19 +80,6 @@ private val DocumentEntry.asFolderEntry: FolderEntry
             EntryKind.DIRECTORY -> FolderEntry.Folder(name, documentId)
             EntryKind.FILE -> FolderEntry.File(ListedFile(name, uri, path, sizeBytes))
         }
-
-internal sealed interface StorageFailure {
-    data class Unavailable(val reason: String) : StorageFailure
-
-    data class PermissionDenied(val reason: String) : StorageFailure
-
-    val message: String
-        get() =
-            when (this) {
-                is Unavailable -> "The folder cannot be read: $reason"
-                is PermissionDenied -> "Access to the folder was denied or revoked: $reason"
-            }
-}
 
 /**
  * Robolectric reaches a `DocumentsProvider` through this one alone; the framework's nulls (no arguments, provider
@@ -141,9 +127,9 @@ internal fun RuntimeException.providerFailure(): Option<StorageFailure> = when (
  * file it did not create is never modified, renamed, replaced or deleted (INV-01). Every call is IPC with the documents
  * provider and can take seconds on an SD card: callers run them off the main and render threads.
  */
-internal class Folders(private val context: Context) {
+internal class Folders(private val context: Context) : FolderSource {
     /** The bytes [facts] read of every file, for the traces of files read a few at a time. */
-    val bytesRead: AtomicLong = AtomicLong()
+    override val bytesRead: AtomicLong = AtomicLong()
 
     /** Keeps read access to a folder returned by the picker across reboots and app restarts. */
     fun keepAccess(treeUri: Uri): Either<StorageFailure, Folder> = guard {
@@ -178,7 +164,7 @@ internal class Folders(private val context: Context) {
      * Gives up the access kept to the folders not in [used] (a platform removed or moved, a pick given up); answers
      * how many.
      */
-    fun keepOnly(used: Set<ContentUri>): Either<StorageFailure, Int> = guard {
+    override fun keepOnly(used: Set<ContentUri>): Either<StorageFailure, Int> = guard {
         context.contentResolver.persistedUriPermissions
             .filter { it.isReadPermission && DocumentsContract.isTreeUri(it.uri) && contentUri(it.uri) !in used }
             .onEach {
@@ -188,7 +174,7 @@ internal class Folders(private val context: Context) {
     }
 
     /** The files of [tree] and, with [FolderDepth.SUBFOLDERS], of its sub-folders, as [FolderWalk] finds them. */
-    fun files(tree: ContentUri, depth: FolderDepth, dataFolders: DataFolders): Either<WalkFailure<StorageFailure>, FolderListing> =
+    override fun files(tree: ContentUri, depth: FolderDepth, dataFolders: DataFolders): Either<WalkFailure<StorageFailure>, FolderListing> =
         guard { volumeRoots() }.mapLeft { WalkFailure.Unlisted(it) }.flatMap { roots ->
             // Filled as the walk lists, read once it is over.
             val modified = HashMap<ContentUri, Long>()
@@ -209,7 +195,7 @@ internal class Folders(private val context: Context) {
      * its documents provider, and closed once read. A file that cannot be opened or read (storage removed, access
      * revoked) is a failure; one that tells nothing is [FileFacts.Silent]. Safe to call from several threads.
      */
-    fun facts(platform: PlatformId, file: ListedFile): Either<StorageFailure, FileFacts> = guard {
+    override fun facts(platform: PlatformId, file: ListedFile): Either<StorageFailure, FileFacts> = guard {
         val started = TimeSource.Monotonic.markNow()
         catch({
             val descriptor =

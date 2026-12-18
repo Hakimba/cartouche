@@ -3,7 +3,6 @@ package app.cartouche.android.art
 
 import app.cartouche.android.BuildConfig
 import app.cartouche.android.storage.StateFile
-import app.cartouche.android.storage.orUnreadable
 import app.cartouche.android.trace
 import app.cartouche.core.art.Account
 import app.cartouche.core.art.Candidate
@@ -14,6 +13,9 @@ import app.cartouche.core.art.Limits
 import app.cartouche.core.art.Moment
 import app.cartouche.core.art.ScreenScraperAnswer
 import app.cartouche.core.art.ScreenScraperState
+import app.cartouche.wire.sent
+import app.cartouche.wire.storage.StateFile
+import app.cartouche.wire.storage.orUnreadable
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option

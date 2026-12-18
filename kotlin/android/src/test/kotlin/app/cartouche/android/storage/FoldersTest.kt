@@ -18,6 +18,7 @@ import app.cartouche.core.library.WalkFailure
 import app.cartouche.core.library.testDataFolders
 import app.cartouche.core.platforms.PlatformId
 import app.cartouche.core.uri
+import app.cartouche.wire.storage.StorageFailure
 import arrow.core.None
 import arrow.core.Some
 import io.kotest.assertions.arrow.core.shouldBeLeft

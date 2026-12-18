@@ -56,9 +56,13 @@ func _bolt_corner() -> Vector2:
 ## Shows [param battery]: its level when known, and the bolt while it is plugged in.
 func show_battery(battery: AndroidServices.Battery) -> void:
 	_plugged = battery.plugged
+	visible = not battery.no_battery
 	text = "%d %%" % battery.level_percent if battery.has_level_percent else ""
 	queue_redraw()
-	Diagnostics.trace("battery", "%s, %s" % [text if text else "level unknown", "plugged in" if _plugged else "unplugged"])
+	if battery.no_battery:
+		Diagnostics.trace("battery", "no battery")
+	else:
+		Diagnostics.trace("battery", "%s, %s" % [text if text else "level unknown", "plugged in" if _plugged else "unplugged"])
 
 
 func _beside_text() -> float:

@@ -37,6 +37,8 @@ import app.cartouche.core.settings.Settings
 import app.cartouche.core.settings.SettingsFormat
 import app.cartouche.core.settings.settings
 import app.cartouche.core.uri
+import app.cartouche.wire.sentBackdrop
+import app.cartouche.wire.storage.LibraryStore
 import arrow.core.None
 import arrow.core.Some
 import arrow.core.nonEmptyListOf

@@ -9,6 +9,7 @@ import app.cartouche.core.art.ArtVariant
 import app.cartouche.core.art.ArtVersion
 import app.cartouche.core.art.LabelCut
 import app.cartouche.core.library.GameId
+import app.cartouche.wire.VariantFailure
 import arrow.core.Either
 import arrow.core.Option
 import arrow.core.flatMap
@@ -20,30 +21,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
-/** Why an image of a game's label could not be had. */
-@Serializable
-internal enum class VariantFailure {
-    @SerialName("offline")
-    OFFLINE,
-
-    @SerialName("refused")
-    REFUSED,
-
-    @SerialName("not_found")
-    NOT_FOUND,
-
-    /** Downloaded, but not an image Android can read, or a scan of no shape its label can be cut from. */
-    @SerialName("unreadable")
-    UNREADABLE,
-
-    @SerialName("storage")
-    STORAGE,
-}
+internal typealias VariantFailure = app.cartouche.wire.VariantFailure
 
 /**
  * Downloads the images of games' labels by region (see `ArtSources.variantsOf`) on [downloads], a few at a time

@@ -100,6 +100,7 @@ dependencies {
     compileOnly(libs.godot)
     testImplementation(libs.godot)
     implementation(project(":core"))
+    implementation(project(":wire"))
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)
     implementation(libs.arrow.serialization)
@@ -138,6 +139,7 @@ val syncToGodot by tasks.registering(Sync::class) {
     description = "Puts the plugin AARs, the core jar and dependencies.txt in the Godot addon's bin folder."
     from(tasks.named("bundleDebugAar"), tasks.named("bundleReleaseAar"), writeGodotDependencies)
     from(project(":core").tasks.named("jar")) { rename { "cartouche-core.jar" } }
+    from(project(":wire").tasks.named("jar")) { rename { "cartouche-wire.jar" } }
     into(rootProject.file("../app/addons/cartouche_android/bin"))
 }
 

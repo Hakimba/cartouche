@@ -2,13 +2,36 @@
 package app.cartouche.android.storage
 
 import android.util.AtomicFile
+import app.cartouche.wire.storage.AtomicTextFile
+import app.cartouche.wire.storage.StorageFailure
 import arrow.core.Either
 import arrow.core.flatMap
 import arrow.core.raise.catch
 import arrow.core.raise.either
 import arrow.core.right
+import arrow.core.toOption
 import java.io.File
 import java.io.IOException
+
+/** [AtomicTextFile] backed by Android's [AtomicFile]. */
+internal class AndroidAtomicTextFile(private val file: File) : AtomicTextFile {
+    private val atomic = AtomicFile(file)
+
+    override fun write(text: String): Either<StorageFailure, Unit> = atomic.write(text)
+
+    override fun <E, T> read(empty: T, unreadable: (String) -> E, decode: (String) -> Either<E, T>): Either<E, T> =
+        atomic.read(empty, unreadable, decode)
+
+    override fun ensureParent() {
+        file.parentFile.toOption().onSome { it.mkdirs() }
+    }
+
+    override fun delete() {
+        atomic.delete()
+    }
+
+    override fun setAside(): Boolean = file.renameTo(File("${file.path}.unreadable-${System.currentTimeMillis()}"))
+}
 
 /** Replaces the file with [text] in one step: an interrupted write leaves the previous content intact. */
 internal fun AtomicFile.write(text: String): Either<StorageFailure, Unit> = write(text.encodeToByteArray())

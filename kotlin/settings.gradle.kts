@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "cartouche"
-include(":core", ":android")
+include(":core", ":wire", ":android", ":desktop")

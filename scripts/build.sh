@@ -44,8 +44,8 @@ python3 scripts/specialized_pipelines.py listed > /dev/null || fail "the pipelin
 python3 scripts/plinths.py check || fail "a console's plinth picture"
 python3 scripts/art_tables.py || fail "a playable console without the tables its art is found in"
 status=0
-(cd kotlin && ${bounded:+"$bounded" -k 10 1800} ./gradlew --quiet ktlintCheck :core:test :android:testDebugUnitTest :android:lintDebug \
-  :android:assemble) || status=$?
+(cd kotlin && ${bounded:+"$bounded" -k 10 1800} ./gradlew --quiet ktlintCheck :core:test :desktop:test :android:testDebugUnitTest \
+  :android:lintDebug :android:assemble) || status=$?
 [ "$status" -ne 124 ] || fail "the Kotlin build and tests did not finish within 1800 s"
 [ "$status" -eq 0 ] || exit "$status"
 # The gate before an APK runs everything, the asset checks included.

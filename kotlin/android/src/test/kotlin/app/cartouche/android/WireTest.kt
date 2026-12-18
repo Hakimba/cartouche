@@ -2,7 +2,6 @@
 package app.cartouche.android
 
 import app.cartouche.android.launch.LaunchFailure
-import app.cartouche.android.library.LibraryFailure
 import app.cartouche.core.PackageName
 import app.cartouche.core.library.ArtSource
 import app.cartouche.core.library.ConsoleVariant
@@ -29,6 +28,14 @@ import app.cartouche.core.settings.settings
 import app.cartouche.core.shelves.Selection
 import app.cartouche.core.shelves.Shelves
 import app.cartouche.core.uri
+import app.cartouche.wire.Code
+import app.cartouche.wire.Payload
+import app.cartouche.wire.Sent
+import app.cartouche.wire.Wired
+import app.cartouche.wire.failed
+import app.cartouche.wire.library.LibraryFailure
+import app.cartouche.wire.sent
+import app.cartouche.wire.sentBackdrop
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option

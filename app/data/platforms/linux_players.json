@@ -1,0 +1,152 @@
+[
+  {
+    "id": "linux.duckstation",
+    "platform_id": "psx",
+    "name": "DuckStation",
+    "emulator_name": "DuckStation",
+    "binaries": ["duckstation-qt", "duckstation-nogui", "duckstation"],
+    "flatpak_id": "org.duckstation.DuckStation",
+    "args": ["-batch", "-fullscreen", "{file.path}"],
+    "extensions": ["chd", "cue", "bin", "iso", "pbp", "m3u"]
+  },
+  {
+    "id": "linux.pcsx2",
+    "platform_id": "ps2",
+    "name": "PCSX2",
+    "emulator_name": "PCSX2",
+    "binaries": ["pcsx2-qt", "pcsx2"],
+    "flatpak_id": "net.pcsx2.PCSX2",
+    "args": ["-batch", "-fullscreen", "{file.path}"],
+    "extensions": ["iso", "chd", "cso", "bin", "m3u"]
+  },
+  {
+    "id": "linux.ppsspp",
+    "platform_id": "psp",
+    "name": "PPSSPP",
+    "emulator_name": "PPSSPP",
+    "binaries": ["PPSSPPSDL", "ppsspp", "PPSSPPQt"],
+    "flatpak_id": "org.ppsspp.PPSSPP",
+    "args": ["--fullscreen", "{file.path}"],
+    "extensions": ["iso", "cso", "pbp"]
+  },
+  {
+    "id": "linux.dolphin.gc",
+    "platform_id": "gc",
+    "name": "Dolphin",
+    "emulator_name": "Dolphin",
+    "binaries": ["dolphin-emu", "dolphin-emu-nogui"],
+    "flatpak_id": "org.DolphinEmu.dolphin-emu",
+    "args": ["-b", "-e", "{file.path}"],
+    "extensions": ["rvz", "iso", "gcm", "gcz", "ciso", "wia", "m3u"]
+  },
+  {
+    "id": "linux.dolphin.wii",
+    "platform_id": "wii",
+    "name": "Dolphin",
+    "emulator_name": "Dolphin",
+    "binaries": ["dolphin-emu", "dolphin-emu-nogui"],
+    "flatpak_id": "org.DolphinEmu.dolphin-emu",
+    "args": ["-b", "-e", "{file.path}"],
+    "extensions": ["rvz", "iso", "wbfs", "gcm", "gcz", "ciso", "wad", "wia", "m3u"]
+  },
+  {
+    "id": "linux.mgba.gba",
+    "platform_id": "gba",
+    "name": "mGBA",
+    "emulator_name": "mGBA",
+    "binaries": ["mgba-qt", "mgba"],
+    "flatpak_id": "io.mgba.mGBA",
+    "args": ["-f", "{file.path}"],
+    "extensions": ["gba", "zip"]
+  },
+  {
+    "id": "linux.mgba.gb",
+    "platform_id": "gb",
+    "name": "mGBA",
+    "emulator_name": "mGBA",
+    "binaries": ["mgba-qt", "mgba"],
+    "flatpak_id": "io.mgba.mGBA",
+    "args": ["-f", "{file.path}"],
+    "extensions": ["gb", "zip"]
+  },
+  {
+    "id": "linux.mgba.gbc",
+    "platform_id": "gbc",
+    "name": "mGBA",
+    "emulator_name": "mGBA",
+    "binaries": ["mgba-qt", "mgba"],
+    "flatpak_id": "io.mgba.mGBA",
+    "args": ["-f", "{file.path}"],
+    "extensions": ["gbc", "gb", "zip"]
+  },
+  {
+    "id": "linux.melonds",
+    "platform_id": "nds",
+    "name": "melonDS",
+    "emulator_name": "melonDS",
+    "binaries": ["melonDS", "melonds"],
+    "flatpak_id": "net.kuribo64.melonDS",
+    "args": ["-f", "{file.path}"],
+    "extensions": ["nds", "zip"]
+  },
+  {
+    "id": "linux.azahar",
+    "platform_id": "3ds",
+    "name": "Azahar",
+    "emulator_name": "Azahar",
+    "binaries": ["azahar", "azahar-qt", "citra-qt", "citra"],
+    "flatpak_id": "org.azahar_emu.Azahar",
+    "args": ["-f", "{file.path}"],
+    "extensions": ["3ds", "cci", "cxi", "cia", "app"]
+  },
+  {
+    "id": "linux.flycast",
+    "platform_id": "dreamcast",
+    "name": "Flycast",
+    "emulator_name": "Flycast",
+    "binaries": ["flycast"],
+    "flatpak_id": "org.flycast.Flycast",
+    "args": ["{file.path}"],
+    "extensions": ["chd", "cdi", "gdi", "cue", "m3u"]
+  },
+  {
+    "id": "linux.ryujinx",
+    "platform_id": "switch",
+    "name": "Ryujinx",
+    "emulator_name": "Ryujinx",
+    "binaries": ["Ryujinx", "ryujinx", "eden", "yuzu"],
+    "flatpak_id": "io.github.ryubing.Ryujinx",
+    "args": ["--fullscreen", "{file.path}"],
+    "extensions": ["nsp", "xci", "nca", "nro"]
+  },
+  {
+    "id": "linux.ares.n64",
+    "platform_id": "n64",
+    "name": "ares",
+    "emulator_name": "ares",
+    "binaries": ["ares"],
+    "flatpak_id": "dev.ares.ares",
+    "args": ["--fullscreen", "{file.path}"],
+    "extensions": ["z64", "v64", "n64", "zip"]
+  },
+  {
+    "id": "linux.snes9x",
+    "platform_id": "snes",
+    "name": "Snes9x",
+    "emulator_name": "Snes9x",
+    "binaries": ["snes9x-gtk", "snes9x"],
+    "flatpak_id": "com.snes9x.Snes9x",
+    "args": ["-fullscreen", "{file.path}"],
+    "extensions": ["sfc", "smc", "fig", "swc", "zip"]
+  },
+  {
+    "id": "linux.fceux",
+    "platform_id": "nes",
+    "name": "FCEUX",
+    "emulator_name": "FCEUX",
+    "binaries": ["fceux", "mesen"],
+    "flatpak_id": "com.fceux.FCEUX",
+    "args": ["--fullscreen", "1", "{file.path}"],
+    "extensions": ["nes", "fds", "unf", "zip"]
+  }
+]

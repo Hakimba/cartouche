@@ -25,6 +25,7 @@ import app.cartouche.core.server.ServerConsoles
 import app.cartouche.core.server.ServerShelf
 import app.cartouche.core.server.Token
 import app.cartouche.core.server.key
+import app.cartouche.wire.sent
 import arrow.core.None
 import arrow.core.Some
 import arrow.core.flatMap

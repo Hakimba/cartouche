@@ -10,6 +10,8 @@ import app.cartouche.core.server.ServerConsoles
 import app.cartouche.core.settings.Settings
 import app.cartouche.core.shelves.Selection
 import app.cartouche.core.shelves.Shelves
+import app.cartouche.wire.Sent
+import app.cartouche.wire.sent
 import arrow.core.Some
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.withClue

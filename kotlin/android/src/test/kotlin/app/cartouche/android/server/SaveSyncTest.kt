@@ -12,6 +12,7 @@ import app.cartouche.core.server.ServerCall
 import app.cartouche.core.server.ServerReply
 import app.cartouche.core.server.Token
 import app.cartouche.core.uri
+import app.cartouche.wire.sent
 import arrow.core.None
 import arrow.core.Some
 import arrow.core.getOrElse

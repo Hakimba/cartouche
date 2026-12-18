@@ -28,7 +28,7 @@ class AndroidExportPlugin extends EditorExportPlugin:
 	func _get_android_libraries(_platform: EditorExportPlatform, debug: bool) \
 			-> PackedStringArray:
 		var aar := BIN + "cartouche-android-%s.aar" % ("debug" if debug else "release")
-		return PackedStringArray([aar, BIN + "cartouche-core.jar"])
+		return PackedStringArray([aar, BIN + "cartouche-core.jar", BIN + "cartouche-wire.jar"])
 
 	# Cartouche can be chosen as the device's home screen, as a handheld's launcher is.
 	func _get_android_manifest_activity_element_contents(_platform: EditorExportPlatform, _debug: bool) -> String:

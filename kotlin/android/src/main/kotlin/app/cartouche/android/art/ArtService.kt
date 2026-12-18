@@ -6,11 +6,8 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import app.cartouche.android.ART_PROGRESS_SIGNAL
 import app.cartouche.android.ART_SIGNAL
-import app.cartouche.android.Code
-import app.cartouche.android.Failed
 import app.cartouche.android.Reference
 import app.cartouche.android.SERVER_ART_SIGNAL
-import app.cartouche.android.Sent
 import app.cartouche.android.Threads
 import app.cartouche.android.VARIANT_SIGNAL
 import app.cartouche.android.failed
@@ -34,6 +31,10 @@ import app.cartouche.core.platforms.PlatformId
 import app.cartouche.core.regions.PreferredRegion
 import app.cartouche.core.serialName
 import app.cartouche.core.server.ServerGame
+import app.cartouche.wire.Code
+import app.cartouche.wire.Failed
+import app.cartouche.wire.Sent
+import app.cartouche.wire.sent
 import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option
