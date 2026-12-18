@@ -246,9 +246,6 @@ static func _find_java() -> String:
 	var bundled := exe_dir.path_join("jre/bin/java")
 	if FileAccess.file_exists(bundled):
 		return bundled
-	var j17 := "/usr/lib/jvm/java-17-openjdk/bin/java"
-	if FileAccess.file_exists(j17):
-		return j17
 	return "java"
 
 

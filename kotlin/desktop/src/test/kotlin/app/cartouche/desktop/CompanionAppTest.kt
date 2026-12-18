@@ -28,6 +28,7 @@ import java.io.PipedReader
 import java.io.PipedWriter
 import java.io.PrintWriter
 import java.nio.file.Files
+import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
 import kotlin.concurrent.thread
 
@@ -266,5 +267,35 @@ public class CompanionAppTest {
         assertFalse(afterCancelCalled)
         assertTrue(cancelled is Either.Left)
         assertEquals(Code.CANCELLED, (cancelled as Either.Left).value.code)
+    }
+
+    @Test
+    public fun `startEmulator isolates stdin, stdout, and stderr from the IPC pipes`() {
+        val tempDir = Files.createTempDirectory("cartouche-emulator-io-test").toFile()
+        try {
+            val report = File(tempDir, "fds.txt")
+            val script =
+                """
+                set -eu
+                fd0=${'$'}(readlink "/proc/${'$'}${'$'}/fd/0")
+                fd1=${'$'}(readlink "/proc/${'$'}${'$'}/fd/1")
+                fd2=${'$'}(readlink "/proc/${'$'}${'$'}/fd/2")
+                stdin_data=${'$'}(cat)
+                printf '%s\n%s\n%s\nstdin_len=%d\n' "${'$'}fd0" "${'$'}fd1" "${'$'}fd2" "${'$'}{#stdin_data}" > "${report.absolutePath}"
+                i=0
+                while [ "${'$'}i" -lt 2000 ]; do
+                    printf '{"sync_id":1,"result":"LEAKED_STDOUT_%04d"}\n' "${'$'}i"
+                    printf 'LEAKED_STDERR_%04d\n' "${'$'}i" >&2
+                    i=${'$'}((i + 1))
+                done
+                """.trimIndent()
+            val proc = CompanionApp.startEmulator(listOf("/bin/sh", "-c", script))
+            assertTrue("Emulator process did not exit cleanly", proc.waitFor(10, TimeUnit.SECONDS))
+            assertEquals(0, proc.exitValue())
+            val lines = report.readLines()
+            assertEquals(listOf("/dev/null", "/dev/null", "/dev/null", "stdin_len=0"), lines)
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 }

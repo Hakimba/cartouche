@@ -9,6 +9,7 @@ import arrow.core.None
 import arrow.core.Option
 import arrow.core.Some
 import arrow.core.getOrElse
+import arrow.core.toOption
 import java.awt.GraphicsEnvironment
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
@@ -19,7 +20,7 @@ import javax.swing.filechooser.FileNameExtensionFilter
 
 internal object LinuxBattery {
     fun read(powerSupplyDir: File = File("/sys/class/power_supply")): Sent.Battery {
-        val entries = powerSupplyDir.listFiles() ?: return Sent.Battery(None, plugged = false, noBattery = true)
+        val entries = powerSupplyDir.listFiles().toOption().getOrElse { return Sent.Battery(None, plugged = false, noBattery = true) }
         var level: Option<Int> = None
         var plugged = false
         var hasBattery = false
@@ -39,9 +40,10 @@ internal object LinuxBattery {
                         }
                     if (!present) continue
                     hasBattery = true
-                    val cap = Either.catch { File(entry, "capacity").readText().trim().toInt() }.getOrNull()
-                    if (cap != null && cap in 0..100) {
-                        level = Some(cap)
+                    Either.catch { File(entry, "capacity").readText().trim().toInt() }.onRight { cap ->
+                        if (cap in 0..100) {
+                            level = Some(cap)
+                        }
                     }
                     val status = Either.catch { File(entry, "status").readText().trim() }.getOrElse { "" }
                     if (status == "Charging" || status == "Full") {
@@ -116,9 +118,9 @@ internal object LinuxPicker : FilePicker {
     }
 
     private fun pick(players: LinuxPlayers, title: String, directory: Boolean): Either<Failed, String> {
-        val desktop = (System.getenv("XDG_CURRENT_DESKTOP") ?: "").lowercase()
+        val desktop = System.getenv("XDG_CURRENT_DESKTOP").toOption().getOrElse { "" }.lowercase()
         val preferKde = "kde" in desktop || "plasma" in desktop
-        val home = System.getProperty("user.home") ?: "/"
+        val home = System.getProperty("user.home").toOption().getOrElse { "/" }
         val backends = ArrayList<() -> PickerOutcome>()
 
         // 1. xdg-desktop-portal (works across GNOME, KDE, Wayland, Flatpak, SteamOS; passes empty parent_window
@@ -263,14 +265,13 @@ internal object LinuxPicker : FilePicker {
                         chooser.fileFilter = FileNameExtensionFilter("Images", "png", "jpg", "jpeg", "webp")
                     }
                     val res = chooser.showOpenDialog(null)
-                    val selected = chooser.selectedFile
-                    ref.set(
-                        if (res == JFileChooser.APPROVE_OPTION && selected != null) {
-                            PickerOutcome.Picked(selected.absolutePath)
+                    val picked =
+                        if (res == JFileChooser.APPROVE_OPTION) {
+                            chooser.selectedFile.toOption().fold({ PickerOutcome.Cancelled }) { PickerOutcome.Picked(it.absolutePath) }
                         } else {
                             PickerOutcome.Cancelled
-                        },
-                    )
+                        }
+                    ref.set(picked)
                 }
                 ref.get()
             }.getOrElse { PickerOutcome.Unavailable("swing: $it") }

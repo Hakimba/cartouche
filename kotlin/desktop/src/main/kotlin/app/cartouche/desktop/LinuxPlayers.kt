@@ -20,6 +20,7 @@ import arrow.core.getOrElse
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.serialization.OptionSerializer
+import arrow.core.toOption
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
@@ -158,10 +159,8 @@ internal class LinuxPlayers(
     }
 
     private fun resolveRetroArch(): Option<List<String>> {
-        val envBin = env["RETROARCH_BIN"]?.trim().orEmpty()
-        if (envBin.isNotEmpty() && File(envBin).canExecute()) {
-            return Some(listOf(envBin))
-        }
+        val fromEnv = env["RETROARCH_BIN"].toOption().map { it.trim() }.filter { it.isNotEmpty() && File(it).canExecute() }
+        if (fromEnv is Some) return Some(listOf(fromEnv.value))
         for (candidate in listOf("/usr/bin/retroarch", "/usr/local/bin/retroarch", "/app/bin/retroarch")) {
             if (File(candidate).canExecute()) return Some(listOf(candidate))
         }
@@ -173,22 +172,22 @@ internal class LinuxPlayers(
             val f = File(exe)
             if (f.isFile && f.canExecute()) Some(f.absolutePath) else None
         } else {
-            val pathDirs = env["PATH"].orEmpty().split(File.pathSeparatorChar).filter { it.isNotEmpty() }
+            val pathDirs = env["PATH"].toOption().getOrElse { "" }.split(File.pathSeparatorChar).filter { it.isNotEmpty() }
             pathDirs
-                .firstOrNull { dir ->
+                .firstOrNone { dir ->
                     val f = File(dir, exe)
                     f.isFile && f.canExecute()
-                }?.let { Some(File(it, exe).absolutePath) } ?: None
+                }.map { File(it, exe).absolutePath }
         }
     }
 
     private fun findCoreSo(coreBase: String): Option<String> {
         val fileName = if (coreBase.endsWith(".so")) coreBase else "${coreBase}_libretro.so"
-        val home = env["HOME"].orEmpty()
+        val home = env["HOME"].toOption().getOrElse { "" }
         val dirs =
             buildList {
                 addAll(extraCoreDirs)
-                env["LIBRETRO_CORES_DIR"]?.trim()?.takeIf { it.isNotEmpty() }?.let(::add)
+                env["LIBRETRO_CORES_DIR"].toOption().map { it.trim() }.filter { it.isNotEmpty() }.onSome(::add)
                 if (home.isNotEmpty()) {
                     add("$home/.config/retroarch/cores")
                     add("$home/.var/app/org.libretro.RetroArch/config/retroarch/cores")
@@ -197,7 +196,7 @@ internal class LinuxPlayers(
                 add("/usr/local/lib/libretro")
                 add("/usr/lib64/libretro")
             }
-        return dirs.asSequence().map { File(it, fileName) }.firstOrNull { it.isFile }?.let { Some(it.absolutePath) } ?: None
+        return dirs.firstOrNone { File(it, fileName).isFile }.map { File(it, fileName).absolutePath }
     }
 
     companion object {
@@ -218,16 +217,17 @@ internal class LinuxPlayers(
             return LinuxPlayers(defs, env)
         }
 
-        private fun extractLibretroCore(templateText: String): Option<String> {
-            val rawPath = LIBRETRO_REGEX.find(templateText)?.groupValues?.getOrNull(1) ?: return None
-            val fileName = rawPath.substringAfterLast('/')
-            val coreBase =
-                fileName
+        private fun extractLibretroCore(templateText: String): Option<String> = LIBRETRO_REGEX
+            .find(templateText)
+            .toOption()
+            .flatMap { it.groups[1].toOption() }
+            .map { group ->
+                group.value
+                    .substringAfterLast('/')
                     .removeSuffix("_libretro_android.so")
                     .removeSuffix("_libretro.so")
                     .removeSuffix(".so")
-            return if (coreBase.isNotEmpty()) Some(coreBase) else None
-        }
+            }.filter { it.isNotEmpty() }
 
         private fun discoverFlatpaks(): Set<String> = Either
             .catch {

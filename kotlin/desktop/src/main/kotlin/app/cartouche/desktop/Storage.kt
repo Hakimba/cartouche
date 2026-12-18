@@ -25,6 +25,7 @@ import app.cartouche.wire.storage.LibraryStore
 import app.cartouche.wire.storage.StateFile
 import app.cartouche.wire.storage.StorageFailure
 import arrow.core.Either
+import arrow.core.None
 import arrow.core.Option
 import arrow.core.Some
 import arrow.core.flatMap
@@ -33,6 +34,7 @@ import arrow.core.left
 import arrow.core.raise.catch
 import arrow.core.raise.either
 import arrow.core.right
+import arrow.core.toOption
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.file.Files
@@ -48,7 +50,7 @@ internal class FileAtomicTextFile(private val file: File) : AtomicTextFile {
         AtomicStorage.readText(file, empty, unreadable, decode)
 
     override fun ensureParent() {
-        file.parentFile?.mkdirs()
+        file.parentFile.toOption().onSome { it.mkdirs() }
     }
 
     override fun delete() {
@@ -60,11 +62,14 @@ internal class FileAtomicTextFile(private val file: File) : AtomicTextFile {
 
 internal object AtomicStorage {
     fun writeBytes(file: File, bytes: ByteArray): Either<StorageFailure, Unit> = either {
-        val parent = file.parentFile
-        if (parent != null && !parent.exists() && !parent.mkdirs()) {
-            raise(StorageFailure.Unavailable("Could not create ${parent.path}"))
+        val parent = file.parentFile.toOption()
+        parent.onSome { dir ->
+            if (!dir.exists() && !dir.mkdirs()) {
+                raise(StorageFailure.Unavailable("Could not create ${dir.path}"))
+            }
         }
-        val tmp = File(parent, ".${file.name}.tmp-${System.nanoTime()}")
+        val tmpName = ".${file.name}.tmp-${System.nanoTime()}"
+        val tmp = parent.fold({ File(tmpName) }) { File(it, tmpName) }
         catch({
             tmp.writeBytes(bytes)
             try {
@@ -95,7 +100,7 @@ internal fun FactsStore(folder: File): FactsStore = FactsStore { platform -> Fil
 internal fun <T> StateFile(file: File, empty: T, decode: (String) -> Either<StateUnreadable, T>, encode: (T) -> String): StateFile<T> =
     StateFile(FileAtomicTextFile(file), empty, decode, encode)
 
-internal class FileByteSource(private val file: File, private val counter: AtomicLong? = null) : ByteSource {
+internal class FileByteSource(private val file: File, private val counter: Option<AtomicLong> = None) : ByteSource {
     override val size: Long = file.length()
 
     override fun read(offset: Long, length: Int): Either<ReadFailure, ByteArray> = Either
@@ -109,7 +114,7 @@ internal class FileByteSource(private val file: File, private val counter: Atomi
                     if (read <= 0) break
                     total += read
                 }
-                counter?.addAndGet(total.toLong())
+                counter.onSome { it.addAndGet(total.toLong()) }
                 if (total == length) buf else buf.copyOf(total)
             }
         }.mapLeft { ReadFailure(it.toString()) }
@@ -123,7 +128,7 @@ internal class DesktopFolders : FolderSource {
         val rootPath = File(rawPath)
         val modified = HashMap<ContentUri, Long>()
         return FolderWalk
-            .files(depth, dataFolders, children = childrenListing(rootPath, modified))
+            .files(depth, dataFolders, children = childrenListing(rootPath, Some(modified)))
             .map { FolderListing(it, modified) }
     }
 
@@ -132,14 +137,14 @@ internal class DesktopFolders : FolderSource {
         val diskFile = File(path.value)
         if (!diskFile.isFile) return StorageFailure.Unavailable("File not found: ${diskFile.path}").left()
         return FileReading
-            .facts(platform, file.name, FileByteSource(diskFile, bytesRead))
+            .facts(platform, file.name, FileByteSource(diskFile, Some(bytesRead)))
             .mapLeft { StorageFailure.Unavailable(it.detail) }
     }
 
     companion object {
         fun childrenListing(
             rootPath: File,
-            modified: MutableMap<ContentUri, Long>? = null,
+            modified: Option<MutableMap<ContentUri, Long>> = None,
         ): (Option<DocumentId>, Int) -> Either<StorageFailure, List<FolderEntry>> {
             val visited = HashSet<Path>()
             val rootReal = Either.catch { rootPath.toPath().toRealPath() }.getOrElse { rootPath.toPath() }
@@ -158,15 +163,16 @@ internal class DesktopFolders : FolderSource {
                                     val childFile = child.toFile()
                                     val name = FileName(childFile.name)
                                     if (Files.isDirectory(child)) {
-                                        val real = Either.catch { child.toRealPath() }.getOrNull()
-                                        if (real != null && visited.add(real)) {
-                                            entries += FolderEntry.Folder(name, DocumentId(childFile.absolutePath))
+                                        Either.catch { child.toRealPath() }.onRight { real ->
+                                            if (visited.add(real)) {
+                                                entries += FolderEntry.Folder(name, DocumentId(childFile.absolutePath))
+                                            }
                                         }
                                     } else if (Files.isRegularFile(child)) {
                                         val abs = childFile.absolutePath
                                         val uri = ContentUri.parse("content://local$abs")
                                         if (uri is Some) {
-                                            modified?.set(uri.value, childFile.lastModified())
+                                            modified.onSome { it[uri.value] = childFile.lastModified() }
                                             entries +=
                                                 FolderEntry.File(
                                                     ListedFile(

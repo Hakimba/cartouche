@@ -34,6 +34,7 @@ import arrow.core.getOrElse
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.serialization.OptionSerializer
+import arrow.core.toOption
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,7 +54,7 @@ import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.BufferedReader
@@ -368,11 +369,15 @@ internal class CompanionApp(
     fun run(reader: BufferedReader) {
         try {
             while (true) {
-                val line = reader.readLine() ?: break
+                val line =
+                    when (val next = reader.readLine().toOption()) {
+                        is Some -> next.value
+                        None -> break
+                    }
                 if (line.isBlank()) continue
                 val parsed = Either.catch { json.decodeFromString<IncomingMessage>(line) }
                 parsed.fold(
-                    { err -> replyMalformed(line, err.message ?: err.toString()) },
+                    { err -> replyMalformed(line, err.message.toOption().getOrElse { err.toString() }) },
                     { msg -> dispatch(msg) },
                 )
             }
@@ -383,15 +388,21 @@ internal class CompanionApp(
     }
 
     private fun replyMalformed(line: String, detail: String) {
-        val obj = Either.catch { json.parseToJsonElement(line).jsonObject }.getOrNull() ?: return
-        val syncId = obj["sync_id"]?.jsonPrimitive?.intOrNull
-        if (syncId != null) {
-            writeLine(wireJson.encodeToString(SyncReply(syncId, error = Some("Malformed request: $detail"))))
+        val obj = Either.catch { json.parseToJsonElement(line).jsonObject }.getOrElse { return }
+        val syncId =
+            obj["sync_id"]
+                .toOption()
+                .flatMap { Either.catch { it.jsonPrimitive.int }.getOrNone() }
+        if (syncId is Some) {
+            writeLine(wireJson.encodeToString(SyncReply(syncId.value, error = Some("Malformed request: $detail"))))
             return
         }
-        val reqId = obj["request_id"]?.jsonPrimitive?.intOrNull
-        if (reqId != null) {
-            answer(reqId, Either.Left(Failed(Code.INVALID_REQUEST, "Malformed request: $detail")))
+        val reqId =
+            obj["request_id"]
+                .toOption()
+                .flatMap { Either.catch { it.jsonPrimitive.int }.getOrNone() }
+        reqId.onSome { id ->
+            answer(id, Either.Left(Failed(Code.INVALID_REQUEST, "Malformed request: $detail")))
         }
     }
 
@@ -406,7 +417,7 @@ internal class CompanionApp(
                             Either
                                 .catch { handleSync(req) }
                                 .fold(
-                                    { e -> SyncReply(sid, error = Some(e.message ?: e.toString())) },
+                                    { e -> SyncReply(sid, error = Some(e.message.toOption().getOrElse { e.toString() })) },
                                     { res -> SyncReply(sid, result = Some(res)) },
                                 )
                         },
@@ -537,8 +548,10 @@ internal class CompanionApp(
 
     private fun readPickedImage(path: String): Either<Failed, Payload> = either {
         val img =
-            Either.catch { ImageIO.read(File(path)) }.getOrNull()
-                ?: raise(Failed(Code.UNREADABLE_IMAGE, "Could not read image"))
+            Either
+                .catch { ImageIO.read(File(path)).toOption() }
+                .getOrElse { None }
+                .getOrElse { raise(Failed(Code.UNREADABLE_IMAGE, "Could not read image")) }
         lastPickedImagePath = Some(path)
         payload(Sent.LabelPicture(path, img.width, img.height))
     }
@@ -567,8 +580,8 @@ internal class CompanionApp(
         }
         is AsyncRequest.UseDemoLibrary ->
             either {
-                val pid = req.platformId.takeIf { it.isNotEmpty() }?.let(::PlatformId)
-                val lib = library.useDemoLibrary(req.count, pid?.let(::Some) ?: None).bind()
+                val pid = if (req.platformId.isNotEmpty()) Some(PlatformId(req.platformId)) else None
+                val lib = library.useDemoLibrary(req.count, pid).bind()
                 payload(Sent.LibraryAnswer(library.sentLibrary(lib)))
             }
         is AsyncRequest.SetUpPlatform ->
@@ -581,20 +594,20 @@ internal class CompanionApp(
                             req.setup.folder_depth,
                             req.setup.folder_uri,
                             req.setup.player_id,
-                            req.setup.variant_id.takeIf { it.isNotEmpty() }?.let(::Some) ?: None,
+                            if (req.setup.variant_id.isNotEmpty()) Some(req.setup.variant_id) else None,
                         ).bind()
                 payload(Sent.LibraryAnswer(library.sentLibrary(next)))
             }
         is AsyncRequest.PreviewPlatform ->
             either {
-                val folder = req.setup.folder_uri.takeIf { it.isNotEmpty() } ?: raise(Failed(Code.NO_FOLDER, "No folder chosen"))
+                ensure(req.setup.folder_uri.isNotEmpty()) { Failed(Code.NO_FOLDER, "No folder chosen") }
                 val report =
                     library
                         .previewPlatform(
                             PlatformId(req.platformId),
                             req.setup.folder_depth,
                             req.setup.disc_grouping,
-                            folder,
+                            req.setup.folder_uri,
                         ).bind()
                 payload(Sent.PreviewAnswer(report))
             }
@@ -697,7 +710,7 @@ internal class CompanionApp(
                 ensure(deadline.allows(started.elapsedNow())) { Failed(Code.TOO_LATE, "Launch deadline passed") }
                 val process =
                     Either
-                        .catch { ProcessBuilder(argv).inheritIO().start() }
+                        .catch { startEmulator(argv) }
                         .getOrElse { e -> raise(Failed(Code.UNEXPECTED, "Failed to launch: $e")) }
                 library.recordLaunch(choice.game.id, choice.disc)
                 emitSignal(AWAY_SIGNAL, jsonOf(Sent.AwayChanged(true)))
@@ -772,7 +785,7 @@ internal class CompanionApp(
             descriptors: Map<String, SerialDescriptor>,
             serializer: KSerializer<T>,
         ): Either<String, T> {
-            val desc = descriptors[method] ?: return Either.Left("Unknown method: $method")
+            val desc = descriptors[method].toOption().getOrElse { return Either.Left("Unknown method: $method") }
             if (args.size > desc.elementsCount) {
                 return Either.Left("Too many arguments for $method: expected at most ${desc.elementsCount}, got ${args.size}")
             }
@@ -783,7 +796,23 @@ internal class CompanionApp(
             }
             return Either
                 .catch { json.decodeFromJsonElement(serializer, JsonObject(fields)) }
-                .mapLeft { it.message ?: it.toString() }
+                .mapLeft { it.message.toOption().getOrElse { it.toString() } }
+        }
+
+        internal fun startEmulator(argv: List<String>): Process {
+            val devNull = File("/dev/null")
+            val builder =
+                ProcessBuilder(argv)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+            if (devNull.exists()) {
+                builder.redirectInput(ProcessBuilder.Redirect.from(devNull))
+            }
+            return builder.start().also { process ->
+                if (!devNull.exists()) {
+                    process.outputStream.close()
+                }
+            }
         }
     }
 }
@@ -797,9 +826,13 @@ public fun main(args: Array<String>) {
             arg.startsWith("--app-data-dir=") -> appDataDirArg = Some(arg.removePrefix("--app-data-dir="))
         }
     }
+    val home = System.getProperty("user.home").toOption().getOrElse { "" }
     val xdgData =
-        System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotEmpty() }
-            ?: "${System.getProperty("user.home")}/.local/share"
+        System
+            .getenv("XDG_DATA_HOME")
+            .toOption()
+            .filter { it.isNotEmpty() }
+            .getOrElse { "$home/.local/share" }
     val dataDir = File(dataDirArg.getOrElse { "$xdgData/cartouche" }).apply { mkdirs() }
     val appDataDir = File(appDataDirArg.getOrElse { "app/data" })
     val writer = PrintWriter(System.out, true)

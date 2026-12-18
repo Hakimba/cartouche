@@ -41,8 +41,10 @@ import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option
 import arrow.core.Some
+import arrow.core.firstOrNone
 import arrow.core.getOrElse
 import arrow.core.raise.either
+import arrow.core.toOption
 import kotlinx.coroutines.Dispatchers
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -96,8 +98,8 @@ internal class DesktopLibrary(private val dataDir: File, private val appDataDir:
         val defs = HashMap<String, String>()
         for (dirName in listOf("platforms/daijishou", "platforms/cartouche")) {
             val dir = File(appDataDir, dirName)
-            dir.listFiles { f -> f.extension == "json" }?.forEach { f ->
-                defs[f.name] = f.readText()
+            dir.listFiles { f -> f.extension == "json" }.toOption().onSome { files ->
+                files.forEach { f -> defs[f.name] = f.readText() }
             }
         }
         val profiles = File(appDataDir, "platforms/profiles.json").let { if (it.isFile) it.readText() else "{}" }
@@ -141,9 +143,8 @@ internal class DesktopLibrary(private val dataDir: File, private val appDataDir:
     }
 
     fun findPlatform(id: PlatformId): Either<Failed, Platform> = catalogRef.catalog.platforms
-        .firstOrNull { it.id == id }
-        ?.let { Either.Right(it) }
-        ?: Either.Left(Failed(Code.UNKNOWN_PLATFORM, "Unknown platform: ${id.value}"))
+        .firstOrNone { it.id == id }
+        .toEither { Failed(Code.UNKNOWN_PLATFORM, "Unknown platform: ${id.value}") }
 
     fun findGame(id: GameId): Either<Failed, Game> =
         activeService.library().game(id).toEither { Failed(Code.UNKNOWN_GAME, "Unknown game: ${id.value}") }

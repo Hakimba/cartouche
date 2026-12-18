@@ -25,9 +25,11 @@ import arrow.core.Either
 import arrow.core.None
 import arrow.core.Option
 import arrow.core.Some
+import arrow.core.filterOption
 import arrow.core.firstOrNone
 import arrow.core.getOrElse
 import arrow.core.raise.either
+import arrow.core.toOption
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -72,7 +74,9 @@ internal class DesktopArtStore(private val artDir: File) {
             fileFor(id, own = false).delete()
             fileFor(id, own = true).delete()
             val variantsDir = File(artDir, "variants")
-            variantsDir.listFiles { f -> f.name.startsWith("${id.value}_") }?.forEach { it.delete() }
+            variantsDir.listFiles { f -> f.name.startsWith("${id.value}_") }.toOption().onSome { files ->
+                files.forEach { it.delete() }
+            }
         }
     }
 }
@@ -119,11 +123,14 @@ internal class DesktopArtService(
     fun focus(gameIds: List<GameId>, games: List<Game>, catalog: Catalog) {
         val byId = games.associateBy { it.id }
         val toFetch =
-            gameIds.mapNotNull { byId[it] }.filter { game ->
-                store.storedFor(game.id, game.label == LabelChoice.Own).isNone() &&
-                    game.id.value !in absentGames &&
-                    inFlight.add(game.id)
-            }
+            gameIds
+                .map { byId[it].toOption() }
+                .filterOption()
+                .filter { game ->
+                    store.storedFor(game.id, game.label == LabelChoice.Own).isNone() &&
+                        game.id.value !in absentGames &&
+                        inFlight.add(game.id)
+                }
         if (toFetch.isEmpty()) return
 
         scope.launch(Dispatchers.IO) {
@@ -208,8 +215,10 @@ internal class DesktopArtService(
         val src = File(sourcePath)
         if (!src.isFile) raise(Failed(Code.NO_IMAGE, "Image file not found: $sourcePath"))
         val img =
-            Either.catch { ImageIO.read(src) }.getOrNull()
-                ?: raise(Failed(Code.UNREADABLE_IMAGE, "Could not read image: $sourcePath"))
+            Either
+                .catch { ImageIO.read(src).toOption() }
+                .getOrElse { None }
+                .getOrElse { raise(Failed(Code.UNREADABLE_IMAGE, "Could not read image: $sourcePath")) }
         val shown = framing.framed(img.width, img.height)
         val scale = LARGEST_LABEL.toDouble() / maxOf(shown.width, shown.height)
         val width = maxOf(1, (shown.width * scale).roundToInt())
