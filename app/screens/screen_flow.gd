@@ -28,6 +28,8 @@ signal platform_chosen(platform_id: String)
 signal row_switch_kept(switch: StringName, on: bool)
 ## A setting of the server's games, `notifications` or `after_download`, is kept as [param value].
 signal server_setting_kept(key: StringName, value: Variant)
+## How a dual-screen device shows the console over its games was chosen and kept.
+signal console_pose_kept(pose: StringName)
 
 ## Whether the first launch's welcome waits for a button; off to measure starts.
 @export var welcome_waits := true
@@ -80,6 +82,7 @@ var _page: Page
 @onready var _add_console: AddConsole = %AddConsole
 @onready var _region_screen: CardChoiceScreen = %PreferredRegion
 @onready var _language_screen: CardChoiceScreen = %Language
+@onready var _console_pose_screen: CardChoiceScreen = %ConsolePose
 @onready var _server: ServerScreen = %Server
 @onready var _credits: CreditsScreen = %Credits
 @onready var _pending: Label = %Saving
@@ -352,6 +355,7 @@ func _settings_menu() -> void:
 	for key in switches:
 		_settings.snap_switch(key, _switched(key) != (key == _held.key))
 	_settings.sound_level = Sounds.level
+	_settings.console_pose = _stored.console_pose
 	var focus := &"button_style"
 	# Rows turned on the card itself: the card stays.
 	var stays := switches + [&"after_download"]
@@ -382,6 +386,8 @@ func _settings_menu() -> void:
 				await _choose_language()
 			&"after_download":
 				_turn_after_download()
+			&"console_pose":
+				await _choose_console_pose()
 			&"server":
 				await _present(_server)
 			&"credits":
@@ -403,6 +409,20 @@ func _choose_language() -> void:
 			if saved:
 				_stored.language = language
 				Locale.apply(language))
+
+
+## How a dual-screen device shows the console over its games, chosen from its own page: applied once saved.
+func _choose_console_pose() -> void:
+	_console_pose_screen.can_go_back = true
+	var pose: String = await _present(_console_pose_screen, CardChoiceScreen.Offer.new(_stored.console_pose,
+		PackedStringArray(SettingsMenu.CONSOLE_POSES.keys()), SettingsMenu.pose_name))
+	if pose != _stored.console_pose:
+		await _save_held(&"console_pose", pose, func(saved: bool) -> void:
+			if saved:
+				_stored.console_pose = StringName(pose)
+				_settings.console_pose = _stored.console_pose
+				console_pose_kept.emit(_stored.console_pose)
+				Diagnostics.trace("settings", "console_pose=%s" % pose))
 
 
 ## What becomes of a game downloaded, turned to the other way and saved, the card staying on it: kept once saved.
@@ -442,6 +462,8 @@ func _turn_switch(switch: StringName) -> void:
 				Diagnostics.trace("backdrop", Backdrop.show(Backdrop.choice, target))
 			elif switch == &"notifications":
 				server_setting_kept.emit(switch, target)
+			elif switch == &"lower_screen":
+				SecondScreen.allow(target)
 			else:
 				row_switch_kept.emit(switch, target)
 			Diagnostics.trace("settings", "%s=%s" % [switch, str(target)])

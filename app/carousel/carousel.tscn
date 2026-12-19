@@ -1,6 +1,7 @@
-[gd_scene load_steps=44 format=3 uid="uid://zf0ykprx4cdu"]
+[gd_scene load_steps=45 format=3 uid="uid://zf0ykprx4cdu"]
 
 [ext_resource type="Script" uid="uid://ctnvb4pt7gtiu" path="res://carousel/carousel.gd" id="1"]
+[ext_resource type="Script" path="res://carousel/console_title.gd" id="console_title"]
 [ext_resource type="Script" uid="uid://5s4w465j4tbm" path="res://carousel/shelf_row.gd" id="2"]
 [ext_resource type="Shader" path="res://carousel/studio_sky.gdshader" id="4"]
 [ext_resource type="Script" path="res://carousel/launch/game_launch.gd" id="5"]
@@ -160,7 +161,7 @@ script = ExtResource("9")
 [node name="Player" type="AnimationPlayer" parent="."]
 callback_mode_process = 2
 
-[node name="Sequence" type="Node" parent="." node_paths=PackedStringArray("player", "row", "consoles", "layer")]
+[node name="Sequence" type="Node" parent="." node_paths=PackedStringArray("player", "row", "consoles", "layer", "pill")]
 unique_name_in_owner = true
 process_priority = -1
 script = ExtResource("10")
@@ -168,8 +169,9 @@ player = NodePath("../Player")
 row = NodePath("../Row")
 consoles = NodePath("../Consoles")
 layer = NodePath("../Backdrop/ConsoleView")
+pill = NodePath("../Pill")
 
-[node name="ConsoleTitle" type="Control" parent="."]
+[node name="ConsoleTitle" type="Control" parent="." node_paths=PackedStringArray("hints")]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
@@ -178,6 +180,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+script = ExtResource("console_title")
+hints = NodePath("ConsoleHints")
 
 [node name="AddBall" type="Control" parent="ConsoleTitle"]
 unique_name_in_owner = true
@@ -194,6 +198,7 @@ mouse_filter = 2
 script = ExtResource("21")
 
 [node name="ConsoleHints" parent="ConsoleTitle" instance=ExtResource("hint_row")]
+unique_name_in_owner = true
 
 [node name="Settings" type="Control" parent="ConsoleTitle/ConsoleHints"]
 layout_mode = 2

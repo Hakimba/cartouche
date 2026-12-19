@@ -39,6 +39,21 @@
             android:name="app.cartouche.android.server.TransferService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- On a dual-screen device's second screen, Cartouche's own home while it is the home screen (SecondHome). -->
+        <activity
+            android:name="app.cartouche.android.SecondHome"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.SECONDARY_HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <meta-data
             android:name="org.godotengine.plugin.v2.${godotPluginName}"
             android:value="app.cartouche.android.CartouchePlugin" />

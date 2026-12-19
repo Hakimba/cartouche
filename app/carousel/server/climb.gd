@@ -25,6 +25,19 @@ func _rise() -> void:
 	_go(1.0, StudioTokens.TR_SHELF_RISE_S, StudioTokens.TR_SHELF_RISE_S_CURVE)
 
 
+## How many times the shelf's height [param consoles] go down to leave their screen whole, at [param step_px] pixels
+## of it for each.
+func _far_for(consoles: ConsoleRow, step_px: float) -> float:
+	if consoles.slots().is_empty():
+		return 1.0
+	var camera := consoles.get_viewport().get_camera_3d()
+	var box := Plinth.bounds(consoles.selected().model, consoles)
+	var top := INF
+	for corner in 8:
+		top = minf(top, camera.unproject_position(consoles.global_transform * box.get_endpoint(corner)).y)
+	return maxf(1.0, (consoles.get_viewport().get_visible_rect().size.y - top) / step_px)
+
+
 ## The shelf's height on the screen seen through [param camera], whatever its shape.
 func _above_px(camera: Camera3D) -> float:
 	return camera.unproject_position(Vector3.ZERO).y - camera.unproject_position(Vector3.UP * _above).y

@@ -195,6 +195,56 @@ class Battery:
 		plugged = item.get("plugged", false)
 
 
+class SecondScreenHeld:
+	var held: bool
+
+	func _init(item: Dictionary = {}) -> void:
+		held = item.get("held", false)
+
+
+class SecondSurface:
+	var has_size: bool
+	var size: SurfaceSize
+
+	func _init(item: Dictionary = {}) -> void:
+		has_size = item.has("size")
+		if has_size:
+			var raw_size: Dictionary = item["size"]
+			size = SurfaceSize.new(raw_size)
+
+
+class SurfaceSize:
+	var width: int
+	var height: int
+	var dpi: int
+
+	func _init(item: Dictionary = {}) -> void:
+		width = item.get("width", 0)
+		height = item.get("height", 0)
+		dpi = item.get("dpi", 0)
+
+
+class Touches:
+	var touches: Array[Touch] = []
+
+	func _init(item: Dictionary = {}) -> void:
+		for each: Dictionary in item.get("touches", []):
+			touches.append(Touch.new(each))
+
+
+class Touch:
+	var kind: StringName
+	var finger: int
+	var x: int
+	var y: int
+
+	func _init(item: Dictionary = {}) -> void:
+		kind = item.get("kind", &"")
+		finger = item.get("finger", 0)
+		x = item.get("x", 0)
+		y = item.get("y", 0)
+
+
 class ArtChange:
 	var progress: ArtProgress
 	var has_found: bool
@@ -615,12 +665,15 @@ class SettingsAnswer extends Result:
 	var games_in_line: bool
 	var notifications: bool
 	var after_download: StringName
+	var console_pose: StringName
+	var lower_screen: bool
 	var button_styles: PackedStringArray
 	var edge_smoothings: PackedStringArray
 	var preferred_regions: PackedStringArray
 	var languages: PackedStringArray
 	var backdrops: PackedStringArray
 	var after_downloads: PackedStringArray
+	var console_poses: PackedStringArray
 
 	func _init(item: Dictionary = {}) -> void:
 		super(item)
@@ -639,12 +692,15 @@ class SettingsAnswer extends Result:
 		games_in_line = item.get("games_in_line", false)
 		notifications = item.get("notifications", true)
 		after_download = item.get("after_download", &"wait")
+		console_pose = item.get("console_pose", &"angled_open")
+		lower_screen = item.get("lower_screen", true)
 		button_styles = AndroidWire._strings(item, "button_styles")
 		edge_smoothings = AndroidWire._strings(item, "edge_smoothings")
 		preferred_regions = AndroidWire._strings(item, "preferred_regions")
 		languages = AndroidWire._strings(item, "languages")
 		backdrops = AndroidWire._strings(item, "backdrops")
 		after_downloads = AndroidWire._strings(item, "after_downloads")
+		console_poses = AndroidWire._strings(item, "console_poses")
 
 
 class LabelVariants extends Result:

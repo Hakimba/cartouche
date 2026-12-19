@@ -17,6 +17,9 @@ extends RefCounted
 enum Side { LEFT, MIDDLE, RIGHT }
 
 const FILE := "res://data/screen_formats.json"
+## The meta of a viewport whose stage keeps to its bottom when it is shorter than the frame, its top band shown on
+## another screen: a dual-screen device's lower screen.
+const STAGE_LOW := &"stage_low"
 
 
 ## One family of screens: those up to [member up_to] wide for 1 high, and how they lay out.
@@ -42,19 +45,31 @@ var size: Vector2
 var format: Format
 ## Where the frame's corner stands on the stage.
 var stage_origin: Vector2
+## Whether the stage keeps to the screen's bottom ([constant STAGE_LOW]).
+var low := false
 
 
-## The layout of a screen [param shown] px wide and high.
-static func of(shown: Vector2) -> ScreenLayout:
-	return ScreenLayout.new(shown)
+## The layout of a screen [param shown] px wide and high, its stage kept to its bottom when [param keep_low].
+static func of(shown: Vector2, keep_low := false) -> ScreenLayout:
+	return ScreenLayout.new(shown, keep_low)
 
 
 ## The layout of [param viewport]'s screen.
 static func at(viewport: Viewport) -> ScreenLayout:
 	var shown := viewport.get_visible_rect().size
-	if not _last or _last.size != shown:
-		_last = of(shown)
+	var keep_low: bool = viewport.get_meta(STAGE_LOW, false)
+	if not _last or _last.size != shown or _last.low != keep_low:
+		_last = of(shown, keep_low)
 	return _last
+
+
+## Pixels of [param viewport] per px of the frame: its window's, or its own for a view drawing a canvas of the frame's px
+## at its size (a second screen's).
+static func pixel_scale(viewport: Viewport) -> float:
+	var view := viewport as SubViewport
+	if view and view.size_2d_override_stretch and view.size_2d_override.x > 0:
+		return float(view.size.x) / view.size_2d_override.x
+	return StudioTokens.window_scale(viewport.get_window())
 
 
 ## The families read from [constant FILE], from the narrowest.
@@ -73,14 +88,18 @@ static func forget() -> void:
 	_last = null
 
 
-func _init(shown: Vector2) -> void:
+func _init(shown: Vector2, keep_low := false) -> void:
 	size = shown
+	low = keep_low
 	var shape := shown.x / shown.y
 	for family in formats():
 		format = family
 		if shape <= family.up_to:
 			break
 	stage_origin = (size - CarouselLayout.FRAME) / 2.0
+	# Shorter than the frame, its top band elsewhere: the top of the frame goes, not its bottom.
+	if low and size.y < CarouselLayout.FRAME.y:
+		stage_origin.y = size.y - CarouselLayout.FRAME.y
 
 
 ## The stage's point [param design] (px of the frame), in px of the screen.

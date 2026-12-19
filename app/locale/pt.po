@@ -609,6 +609,27 @@ msgstr "Esperar que eu guarde"
 msgid "Put in by itself"
 msgstr "Guardar sozinho"
 
+msgid "Console over the games"
+msgstr "Consola sobre os jogos"
+
+msgid "How the top screen shows the console while you pick its games on the lower one."
+msgstr "Como o ecrã de cima mostra a consola enquanto escolhes os seus jogos no de baixo."
+
+msgid "Angled, ready for the disc"
+msgstr "Inclinada, pronta para o disco"
+
+msgid "Angled, closed"
+msgstr "Inclinada, fechada"
+
+msgid "Facing you, ready for the disc"
+msgstr "De frente, pronta para o disco"
+
+msgid "Lower screen"
+msgstr "Ecrã de baixo"
+
+msgid "Pick your games on it"
+msgstr "Escolhe nele os teus jogos"
+
 msgid "RomM server"
 msgstr "Servidor RomM"
 

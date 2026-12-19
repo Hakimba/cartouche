@@ -35,7 +35,8 @@ const _LEVEL_REACH := 24.0
 ## The card's rows, top to bottom, by the choice a press on one emits (a switch's is its setting's key; its node is
 ## named after it in PascalCase): its name and how it changes ([enum Kind]), with a switch's note under its name. A row
 ## marked [code]arc[/code] shows only on screens whose games stand on an arc ([member ScreenLayout.Format.shelf_level]
-## off): on the others it would change nothing.
+## off): on the others it would change nothing; one marked [code]dual[/code], only on a device with a second screen
+## of its own ([method SecondScreen.is_available]).
 const ROWS: Dictionary[StringName, Dictionary] = {
 	&"button_style": {&"label": "Button style", &"kind": Kind.CHOICE},
 	&"graphics": {&"label": "Graphics", &"kind": Kind.CHOICE},
@@ -48,15 +49,25 @@ const ROWS: Dictionary[StringName, Dictionary] = {
 	&"sounds": {&"label": "Sounds", &"kind": Kind.LEVEL},
 	&"notifications": {&"label": "Notifications", &"kind": Kind.SWITCH, &"note": "A finished game tells you, on every screen"},
 	&"after_download": {&"label": "After a download", &"kind": Kind.CHOICE_BELOW},
+	&"lower_screen": {&"label": "Lower screen", &"kind": Kind.SWITCH, &"note": "Pick your games on it", &"dual": true},
+	&"console_pose": {&"label": "Console over the games", &"kind": Kind.CHOICE_BELOW, &"dual": true},
 	&"language": {&"label": "Language", &"kind": Kind.CHOICE_BELOW},
 	&"server": {&"label": "RomM server", &"kind": Kind.CHOICE_BELOW},
 	&"credits": {&"label": "Credits", &"kind": Kind.CHOICE},
+}
+## How the console over the games stands on a dual-screen device, by its setting's value.
+const CONSOLE_POSES: Dictionary[StringName, String] = {
+	&"angled_open": "Angled, ready for the disc",
+	&"angled_closed": "Angled, closed",
+	&"ready": "Facing you, ready for the disc",
 }
 const _ROW := preload("res://screens/settings_row.tscn")
 
 static var DURATION_S: float:
 	get: return maxf(StudioTokens.TR_SETTINGS_OPEN_S, StudioTokens.TR_SETTINGS_CARD_AT_S + StudioTokens.TR_SETTINGS_CARD_S)
 
+## How the console over the games stands, shown on its row.
+var console_pose := &"angled_open"
 var sound_level := SoundEffects.LEVELS:
 	set(value):
 		sound_level = value
@@ -251,7 +262,9 @@ func _focus_row(row: FieldButton) -> void:
 ## The rows this screen's shape shows, each linked to the ones above and below it, on their lines.
 func _show_rows() -> void:
 	var on_arc := not ScreenLayout.at(get_viewport()).format.shelf_level
-	_keys.assign(ROWS.keys().filter(func(key: StringName) -> bool: return on_arc or not ROWS[key].get(&"arc", false)))
+	var dual := SecondScreen.is_available()
+	_keys.assign(ROWS.keys().filter(func(key: StringName) -> bool:
+		return (on_arc or not ROWS[key].get(&"arc", false)) and (dual or not ROWS[key].get(&"dual", false))))
 	_rows.clear()
 	for key: StringName in _rows_of:
 		_rows_of[key].visible = key in _keys
@@ -495,8 +508,15 @@ func show_choices(region: String, language: String, after_download: StringName) 
 	_rows_of[&"region"].show_value(region_name(region))
 	_rows_of[&"language"].show_value(Locale.name_of(language))
 	_rows_of[&"after_download"].show_value(tr("Put in by itself") if after_download == &"put_in" else tr("Wait for me to put it in"))
+	_rows_of[&"console_pose"].show_value(pose_name(console_pose))
 	# A value turned on the card itself shows at once.
 	_ink.queue_redraw()
+
+
+## How the settings name the console's [param pose] over the games.
+static func pose_name(pose: String) -> String:
+	var named: String = CONSOLE_POSES.get(StringName(pose), pose)
+	return TranslationServer.translate(named)
 
 
 ## How the settings name [param region] (empty: none).

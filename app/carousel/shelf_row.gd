@@ -19,7 +19,14 @@ var label_images: GameArt:
 		label_images = art
 		art.loaded.connect(refresh_label)
 		art.fit(_places.size())
-var camera: Camera3D
+## The camera the row is seen through: the one of the screen it is drawn on, unless one is given.
+var camera: Camera3D:
+	get:
+		if _given_camera:
+			return _given_camera
+		return get_viewport().get_camera_3d() if is_inside_tree() else null
+	set(value):
+		_given_camera = value
 var games_float := false
 ## Whether the games stand in a straight line on a screen whose shelf is an arc, as on the wider ones.
 var games_in_line := false
@@ -34,6 +41,7 @@ var neighbours := 1.0
 var selected_presence := 1.0
 ## Draws the pick.
 var random := RandomNumberGenerator.new()
+var _given_camera: Camera3D
 var _games: Array[AndroidServices.Game] = []
 var _models: Dictionary[String, PackedScene] = {}
 var _look := LabelLook.new()
@@ -77,11 +85,19 @@ func settle() -> void:
 	arrange()
 
 
+# The screen it is on, which can change: on a dual-screen device the row goes to the lower one.
+func _enter_tree() -> void:
+	get_viewport().size_changed.connect(_follow_screen)
+	# Once its children are in the tree too.
+	if is_node_ready():
+		_follow_screen.call_deferred()
+
+
+func _exit_tree() -> void:
+	get_viewport().size_changed.disconnect(_follow_screen)
+
+
 func _ready() -> void:
-	get_viewport().size_changed.connect(func() -> void:
-		_fit_width()
-		if not _games.is_empty():
-			arrange())
 	_fit_width()
 	add_to_group(Resting.PACED)
 	# Nothing moves before a shelf is shown.
@@ -289,6 +305,16 @@ func standing() -> SelectedStand:
 func selected_stand() -> Transform3D:
 	var place := _selected_place()
 	return place.transform if place else Transform3D.IDENTITY
+
+
+## How high the game standing at [param standing_at] (in the row's space) is lifted to be out of sight past its
+## screen's top edge, [param beyond] of the screen's height further.
+func lift_out_of_view(standing_at: Transform3D, beyond: float) -> float:
+	var at := global_transform * standing_at.origin
+	var depth := -(camera.global_transform.affine_inverse() * at).z
+	var high := camera.get_viewport().get_visible_rect().size.y
+	var above := StageLens.project(camera, Vector2(StageLens.unproject(camera, at).x, -high * beyond), depth)
+	return (global_transform.affine_inverse() * above).y - standing_at.origin.y
 
 
 ## Where the row poses the selected game now, in its space, wherever its drive has it stand meanwhile.
@@ -551,6 +577,15 @@ func drawn(wanted: Callable) -> Array[Drawn]:
 	return found
 
 
+func _follow_screen() -> void:
+	# Called late after a move, it may have left the tree again.
+	if not is_inside_tree():
+		return
+	_fit_width()
+	if not _games.is_empty():
+		arrange()
+
+
 ## The title's resting top through the screen camera, cached per fitted model with the canvas size
 ## it was measured for (x, y, then the top). While the properties lend the model out it cannot be
 ## measured again: the last top stands.
@@ -564,7 +599,7 @@ func title_top() -> float:
 		var layout := GamesLayout.new(ConsoleManifest.folder_of(model))
 		var top := TitlePlace.top(TitlePlace.vertices(instance), layout.chosen,
 			camera.global_transform if camera else TitlePlace.CAMERA, CarouselLayout.FRAME, camera.fov if camera else 32.0)
-		kept = Vector3(frame.x, frame.y, ScreenLayout.of(frame).on_stage(Vector2(0.0, top)).y)
+		kept = Vector3(frame.x, frame.y, ScreenLayout.at(camera.get_viewport()).on_stage(Vector2(0.0, top)).y)
 		_title_tops[model] = kept
 	return kept.z
 

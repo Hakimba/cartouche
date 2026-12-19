@@ -5,6 +5,19 @@ follows [Keep a Changelog](https://keepachangelog.com).
 
 ## [Unreleased]
 
+### Added
+
+- On a dual-screen handheld such as the AYN Thor, Cartouche uses both screens by itself: the consoles stand on the top
+  screen, and you pick on the lower one, by touch or with the controller: the consoles' rail, the games, your server's
+  consoles. Your server's games come down the top screen in place of the console, over its games, which you still move
+  through on the lower one; a game you put in comes down into them. A game launched leaves the lower screen by its top
+  edge and comes up into its console above, and the lower screen stays on Cartouche while you play, but for a DS or 3DS
+  game, whose emulator draws there. With Cartouche as your home screen, the lower screen is Cartouche's too, a touch
+  bringing it back. Settings › Lower screen turns it off, and with a TV plugged in Cartouche is on one screen, as
+  before.
+- Settings › Console over the games: on a dual-screen handheld, the console on the top screen while you pick its games
+  stands angled and open, angled and closed, or facing you, ready for the disc.
+
 ## [0.6.1] - 2026-12-08
 
 ### Fixed

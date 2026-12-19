@@ -65,7 +65,7 @@ const _TAKES: Dictionary[Carousel.Screen, int] = {
 	Carousel.Screen.CONSOLE_EDIT: Take.CONSOLE_STICK | Take.REST,
 	Carousel.Screen.ORDER: Take.REST,
 	Carousel.Screen.SHELF: Take.PRESS | Take.FINGER | Take.REST,
-	Carousel.Screen.SERVER: Take.PRESS | Take.REST,
+	Carousel.Screen.SERVER: Take.PRESS | Take.FINGER | Take.REST,
 	Carousel.Screen.CLOSE_UP: Take.PRESS | Take.FINGER | Take.REST,
 	Carousel.Screen.GAME_CLOSE_UP: Take.PRESS | Take.FINGER | Take.REST,
 }

@@ -606,6 +606,27 @@ msgstr "自分で入れるまで待つ"
 msgid "Put in by itself"
 msgstr "自動で入れる"
 
+msgid "Console over the games"
+msgstr "ゲームの上のゲーム機"
+
+msgid "How the top screen shows the console while you pick its games on the lower one."
+msgstr "下の画面でゲームを選んでいる間、上の画面にゲーム機をどう映すか。"
+
+msgid "Angled, ready for the disc"
+msgstr "斜め・ディスク待ち"
+
+msgid "Angled, closed"
+msgstr "斜め・閉じた状態"
+
+msgid "Facing you, ready for the disc"
+msgstr "正面・ディスク待ち"
+
+msgid "Lower screen"
+msgstr "下の画面"
+
+msgid "Pick your games on it"
+msgstr "ここでゲームを選ぶ"
+
 msgid "RomM server"
 msgstr "RomMサーバー"
 

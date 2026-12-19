@@ -609,6 +609,27 @@ msgstr "Attendre que je range"
 msgid "Put in by itself"
 msgstr "Ranger tout seul"
 
+msgid "Console over the games"
+msgstr "Console au-dessus des jeux"
+
+msgid "How the top screen shows the console while you pick its games on the lower one."
+msgstr "Comment l’écran du haut montre la console pendant que tu choisis ses jeux sur celui du bas."
+
+msgid "Angled, ready for the disc"
+msgstr "De biais, prête pour le disque"
+
+msgid "Angled, closed"
+msgstr "De biais, fermée"
+
+msgid "Facing you, ready for the disc"
+msgstr "Face à toi, prête pour le disque"
+
+msgid "Lower screen"
+msgstr "Écran du bas"
+
+msgid "Pick your games on it"
+msgstr "Choisis tes jeux dessus"
+
 msgid "RomM server"
 msgstr "Serveur RomM"
 

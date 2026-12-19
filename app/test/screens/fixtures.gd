@@ -10,6 +10,9 @@ const Answer := CarouselFixtures.Answer
 const ScreenAgreement := preload("res://dev/screen_agreement.gd")
 const NAVIGATION: Array[StringName] = [&"ui_up", &"ui_down", &"ui_left", &"ui_right"]
 const _FRAME_MS := 16
+## A Thor's screens: as dense, the main one drawing its frame this many pixels a px.
+const _THOR_DPI := 369.0
+const _THOR_SCALE := 1.125
 
 static var clock := Clock.new()
 
@@ -372,6 +375,35 @@ static func touch(suite: GdUnitTestSuite, points: Array[Vector2], held_s := 0.0)
 	await finger(suite, points[-1], false)
 
 
+## The lower screen of a dual-screen device opened as a Thor's has it: its canvas the one its density gives there, not
+## the one of the tests' window, a few pixels wide.
+static func open_lower() -> void:
+	SecondScreen.open(false)
+	var view := SecondScreen.viewport
+	view.size_2d_override = SecondScreen.canvas_of(view.size, SecondScreen.pixels_per_px(_THOR_DPI, _THOR_SCALE, _THOR_DPI))
+
+
+## [method touch], on the lower screen of a dual-screen device: [param points] in px of its stage, told as the plugin
+## tells them, in pixels of the screen's surface.
+static func lower_touch(suite: GdUnitTestSuite, points: Array[Vector2], held_s := 0.0) -> void:
+	await lower_finger(suite, points[0], &"pressed")
+	for point: Vector2 in points.slice(1):
+		await lower_finger(suite, point, &"moved")
+	if held_s > 0.0:
+		clock.ms += int(held_s * 1000.0)
+		await suite.await_idle_frame()
+	await lower_finger(suite, points[-1], &"released")
+
+
+## A finger [param kind] (`pressed`, `moved`, `released` or `canceled`) at [param at] on the lower screen.
+static func lower_finger(suite: GdUnitTestSuite, at: Vector2, kind: StringName) -> void:
+	var view := SecondScreen.viewport
+	var pixels := Vector2i((at * Vector2(view.size) / Vector2(view.size_2d_override)).round())
+	clock.ms += _FRAME_MS
+	SecondScreen._touched(AndroidWire.Touch.new({"kind": kind, "finger": 0, "x": pixels.x, "y": pixels.y}))
+	await suite.await_idle_frame()
+
+
 ## The finger [param index] put down ([param down]) or lifted at [param at], in the screen's own
 ## pixels; lifted [param canceled], the system took the touch back.
 static func finger(suite: GdUnitTestSuite, at: Vector2, down: bool, index := 0, canceled := false) -> void:
@@ -445,6 +477,10 @@ class NewDevice extends CarouselFixtures.Scripted:
 	## The two settings of the server's games, as stored.
 	var notifications := true
 	var after_download := &"wait"
+	## How a dual-screen device shows the console over its games, as stored.
+	var console_pose := &"angled_open"
+	## Whether the lower screen is used, as stored.
+	var lower_screen := true
 	## The regions the plugin takes, as the settings send them.
 	var preferred_regions := PackedStringArray(["Europe", "North America", "Japan"])
 	## The language stored (empty: the device's) and those the plugin takes, as the settings send them.
@@ -533,7 +569,8 @@ class NewDevice extends CarouselFixtures.Scripted:
 		_plugin.call(&"saveSetting", 0, "after_download", String(after_download))
 		var answer := {"ok": true, "first_launch": first_launch, "games_float": games_float, "pixel_veil": pixel_veil,
 			"games_in_line": games_in_line, "preferred_regions": preferred_regions, "languages": languages,
-			"notifications": notifications, "after_download": after_download}
+			"notifications": notifications, "after_download": after_download,
+			"console_pose": console_pose, "lower_screen": lower_screen}
 		if button_style:
 			answer["button_style"] = button_style
 		if preferred_region:

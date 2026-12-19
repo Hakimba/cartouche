@@ -22,6 +22,7 @@ driver/mix_rate=48000
 Diagnostics="*res://dev/diagnostics.gd"
 Android="*res://adapters/android/android_services.gd"
 Sounds="*res://audio/sound_effects.gd"
+SecondScreen="*res://second_screen/second_screen.gd"
 
 [debug]
 

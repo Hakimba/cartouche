@@ -134,15 +134,15 @@ static func _expected(track: String, step: Dictionary) -> Variant:
 			return _read(step, "parts", "lid_degrees")
 		"Consoles/Console:flap_cm":
 			return _read(step, "parts", "flap_cm")
-		"Row:position":
+		"Sequence:row_position":
 			return (_vector(step, "row", "x", "y", "z") + Vector3.UP * ROW_HEIGHT_CM) / 10.0
-		"Row:scale":
+		"Sequence:row_scale":
 			return Vector3.ONE * _read(step, "row", "scale")
-		"Row:neighbours":
+		"Sequence:row_neighbours":
 			return _read(step, "row", "show")
-		"Row:pose_amount":
+		"Sequence:row_pose_amount":
 			return _read(step, "row", "pose")
-		"Row:selected_presence":
+		"Sequence:row_selected_presence":
 			return _read(step, "disc", "visible")
 		"Sequence:disc_away":
 			return 1.0 - _read(step, "disc", "inRow")
@@ -168,7 +168,7 @@ static func _expected(track: String, step: Dictionary) -> Variant:
 			return _read(step, "ui", "tabs")
 		"TopBar:modulate:a":
 			return _read(step, "ui", "bar")
-		"Pill:modulate:a", "ArtProgress:modulate:a":
+		"Sequence:pill_alpha", "ArtProgress:modulate:a":
 			return _read(step, "ui", "pill")
 	push_error("no expected value for %s" % track)
 	return NAN

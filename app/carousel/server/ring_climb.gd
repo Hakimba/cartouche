@@ -20,13 +20,7 @@ var _far := 1.0
 
 ## Up to the server's consoles.
 func rise() -> void:
-	if not consoles.slots().is_empty():
-		var camera := consoles.get_viewport().get_camera_3d()
-		var box := Plinth.bounds(consoles.selected().model, consoles)
-		var top := INF
-		for corner in 8:
-			top = minf(top, camera.unproject_position(consoles.global_transform * box.get_endpoint(corner)).y)
-		_far = maxf(1.0, (consoles.get_viewport().get_visible_rect().size.y - top) / (_OUT * above_px()))
+	_far = _far_for(consoles, _OUT * above_px())
 	_rise()
 
 

@@ -61,6 +61,16 @@ note = "The language of the app. Until you pick one, it follows the device."
 columns = 2
 card_size = Vector2(537.6, 80)
 
+[node name="ConsolePose" parent="." instance=ExtResource("cards")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+title = "Console over the games"
+note = "How the top screen shows the console while you pick its games on the lower one."
+offers_none = false
+columns = 1
+card_size = Vector2(537.6, 80)
+
 [node name="Server" parent="." instance=ExtResource("server")]
 unique_name_in_owner = true
 visible = false

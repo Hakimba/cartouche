@@ -98,6 +98,10 @@ func draw_at(at: Transform3D, softness: float, weight: float, mode: Draw, order:
 	elif shown.get_parent() == self:
 		shown.reparent(media_view.holder(), false)
 		shown.dirty = true
+	# The row's camera changes with the screen it is on (a dual-screen device's lower one).
+	if media_view.camera != camera:
+		media_view.camera = camera
+		shown.dirty = true
 	var redraw := shown.dirty or not media_view.visible
 	media_view.show()
 	media_view.set_process(true)

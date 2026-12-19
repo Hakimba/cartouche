@@ -7,7 +7,8 @@ extends RefCounted
 ## middle moves one game, a long press on it opens its properties, a swipe beside it moves one game, however long or
 ## fast, a drag on it turns it, a flick up from it tosses it, and nothing launches but A. A drag over the properties
 ## turns what they stage; on the shelf of boxes, and with its box brought close, a drag anywhere turns the box in the
-## middle.
+## middle, and on the shelf a tap on that box brings it close, one on another moves to it. Among the server's consoles a
+## tap on the one in the middle adds it, one on another moves to it, and a swipe moves one.
 
 ## A tap on the console in the middle, or on the middle tile: the carousel goes into it.
 signal entered
@@ -17,11 +18,23 @@ signal long_pressed
 signal lifted
 ## A flick up from the game in the middle.
 signal tossed
+## A tap on the box in the middle of the shelf.
+signal brought_close
+## A tap on the server's console in the middle.
+signal added
+## On a dual-screen device, the game in the middle tapped on the lower screen while the boxes show on the main one: back
+## to the games.
+signal shelf_left
 
-## How near the console or the game in the middle a finger comes down to be on it, and how far it swipes to move
-## one, in pixels.
-const _ON_SELECTED_PX := 270.0
+## How near the console or the game in the middle a finger comes down to be on it, in px of the frame's width (as large
+## a share of a narrower screen's), and how far it swipes to move one, in pixels.
+const ON_SELECTED_PX := 270.0
 const _SWIPE_PX := 80.0
+## Where the console or the game in the middle is for a touch on the other screen of a dual-screen device: not there.
+const NOWHERE := Vector2.INF
+
+## The server's consoles above the ring.
+var server: ServerConsolesView
 
 var _consoles: ConsoleRow
 var _row: ShelfRow
@@ -31,6 +44,8 @@ var _add_ball: AddBall
 var _finger := Finger.new()
 var _on_selected := false
 var _swiped := false
+## The screen the finger came down on: it acts on what is drawn there.
+var _seen_on: Viewport
 
 
 func _init(consoles: ConsoleRow, row: ShelfRow, boxes: BoxRow, rail: ConsoleRail, add_ball: AddBall) -> void:
@@ -42,11 +57,17 @@ func _init(consoles: ConsoleRow, row: ShelfRow, boxes: BoxRow, rail: ConsoleRail
 
 
 ## Acts on [param event], read at [param now_ms] on [param screen], the console or the game in the middle resting at
-## [param selected]; only the lift counts while the carousel is not [param touchable].
-func read(event: InputEvent, now_ms: int, screen: Carousel.Screen, touchable: bool, selected: Vector2) -> void:
+## [param selected] ([constant NOWHERE] when on the other screen), the touch on the screen of [param seen_on] (a
+## dual-screen device has two); only the lift counts while the carousel is not [param touchable].
+func read(event: InputEvent, now_ms: int, screen: Carousel.Screen, touchable: bool, selected: Vector2, seen_on: Viewport) \
+		-> void:
+	# One finger at a time, on one screen: the other's, in other pixels, waits for it to lift.
+	if _finger.is_down and seen_on != _seen_on:
+		return
 	var gesture := _finger.read(event, now_ms)
 	if gesture == Finger.Gesture.DOWN:
-		_on_selected = touchable and selected.distance_to(_finger.start) <= _ON_SELECTED_PX
+		_seen_on = seen_on
+		_on_selected = touchable and selected.distance_to(_finger.start) <= _reach()
 		_swiped = false
 	elif not _finger.is_down:
 		lifted.emit()
@@ -75,21 +96,49 @@ func forget() -> void:
 
 
 func _tap(screen: Carousel.Screen, selected: Vector2) -> void:
+	var tile := _rail.slot_under(_finger.at) if _on(_rail) else ConsoleRail.NO_TILE
 	if screen == Carousel.Screen.CONSOLES and _on_selected:
 		Diagnostics.trace("touch", "tap on the console")
 		_add_ball.close(false)
 		entered.emit()
-	elif screen == Carousel.Screen.CONSOLES and _rail.slot_under(_finger.at) == 0:
+	elif screen == Carousel.Screen.CONSOLES and tile == 0:
 		Diagnostics.trace("touch", "tap on the middle tile")
 		_add_ball.close(false)
 		entered.emit()
-	elif screen == Carousel.Screen.CONSOLES and _rail.slot_under(_finger.at) != ConsoleRail.NO_TILE:
+	elif screen == Carousel.Screen.CONSOLES and tile != ConsoleRail.NO_TILE:
 		_add_ball.close()
-		var places := _rail.slot_under(_finger.at)
-		Diagnostics.trace("touch", "tap on the tile %d places away" % places)
-		_consoles.step(signi(places), absi(places))
-	elif screen in [Carousel.Screen.CONSOLES, Carousel.Screen.GAMES] and not _on_selected:
+		Diagnostics.trace("touch", "tap on the tile %d places away" % tile)
+		_consoles.step(signi(tile), absi(tile))
+	elif screen == Carousel.Screen.SHELF and _on(_boxes):
+		_tap_on(_boxes.box_under(_finger.at), brought_close, _boxes.step)
+	elif screen == Carousel.Screen.SHELF and _on(_row):
+		_tap_games_apart(selected)
+	elif screen == Carousel.Screen.SERVER and _on(server):
+		_tap_on(server.tile_under(_finger.at), added, func(towards: int) -> void: server.step(towards))
+	elif screen in [Carousel.Screen.CONSOLES, Carousel.Screen.GAMES] and not _on_selected and selected != NOWHERE:
 		_step_beside(screen, 1 if _finger.at.x > selected.x else -1)
+
+
+## On a dual-screen device's lower screen, the games under the boxes on the main one: the one in the middle tapped
+## leaves the boxes, another moves to the middle.
+func _tap_games_apart(selected: Vector2) -> void:
+	if _on_selected:
+		Diagnostics.trace("touch", "tap on the game under the boxes")
+		shelf_left.emit()
+	else:
+		_row.step(1 if _finger.at.x > selected.x else -1)
+
+
+## The box or tile [param places] from the middle tapped: the middle one [param acts], another moves there [param step]
+## by step.
+func _tap_on(places: int, acts: Signal, step: Callable) -> void:
+	if places == 0:
+		Diagnostics.trace("touch", "tap on the middle one")
+		acts.emit()
+	elif places != ConsoleRail.NO_TILE:
+		Diagnostics.trace("touch", "tap on the one %d places away" % places)
+		for i in absi(places):
+			step.call(signi(places))
 
 
 ## Over a game's properties, or on the game in the middle, a drag turns that game; anywhere else (on
@@ -99,10 +148,10 @@ func _drag(screen: Carousel.Screen) -> void:
 	if screen == Carousel.Screen.PROPERTIES or (screen == Carousel.Screen.GAMES and _on_selected):
 		_row.touch_turn(_finger.moved)
 		return
-	if screen in [Carousel.Screen.SHELF, Carousel.Screen.CLOSE_UP]:
+	if screen in [Carousel.Screen.SHELF, Carousel.Screen.CLOSE_UP] and _on(_boxes):
 		_boxes.touch_turn(_finger.moved)
 		return
-	if screen == Carousel.Screen.GAME_CLOSE_UP:
+	if screen in [Carousel.Screen.CLOSE_UP, Carousel.Screen.GAME_CLOSE_UP]:
 		return
 	var swipe := _finger.start.x - _finger.at.x
 	if _swiped or absf(swipe) < _SWIPE_PX:
@@ -125,5 +174,20 @@ func _step_beside(screen: Carousel.Screen, towards: int) -> void:
 	if screen == Carousel.Screen.CONSOLES:
 		_add_ball.close()
 		_consoles.step(towards)
-	else:
+	elif screen == Carousel.Screen.SERVER and _on(server):
+		server.step(towards)
+	elif screen != Carousel.Screen.SERVER and _on(_row):
 		_row.step(towards)
+
+
+## Whether [param part] is drawn on the screen the finger is on.
+func _on(part: Node) -> bool:
+	return part.is_inside_tree() and part.get_viewport() == _seen_on
+
+
+## How near the middle one a finger counts as on it, on the screen it is on: a narrower one (a dual-screen device's lower
+## screen) draws the middle game nearer, which would otherwise hold most swipes there.
+func _reach() -> float:
+	if _seen_on == _consoles.get_viewport():
+		return ON_SELECTED_PX
+	return ON_SELECTED_PX * _seen_on.get_visible_rect().size.x / CarouselLayout.FRAME.x

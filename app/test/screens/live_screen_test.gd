@@ -64,6 +64,7 @@ const _NEEDED: Dictionary[int, Array] = {
 
 
 func after_test() -> void:
+	SecondScreen.close()
 	Controls.style = &"xbox"
 	EdgeSmoothingScreen.smooth(get_viewport(), Viewport.MSAA_4X)
 	# A walk stopped between up held and up let go would hand the next test a held up.
@@ -90,6 +91,12 @@ func test_inv_20_a_walk_of_presses_from_two_consoles_never_leaves_a_dead_screen(
 func test_inv_20_a_walk_of_presses_from_three_consoles_never_leaves_a_dead_screen(timeout := 3600000) -> void:
 	# Seeds whose walks come to every screen they need at least twice (most seeds do not: 361302 never places).
 	await _walk({"ps2": 3, "gc": 2, "gba": 2}, 361341)
+
+
+@warning_ignore("unused_parameter")
+func test_inv_20_a_walk_of_presses_with_a_lower_screen_never_leaves_a_dead_screen(timeout := 3600000) -> void:
+	Fixtures.open_lower()
+	await _walk({"ps2": 3, "gc": 2}, 361207)
 
 
 ## The credits open from the settings' last row, take up, down and A without leaving, and B gives the focus back to
@@ -515,25 +522,27 @@ func _press(run: Run, pressed: String) -> void:
 			await Fixtures.hold_r1(self, false)
 		return
 	var point := run.carousel._selected_point()
+	# On a dual-screen device the games are touched on the lower screen, where they are.
+	var lower := SecondScreen.is_shown() and run.model.at == ScreenModel.At.GAMES
 	match pressed:
 		"UP":
 			await Fixtures.hold(self, &"ui_up")
 		"LET_UP":
 			await Fixtures.hold(self, &"ui_up", false)
 		"TAP":
-			await Fixtures.touch(self, [point])
+			await _touch([point], lower)
 		"TAP_LEFT":
-			await Fixtures.touch(self, [point - BESIDE])
+			await _touch([point - BESIDE], lower)
 		"TAP_RIGHT":
-			await Fixtures.touch(self, [point + BESIDE])
+			await _touch([point + BESIDE], lower)
 		"LONG":
-			await Fixtures.touch(self, [point], HELD_S)
+			await _touch([point], lower, HELD_S)
 		"FLICK":
-			await Fixtures.touch(self, [point, point - Vector2(40.0, 200.0)])
+			await _touch([point, point - Vector2(40.0, 200.0)], lower)
 		"DRAG_LEFT":
-			await Fixtures.touch(self, [point, point - _DRAG])
+			await _touch([point, point - _DRAG], lower)
 		"DRAG_RIGHT":
-			await Fixtures.touch(self, [point, point + _DRAG])
+			await _touch([point, point + _DRAG], lower)
 		"SHELF_UP":
 			await Fixtures.joypad(self, JOY_BUTTON_DPAD_UP)
 			await Fixtures.hold_r1(self, false)
@@ -554,6 +563,14 @@ func _press(run: Run, pressed: String) -> void:
 	# The toss gave way to the chord when it waited before and no longer flies.
 	seen.toss_waiting = chord and toss_waiting and not run.carousel._toss.is_busy()
 	run.row = run.model.press(sent, seen, _look(run))
+
+
+## A finger along [param points], on the lower screen when [param lower], held [param held_s] at the end.
+func _touch(points: Array[Vector2], lower: bool, held_s := 0.0) -> void:
+	if lower:
+		await Fixtures.lower_touch(self, points, held_s)
+	else:
+		await Fixtures.touch(self, points, held_s)
 
 
 ## The held answer to [param request] is given: the app takes it at once, then the model.

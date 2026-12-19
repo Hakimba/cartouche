@@ -260,6 +260,18 @@ func drawn(wanted: Callable) -> Array[Drawn]:
 	return found
 
 
+## The box under [param point] (px of the canvas), as places from the one in the middle, the nearest to it where they
+## overlap; [constant ConsoleRail.NO_TILE] for none.
+func box_under(point: Vector2) -> int:
+	var found := ConsoleRail.NO_TILE
+	for game: int in _placed:
+		var view := _placed[game].view()
+		var places := game - selected_index()
+		if view and view.visible and view.get_global_rect().has_point(point) and absi(places) < absi(found):
+			found = places
+	return found
+
+
 ## The title's resting top on the canvas, under the selected box standing in the middle with the row at rest (at the
 ## height of the games).
 func title_top() -> float:

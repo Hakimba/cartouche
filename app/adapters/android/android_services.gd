@@ -19,6 +19,10 @@ signal label_variant_downloaded(variant: LabelVariant)
 signal art_progress(download: LabelDownload)
 ## The battery's level, or whether the device is plugged in, changed.
 signal battery_changed(battery: Battery)
+## The second screen of a dual-screen device came or went: its size in pixels and its density, none once it is gone.
+signal second_screen_changed(surface: SecondSurface)
+## A finger was pressed, moved or released on the second screen.
+signal second_screen_touched(touch: Touch)
 ## An answer told the games not seen yet, as the plugin now marks them.
 signal arrivals_told(arrivals: Arrivals)
 ## Where the server's games stand changed: a download started, ended or was put in, or the player asked for a change.
@@ -53,6 +57,8 @@ const _TRACED_CHARACTERS := 10000
 const Result := AndroidWire.Result
 const Folder := AndroidWire.Folder
 const Battery := AndroidWire.Battery
+const SecondSurface := AndroidWire.SecondSurface
+const Touch := AndroidWire.Touch
 const BackdropAnswer := AndroidWire.BackdropAnswer
 const Platform := AndroidWire.Platform
 const Player := AndroidWire.Player
@@ -141,6 +147,12 @@ func _ready() -> void:
 		_plugin.connect(&"label_variant_downloaded", func(text: String) -> void:
 			label_variant_downloaded.emit(LabelVariant.new(_object(text))))
 		_plugin.connect(&"battery_changed", func(text: String) -> void: battery_changed.emit(Battery.new(_object(text))))
+		if _plugin.has_signal(&"second_screen_changed"):
+			_plugin.connect(&"second_screen_changed", func(text: String) -> void:
+				second_screen_changed.emit(SecondSurface.new(_object(text))))
+			_plugin.connect(&"second_screen_touched", func(text: String) -> void:
+				for touch in AndroidWire.Touches.new(_object(text)).touches:
+					second_screen_touched.emit(touch))
 	else:
 		_plugin.connect(&"art_changed", func(text: String) -> void: art_changed.emit(ArtChange.new(_object(text))))
 		(_plugin as DesktopPlugin).load_snapshot(Diagnostics.argument("snapshot"))
@@ -237,6 +249,24 @@ func backdrop() -> BackdropAnswer:
 
 func battery() -> Battery:
 	return Battery.new(_object(_query(&"battery", [])))
+
+
+## Whether the device has a second screen of its own, used or not; a TV plugged in is none.
+func has_second_screen() -> bool:
+	return AndroidWire.SecondScreenHeld.new(_object(_query(&"hasSecondScreen", []))).held
+
+
+## Shows the second screen of a dual-screen device, or hides it: [signal second_screen_changed]
+## tells when it can be drawn on.
+func use_second_screen(used: bool) -> void:
+	_query(&"useSecondScreen", [used])
+
+
+## Shows [param pixels], an RGBA image of [param size], on the second screen. Not traced: a frame
+## is megabytes.
+func draw_second_screen(pixels: PackedByteArray, size: Vector2i) -> void:
+	if _answers(&"drawSecondScreen"):
+		_plugin.call(&"drawSecondScreen", pixels, size.x, size.y)
 
 
 ## Debug builds: the arguments the app was started with (see `launchArguments` in the plugin).

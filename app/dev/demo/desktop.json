@@ -1026,6 +1026,8 @@
         "games_in_line": false,
         "notifications": true,
         "after_download": "wait",
+        "console_pose": "angled_open",
+        "lower_screen": true,
         "button_styles": [
             "xbox",
             "nintendo",
@@ -1073,6 +1075,11 @@
         "after_downloads": [
             "wait",
             "put_in"
+        ],
+        "console_poses": [
+            "ready",
+            "angled_open",
+            "angled_closed"
         ]
     },
     "refresh_answer": {
