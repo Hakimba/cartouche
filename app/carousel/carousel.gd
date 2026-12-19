@@ -727,10 +727,8 @@ func _gui_input(event: InputEvent) -> void:
 	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		return
 	accept_event()
-	if _lower.is_shared() and _screen in [Screen.GAMES, Screen.SERVER]:
-		return
 	var now: int = clock.call()
-	_touch.read(event, now, _screen, _touchable(), _selected_point())
+	_touch.read(event, now, _screen, _touchable(), _selected_on(get_viewport()), get_viewport())
 
 
 ## The screen shown, or the one the animation goes to.
@@ -900,6 +898,13 @@ func _toss_selected(chord := false) -> void:
 
 ## Where the console or the game in the middle rests on the screen (not where it is passing
 ## through as it slides there).
+## Where the console or the game in the middle rests on the screen of [param seen_on], [constant CarouselTouch.NOWHERE]
+## when it is drawn on the other.
+func _selected_on(seen_on: Viewport) -> Vector2:
+	var drawn_on := _consoles.get_viewport() if _front() == CarouselState.Front.CONSOLES else _row.get_viewport()
+	return _selected_point() if drawn_on == seen_on else CarouselTouch.NOWHERE
+
+
 func _selected_point() -> Vector2:
 	if _front() == CarouselState.Front.CONSOLES:
 		return _screens.console_point
@@ -926,7 +931,6 @@ func _lay_out() -> void:
 func _share_screens(shared: bool) -> void:
 	if shared == _lower.is_shared():
 		return
-	_touch.rail_apart = shared
 	if shared:
 		_lower.share(SecondScreen.stage)
 		SecondScreen.viewport.size_changed.connect(_lay_out_lower)
@@ -948,11 +952,7 @@ func _touch_lower(event: InputEvent) -> void:
 	_resting.wake()
 	if _screen in [Screen.GAMES, Screen.CONSOLES, Screen.SHELF, Screen.SERVER]:
 		var now: int = clock.call()
-		var selected := _selected_point() if _screen in [Screen.GAMES, Screen.SHELF] else CarouselTouch.NOWHERE
-		# The game in the middle holds as much of the lower screen's width as of the frame's, not as many px: drawn
-		# nearer on a narrower canvas, it would hold most swipes there.
-		var reach := CarouselTouch.ON_SELECTED_PX * SecondScreen.viewport.size_2d_override.x / CarouselLayout.FRAME.x
-		_touch.read(event, now, _screen, _touchable(), selected, true, reach)
+		_touch.read(event, now, _screen, _touchable(), _selected_on(SecondScreen.viewport), SecondScreen.viewport)
 
 
 func _lay_out_lower() -> void:
